@@ -51,9 +51,9 @@ local FRIENDLY_SPAWN_TYPE = "Friendly" -- first arg of SandboxSpawn for friendly
 
 local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
-local DEFAULT_UNIT_LEVEL = 35
+local DEFAULT_UNIT_LEVEL = 50
 local DEFAULT_MAG = nil
-local DEFAULT_FORM = nil
+local DEFAULT_FORM = "B"
 local DEFAULT_CANNON = "Default"
 local DEFAULT_BANK = "Default"
 local DEFAULT_COLOR = "Red"
@@ -78,8 +78,8 @@ local DEFAULT_SLOTS = { -- <-- change loadout here
 	[4] = "Oscar",
 	[5] = "Dopamine",
 	[6] = "McBlast",
-	[7] = "Ultimate",
-	[8] = "Trollage",
+	[7] = "Algernon",
+	[8] = "Dual Windforce",
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
