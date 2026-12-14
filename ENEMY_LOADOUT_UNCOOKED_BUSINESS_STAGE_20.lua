@@ -63,7 +63,7 @@ local FRIENDLY_SPAWN_TYPE = "Friendly" -- first arg of SandboxSpawn for friendly
 
 local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
-local DEFAULT_UNIT_LEVEL = 78 -- <-- change levels of units here!
+local DEFAULT_UNIT_LEVEL = 40 -- <-- change levels of units here!
 local DEFAULT_MAG = nil
 local DEFAULT_FORM = nil
 local DEFAULT_CANNON = "Default"
@@ -75,13 +75,13 @@ local NO_BASE_HP_VISUAL = false -- true = don't touch the base HP bar/text at al
 -- base health level lives in DEFAULT_STATS.BaseHealth: max HP = (750 + 375 * level) * cannon multiplier
 local BASE_HP_MULT = { Slammer = 4 / 3, Liberty = 2 / 3 }
 local DEFAULT_STATS = { -- <-- change levels here!
-	BankCapacity = 22,
-	BankIncome = 22,
-	EnemyBounty = 22,
-	UnitRecharge = 22,
-	UnitLimit = 22,
-	EarlyEconomy = 22,
-	BaseHealth = 22,
+	BankCapacity = 78,
+	BankIncome = 78,
+	EnemyBounty = 78,
+	UnitRecharge = 78,
+	UnitLimit = 78,
+	EarlyEconomy = 78,
+	BaseHealth = 78,
 }
 local DEFAULT_SLOTS = { -- Uncooked Business — Stage 20 (Tumore, boss excluded)
 	[1] = "Exploder Muffin",
