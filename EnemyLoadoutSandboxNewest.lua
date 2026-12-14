@@ -53,7 +53,7 @@ local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
 local DEFAULT_UNIT_LEVEL = 35
 local DEFAULT_MAG = nil
-local DEFAULT_FORM = "B" -- force alternate forms
+local DEFAULT_FORM = nil
 local DEFAULT_CANNON = "Default"
 local DEFAULT_BANK = "Default"
 local DEFAULT_COLOR = "Red"
@@ -71,15 +71,15 @@ local DEFAULT_STATS = {
 	EarlyEconomy = 20,
 	BaseHealth = 20,
 }
-local DEFAULT_SLOTS = {
-	[1] = "Dual Windforce", -- Chapter 4 Tumore form
-	[2] = "Jolly", -- Chapter 4 Tumore form
-	[3] = "Skittle", -- Chapter 4 Tumore form
-	[4] = "Dryad Battler", -- Chapter 4 Tumore form
-	[5] = "Cartil", -- Chapter 5 Tumore form
-	[6] = "Chardy", -- Chapter 5 Tumore form
-	[7] = "Burrito Battler", -- Chapter 5 Tumore form
-	[8] = "Dual Ghostwalker", -- Chapter 5 Tumore form
+local DEFAULT_SLOTS = { -- <-- change loadout here
+	[1] = "Bloodhorn",
+	[2] = "Pwnsalot",
+	[3] = "Stunlock",
+	[4] = "Oscar",
+	[5] = "Dopamine",
+	[6] = "McBlast",
+	[7] = "Ultimate",
+	[8] = "Trollage",
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
