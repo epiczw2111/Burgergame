@@ -1,23 +1,35 @@
 --[[
-	SANDBOX SPAWN MENU + CANNON + BANK (client)
+	ENEMY LOADOUT SANDBOX
+	Custom spawn menu, cannon controls, and bank interface.
 
-	While Blue Base has Sandbox == true, builds SandboxSpawnUI (8 slots, cannon, bank, Info)
-	and hides the real BattleScreen CannonButton, BankButton, Menu, Info, SpawnMenu, MobileSpawnMenu.
-	Re-executing applies the DEFAULT_* values and replaces the previous run.
+	OVERVIEW
+	- Builds a custom 8-slot spawn menu while Blue Base Sandbox mode is active.
+	- Provides cannon, bank, info, and mobile-friendly slot controls.
+	- Re-execution cleans up the previous session before applying the current defaults.
+	- Configuration is grouped below in the DEFAULT_* and related settings.
 
-	SLOT NAMES
-	  "Battler"          -> enemy unit (enemy wins when a name exists in both)
-	  "Friendly Battler" -> friendly unit
-	  "Grunt"            -> friendly unit (only exists as friendly)
-	  Friendly spawn: SpawnTeamsSwap false -> spawn -> SpawnTeamsSwap true
+	UNIT RESOLUTION
+	- "Battler"          -> enemy unit (enemy wins if a name exists in both lists)
+	- "Friendly Battler" -> friendly unit
+	- "Grunt"            -> friendly unit (friendly-only entry)
+	- Friendly spawning temporarily swaps SpawnTeamsSwap for the spawn request.
 
 	CONTROLS
-	  1-4 / 5-8 = spawn, CannonBind = cannon, BankBind = upgrade bank,
-	  SwitchBind / MouseButton3 = switch bar
+	- 1-4 / 5-8       Spawn the matching slot
+	- CannonBind      Fire the cannon
+	- BankBind        Upgrade the bank
+	- SwitchBind      Switch the active slot bar
+	- MouseButton3    Switch the active slot bar
 
-	SANDBOX MODE (DEFAULT_SANDBOX = false by default): true = bank maxed + cash always full.
-	STARS: read from BattleScreen.StageName.Stars (Star3 > Star2 > Star1), falls back to config Stars.
-	TICK: change TICK_SCALE (lower = faster income).
+	CONFIGURATION NOTES
+	- DEFAULT_SANDBOX is false by default; enabling it maxes the bank and keeps cash full.
+	- Stars are read from BattleScreen.StageName.Stars (Star3 > Star2 > Star1),
+	  with the configured Stars value as fallback.
+	- TICK_SCALE controls the income tick interval; lower values are faster.
+
+	SCOPE
+	This is a client-side sandbox UI script. It does not change the game's server
+	rules or grant server-side permissions.
 ]]
 
 local Players = game:GetService("Players")
