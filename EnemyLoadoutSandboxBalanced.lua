@@ -990,6 +990,10 @@ local function StartCash()
 	return b.early + b.earlyAdd * StatOf("EarlyEconomy")
 end
 
+local function StarMultiplier()
+	return 1 + Econ.stars * 0.5 - 0.5
+end
+
 local function UnitLimit()
 	local b = Econ.bank
 	return b.limit + StatOf("UnitLimit")
@@ -1387,7 +1391,7 @@ local function OnEnemyDead(inst)
 		if inst:GetAttribute("GoldPenaltyPaid") or not inst:FindFirstChild("Gold", true) then return end
 		inst:SetAttribute("GoldPenaltyPaid", true)
 		local lib = FriendlyLibrary[inst.Name] or EnemyLibrary[inst.Name]
-		local cost = inst:GetAttribute("DeployCost") or (lib and lib[5]) or 0
+		local cost = inst:GetAttribute("DeployCost") or (lib and lib[5] * StarMultiplier()) or 0
 		AddCash(-math.floor(cost * 0.5))
 		return
 	end
@@ -1806,7 +1810,7 @@ local function Enter()
 	for i = 1, 8 do
 		local button = CurrentGui.MobileSpawnMenu:FindFirstChild("Slot" .. i, true)
 		local data, friendly = ResolveUnit(cfg.slots[i])
-		local cost = data and data[5] or 0
+		local cost = data and math.floor(data[5] * StarMultiplier()) or 0
 		SlotData[i] = { button = button, data = data, friendly = friendly, busy = false, cost = cost }
 		if data then
 			local renderForm = cfg.forceForm or data[2] or "A"
