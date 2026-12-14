@@ -1,18 +1,22 @@
-<div align="center">🍔 Burgergame
+<div align="center">
 
-Roblox Lua Projects & Utilities
+# 🍔 Burgergame
 
-"Platform" (https://img.shields.io/badge/platform-Roblox-00A2FF?style=for-the-badge)
-"Language" (https://img.shields.io/badge/language-Luau-2f80ed?style=for-the-badge)
+**Roblox Lua Projects & Utilities**
 
-</div>---
+![Platform](https://img.shields.io/badge/platform-Roblox-00A2FF?style=for-the-badge)
+![Language](https://img.shields.io/badge/language-Luau-2f80ed?style=for-the-badge)
 
-📂 Projects
+</div>
 
-- ❄️ Frosted NPC Avatar Changer V5
-- ⚔️ Enemy Loadout Sandbox
+---
 
-📜 About
+## 📂 Projects
+
+- ❄️ **Frosted NPC Avatar Changer V5**
+- ⚔️ **Enemy Loadout Sandbox**
+
+## 📜 About
 
 A collection of personal Roblox Lua projects and experiments.
 
