@@ -91,7 +91,7 @@ local DEFAULT_SLOTS = { -- Uncooked Business — Stage 20 (Tumore, boss excluded
 	[5] = "Prism Tank Muffin",
 	[6] = "Robotic Muffin",
 	[7] = "Anarchist Muffin",
-	[8] = "Cake & Slice",
+	[8] = "Cake",
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
