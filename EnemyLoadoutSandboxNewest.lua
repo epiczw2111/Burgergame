@@ -651,6 +651,18 @@ local function ResolveUnit(name)
 	return nil, false
 end
 
+-- Use the render matching the form being spawned, not the selected name's default thumbnail.
+local function GetFormRender(data, form, friendly)
+	if not data then return nil end
+	local library = friendly and FriendlyLibrary or EnemyLibrary
+	for _, candidate in pairs(library) do
+		if candidate[1] == data[1] and candidate[2] == form then
+			return candidate[4]
+		end
+	end
+	return data[4]
+end
+
 local ConfigFolder = workspace:FindFirstChild("SandboxSpawnConfig")
 if not ConfigFolder then
 	ConfigFolder = Instance.new("Folder")
@@ -1791,7 +1803,9 @@ local function Enter()
 		local cost = data and math.floor(data[5] * StarMultiplier()) or 0
 		SlotData[i] = { button = button, data = data, friendly = friendly, busy = false, cost = cost }
 		if data then
-			button.Image = "rbxassetid://" .. data[4]
+			local renderForm = cfg.forceForm or data[2] or "A"
+			local renderId = GetFormRender(data, renderForm, friendly) or data[4]
+			button.Image = "rbxassetid://" .. renderId
 			button.CostText.Text = "$" .. cost
 			button.CostText.Visible = true
 			button.Active = true
