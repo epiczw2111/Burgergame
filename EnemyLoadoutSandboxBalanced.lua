@@ -877,7 +877,7 @@ local function DetectStars(fallback)
 		task.wait(0.1)
 	until false
 	return fallback or 1
-endend
+end
 
 -- Reads the real CannonButton image id (red or blue design) and returns the matching cannon name
 local function DetectCannon(fallback)
