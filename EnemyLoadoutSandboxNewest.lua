@@ -63,13 +63,13 @@ local NO_BASE_HP_VISUAL = false -- true = don't touch the base HP bar/text at al
 -- base health level lives in DEFAULT_STATS.BaseHealth: max HP = (750 + 375 * level) * cannon multiplier
 local BASE_HP_MULT = { Slammer = 4 / 3, Liberty = 2 / 3 }
 local DEFAULT_STATS = {
-	BankCapacity = 20,
-	BankIncome = 20,
-	EnemyBounty = 20,
-	UnitRecharge = 20,
-	UnitLimit = 20,
-	EarlyEconomy = 20,
-	BaseHealth = 20,
+	BankCapacity = 50,
+	BankIncome = 50,
+	EnemyBounty = 50,
+	UnitRecharge = 50,
+	UnitLimit = 50,
+	EarlyEconomy = 50,
+	BaseHealth = 50,
 }
 local DEFAULT_SLOTS = { -- <-- change loadout here
 	[1] = "Bloodhorn",
