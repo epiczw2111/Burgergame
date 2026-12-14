@@ -90,7 +90,7 @@ local DEFAULT_SLOTS = { -- Infernus (Chapter 2: Red Heights - On The Heights, Tu
     [4] = "Barbaric Battler",
     [5] = "Shieldman",
     [6] = "Pirate Battler",
-    [7] = "Uzi Rambo",
+    [7] = "Mercenary",
     [8] = "Gehenna",
 }
 
