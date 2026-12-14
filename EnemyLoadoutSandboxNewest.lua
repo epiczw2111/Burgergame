@@ -654,12 +654,22 @@ end
 -- Use the render matching the form being spawned, not the selected name's default thumbnail.
 local function GetFormRender(data, form, friendly)
 	if not data then return nil end
+	-- If the selected unit already uses the requested form, keep its own
+	-- thumbnail. Unit IDs can be shared by multiple variants, so searching
+	-- by ID alone can accidentally select an unrelated unit's render.
+	if data[2] == form then return data[4] end
+
 	local library = friendly and FriendlyLibrary or EnemyLibrary
+	local matchId
+	local matches = 0
 	for _, candidate in pairs(library) do
 		if candidate[1] == data[1] and candidate[2] == form then
-			return candidate[4]
+			matchId = candidate[4]
+			matches += 1
 		end
 	end
+	-- Only swap when the alternate-form match is unambiguous.
+	if matches == 1 then return matchId end
 	return data[4]
 end
 
