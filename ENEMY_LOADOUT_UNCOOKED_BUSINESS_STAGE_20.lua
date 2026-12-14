@@ -63,7 +63,7 @@ local FRIENDLY_SPAWN_TYPE = "Friendly" -- first arg of SandboxSpawn for friendly
 
 local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
-local DEFAULT_UNIT_LEVEL = 40 -- <-- change levels of units here!
+local DEFAULT_UNIT_LEVEL = 78 -- <-- change levels of units here!
 local DEFAULT_MAG = nil
 local DEFAULT_FORM = nil
 local DEFAULT_CANNON = "Default"
