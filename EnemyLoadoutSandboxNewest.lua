@@ -434,7 +434,7 @@ local EnemyLibrary = {
 	["Roadbumper"] = {150, "A", 25, 88254455282959, 600},
 	["Speeddemon"] = {150, "B", 60, 89104636631773, 1200},
 	["Dark Pelican"] = {151, "A", 30, 110520749255561, 1},
-	["Pancake Pelican Of Truth"] = {151, "B", 30, 131518147136426, 1000},1}
+	["Pancake Pelican Of Truth"] = {151, "B", 30, 131518147136426, 1},1}
 
 -- Same structure as EnemyLibrary: Name = { id, form, recharge, image id, deploy cost }
 -- Use "Friendly <Name>" in a slot to force the friendly version when the name also exists as an enemy.
