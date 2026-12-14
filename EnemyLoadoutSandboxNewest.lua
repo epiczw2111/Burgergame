@@ -72,14 +72,14 @@ local DEFAULT_STATS = {
 	BaseHealth = 20,
 }
 local DEFAULT_SLOTS = {
-	[1] = "Dual Venomshank",
-	[2] = "Graft",
-	[3] = "Sorcus Battler",
-	[4] = "Monfined",
-	[5] = "Fish Buddy",
-	[6] = "Dendritic",
-	[7] = "Depriver",
-	[8] = "Edmond",
+	[1] = "Fowlcaster Battler",
+	[2] = "Penny",
+	[3] = "Darkheart",
+	[4] = "Cake",
+	[5] = "Dual Windforce",
+	[6] = "Sleepy Battler",
+	[7] = "Monolith",
+	[8] = "Jolly",
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
