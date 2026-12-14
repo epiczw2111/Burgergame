@@ -855,28 +855,17 @@ local function IsEitherBaseDead()
 	return false
 end
 
--- Wait for the real stage star UI to load before reading it.
--- This prevents stages that load their BattleScreen late from falling back to DEFAULT_STARS.
+-- Star3 visible > Star2 visible > Star1, read from the real BattleScreen
 local function DetectStars(fallback)
-	local deadline = os.clock() + 8
-	repeat
-		local real = PlayerGui:FindFirstChild("BattleScreen")
-		local stageName = real and real:FindFirstChild("StageName", true)
-		local stars = stageName and stageName:FindFirstChild("Stars", true)
-		if stars then
-			local s1 = stars:FindFirstChild("Star1", true)
-			local s2 = stars:FindFirstChild("Star2", true)
-			local s3 = stars:FindFirstChild("Star3", true)
-			if (s1 and s1.Visible) or (s2 and s2.Visible) or (s3 and s3.Visible) then
-				if s3 and s3.Visible then return 3 end
-				if s2 and s2.Visible then return 2 end
-				if s1 and s1.Visible then return 1 end
-			end
-		end
-		if os.clock() >= deadline then break end
-		task.wait(0.1)
-	until false
-	return fallback or 1
+	local real = PlayerGui:FindFirstChild("BattleScreen")
+	local stars = real and real:FindFirstChild("StageName") and real.StageName:FindFirstChild("Stars")
+	if stars then
+		local s3, s2, s1 = stars:FindFirstChild("Star3"), stars:FindFirstChild("Star2"), stars:FindFirstChild("Star1")
+		if s3 and s3.Visible then return 3 end
+		if s2 and s2.Visible then return 2 end
+		if s1 and s1.Visible then return 1 end
+	end
+	return fallback
 end
 
 -- Reads the real CannonButton image id (red or blue design) and returns the matching cannon name
