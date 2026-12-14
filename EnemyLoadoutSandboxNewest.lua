@@ -53,7 +53,7 @@ local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
 local DEFAULT_UNIT_LEVEL = 35
 local DEFAULT_MAG = nil
-local DEFAULT_FORM = nil
+local DEFAULT_FORM = "B" -- force alternate forms
 local DEFAULT_CANNON = "Default"
 local DEFAULT_BANK = "Default"
 local DEFAULT_COLOR = "Red"
@@ -72,14 +72,14 @@ local DEFAULT_STATS = {
 	BaseHealth = 20,
 }
 local DEFAULT_SLOTS = {
-	[1] = "Fowlcaster Battler",
-	[2] = "Penny",
-	[3] = "Darkheart",
-	[4] = "Cake",
-	[5] = "Dual Windforce",
-	[6] = "Sleepy Battler",
-	[7] = "Monolith",
-	[8] = "Jolly",
+	[1] = "Gale Battler", -- Chapter 4: Mistral Battler
+	[2] = "Stalagmight", -- Chapter 4: Stalagcythe
+	[3] = "Darkheart", -- Chapter 4: Dual Darkheart
+	[4] = "Mad Scientist", -- Chapter 4: Crazy Chemist
+	[5] = "Muffin", -- Chapter 5: Fat Muffin
+	[6] = "Sprinter Muffin", -- Chapter 5: Exploder Muffin
+	[7] = "Recruit Muffin", -- Chapter 5: Soldier Muffin
+	[8] = "Cupcake", -- Chapter 5: Cake
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
