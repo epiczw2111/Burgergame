@@ -72,14 +72,14 @@ local DEFAULT_STATS = {
 	BaseHealth = 20,
 }
 local DEFAULT_SLOTS = {
-	[1] = "Gale Battler", -- Chapter 4: Mistral Battler
-	[2] = "Stalagmight", -- Chapter 4: Stalagcythe
-	[3] = "Darkheart", -- Chapter 4: Dual Darkheart
-	[4] = "Mad Scientist", -- Chapter 4: Crazy Chemist
-	[5] = "Muffin", -- Chapter 5: Fat Muffin
-	[6] = "Sprinter Muffin", -- Chapter 5: Exploder Muffin
-	[7] = "Recruit Muffin", -- Chapter 5: Soldier Muffin
-	[8] = "Cupcake", -- Chapter 5: Cake
+	[1] = "Dual Windforce", -- Chapter 4 Tumore form
+	[2] = "Jolly", -- Chapter 4 Tumore form
+	[3] = "Skittle", -- Chapter 4 Tumore form
+	[4] = "Dryad Battler", -- Chapter 4 Tumore form
+	[5] = "Cartil", -- Chapter 5 Tumore form
+	[6] = "Chardy", -- Chapter 5 Tumore form
+	[7] = "Burrito Battler", -- Chapter 5 Tumore form
+	[8] = "Dual Ghostwalker", -- Chapter 5 Tumore form
 }
 
 local STAT_KEYS = { "BankCapacity", "BankIncome", "EnemyBounty", "UnitRecharge", "UnitLimit", "EarlyEconomy", "BaseHealth" }
