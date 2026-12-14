@@ -63,7 +63,7 @@ local FRIENDLY_SPAWN_TYPE = "Friendly" -- first arg of SandboxSpawn for friendly
 
 local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
-local DEFAULT_UNIT_LEVEL = 50
+local DEFAULT_UNIT_LEVEL = 55
 local DEFAULT_MAG = nil
 local DEFAULT_FORM = "B"
 local DEFAULT_CANNON = "Default"
@@ -75,13 +75,13 @@ local NO_BASE_HP_VISUAL = false -- true = don't touch the base HP bar/text at al
 -- base health level lives in DEFAULT_STATS.BaseHealth: max HP = (750 + 375 * level) * cannon multiplier
 local BASE_HP_MULT = { Slammer = 4 / 3, Liberty = 2 / 3 }
 local DEFAULT_STATS = {
-	BankCapacity = 50,
-	BankIncome = 50,
-	EnemyBounty = 50,
-	UnitRecharge = 22,
-	UnitLimit = 50,
-	EarlyEconomy = 50,
-	BaseHealth = 50,
+	BankCapacity = 55,
+	BankIncome = 55,
+	EnemyBounty = 55,
+	UnitRecharge = 55,
+	UnitLimit = 55,
+	EarlyEconomy = 55,
+	BaseHealth = 55,
 }
 local DEFAULT_SLOTS = { -- <-- change loadout here
 	[1] = "Bloodhorn",
