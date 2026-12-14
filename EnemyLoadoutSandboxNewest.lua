@@ -1746,6 +1746,40 @@ local function SetBaseHp()
 	end)
 end
 
+local CurrentBankName = nil
+local CurrentBlue = false
+
+-- Keep bank and cannon visuals/settings synchronized with the live game UI.
+local function RefreshDetected()
+	if not CurrentGui or not CurrentGui.Parent then return end
+	local cfg = GetConfig()
+	local okB, bName = pcall(DetectBank, cfg.bankType)
+	if not okB or not BankLibrary[bName] then
+		bName = BankLibrary[cfg.bankType] and cfg.bankType or "Default"
+	end
+	if bName ~= CurrentBankName then
+		CurrentBankName = bName
+		Econ.bank = BankLibrary[bName]
+		Econ.level = math.min(Econ.level, Econ.bank.maxLevel)
+		if Econ.level <= 1 and not Econ.sandbox then
+			Econ.cash = StartCash()
+		end
+		CurrentGui.BankButton.Image = "rbxassetid://" .. (CurrentBlue and Econ.bank.image or Econ.bank.imageRed)
+		UpdateVisuals()
+	end
+	local okC, cName = pcall(DetectCannon, cfg.cannonType)
+	if not okC or not CannonLibrary[cName] then
+		cName = CannonLibrary[cfg.cannonType] and cfg.cannonType or "Default"
+	end
+	if cName ~= CannonState.name then
+		local cInfo = CannonLibrary[cName] or CannonLibrary.Default
+		CannonState.name = cName
+		CannonState.fallback = cInfo[1]
+		CurrentGui.CannonButton.Image = "rbxassetid://" .. (CurrentBlue and cInfo[3] or cInfo[2])
+		SetBaseHp()
+	end
+end
+
 local function Enter()
 	if CurrentGui then return end
 	local cfg = GetConfig()
@@ -1763,6 +1797,8 @@ local function Enter()
 		bName = BankLibrary[cfg.bankType] and cfg.bankType or "Default"
 	end
 	Econ.bank = BankLibrary[bName]
+	CurrentBankName = bName
+	CurrentBlue = string.lower(tostring(cfg.color)) == "blue"
 	Econ.stats = cfg.stats
 	Econ.stars = DetectStars(cfg.stars)
 	Econ.mag = cfg.mag
@@ -1932,6 +1968,8 @@ task.spawn(function()
 					task.wait(3)
 				end
 			else
+				local ok, err = pcall(RefreshDetected)
+				if not ok then warn("[SandboxSpawnUI] RefreshDetected: " .. tostring(err)) end
 				UpdateVisuals()
 			end
 		elseif CurrentGui then
