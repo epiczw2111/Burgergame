@@ -1753,6 +1753,22 @@ local CurrentBlue = false
 local function RefreshDetected()
 	if not CurrentGui or not CurrentGui.Parent then return end
 	local cfg = GetConfig()
+
+	-- Stage star indicators can load after the sandbox menu, or change between stages.
+	-- Keep the current value if this stage's indicator is not available yet.
+	local detectedStars = DetectStars(nil)
+	if detectedStars and detectedStars ~= Econ.stars then
+		Econ.stars = math.clamp(detectedStars, 1, 3)
+		for _, info in pairs(SlotData) do
+			if info and info.data then
+				info.cost = math.floor(info.data[5] * StarMultiplier())
+				if info.button and info.button.Parent and info.button:FindFirstChild("CostText") then
+					info.button.CostText.Text = "$" .. info.cost
+				end
+			end
+		end
+	end
+
 	local okB, bName = pcall(DetectBank, cfg.bankType)
 	if not okB or not BankLibrary[bName] then
 		bName = BankLibrary[cfg.bankType] and cfg.bankType or "Default"
