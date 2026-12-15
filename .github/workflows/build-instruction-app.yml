@@ -38,6 +38,11 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Restore original launcher icon
+        run: |
+          mkdir -p InstructionApp/app/src/main/res/drawable-nodpi
+          base64 --decode InstructionApp/icon-original.png.base64 > InstructionApp/app/src/main/res/drawable-nodpi/ic_launcher.png
+
       - name: Build debug APK
         working-directory: InstructionApp
         run: gradle --no-daemon :app:assembleDebug
