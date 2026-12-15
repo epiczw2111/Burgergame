@@ -640,7 +640,6 @@ local FriendlyLibrary = {
 local SLOT_SPAWN_OVERRIDES = {
 	["Treasure Seller"] = { id = 31, form = "B" },
 }
-
 local function ResolveUnit(name)
 	if not name or name == "" then return nil, false end
 	local stripped = string.match(name, "^Friendly (.+)$")
