@@ -3,6 +3,11 @@ name: Build Burgergame Instruction App
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - "InstructionApp/**"
+      - ".github/workflows/build-instruction-app.yml"
     tags:
       - "v*"
 
