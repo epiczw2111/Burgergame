@@ -63,7 +63,7 @@ local FRIENDLY_SPAWN_TYPE = "Friendly" -- first arg of SandboxSpawn for friendly
 
 local DEFAULT_DISABLE = false
 local DEFAULT_SANDBOX = false
-local DEFAULT_UNIT_LEVEL = 40 -- <-- change levels of units here!
+local DEFAULT_UNIT_LEVEL = 46 -- all spawned units use level 46
 local DEFAULT_MAG = nil
 local DEFAULT_FORM = nil
 local DEFAULT_CANNON = "Default"
@@ -74,14 +74,14 @@ local HP_PERCENT = 100 -- base HP bar fill (100 = full, 77.9 = 0.779 bar size); 
 local NO_BASE_HP_VISUAL = false -- true = don't touch the base HP bar/text at all (re-applied every execute)
 -- base health level lives in DEFAULT_STATS.BaseHealth: max HP = (750 + 375 * level) * cannon multiplier
 local BASE_HP_MULT = { Slammer = 4 / 3, Liberty = 2 / 3 }
-local DEFAULT_STATS = { -- <-- change levels here!
-	BankCapacity = 22,
-	BankIncome = 22,
-	EnemyBounty = 22,
-	UnitRecharge = 22,
-	UnitLimit = 22,
-	EarlyEconomy = 22,
-	BaseHealth = 22,
+local DEFAULT_STATS = { -- all seven stats use level 46
+	BankCapacity = 46,
+	BankIncome = 46,
+	EnemyBounty = 46,
+	UnitRecharge = 46,
+	UnitLimit = 46,
+	EarlyEconomy = 46,
+	BaseHealth = 46,
 }
 local DEFAULT_SLOTS = { -- Infernus (Chapter 2: Red Heights - On The Heights, Tumore) enemy loadout
     [1] = "Telamon Battler",
