@@ -636,6 +636,11 @@ local FriendlyLibrary = {
 }
 
 -- Enemy wins when a name exists in both. "Friendly X" forces the friendly unit.
+-- Explicit per-slot spawn corrections. These take priority over ForceForm.
+local SLOT_SPAWN_OVERRIDES = {
+	["Treasure Seller"] = { id = 31, form = "B" },
+}
+
 local function ResolveUnit(name)
 	if not name or name == "" then return nil, false end
 	local stripped = string.match(name, "^Friendly (.+)$")
@@ -1162,7 +1167,9 @@ local function SpawnUnit(index)
 	end
 	local cfg = GetConfig()
 	local data = info.data
-	local form = cfg.forceForm or data[2] or "A"
+	local override = SLOT_SPAWN_OVERRIDES[info.name]
+	local unitId = override and override.id or data[1]
+	local form = override and override.form or cfg.forceForm or data[2] or "A"
 	Econ.cash = math.max(Econ.cash - info.cost, 0)
 	PlaySfx("Click")
 	info.busy = true
@@ -1184,7 +1191,7 @@ local function SpawnUnit(index)
 				Flipped = true
 			end
 			ok = pcall(function()
-				SandboxSpawn:InvokeServer(FRIENDLY_SPAWN_TYPE, data[1], form, cfg.mag)
+				SandboxSpawn:InvokeServer(FRIENDLY_SPAWN_TYPE, unitId, form, cfg.mag)
 			end)
 			if last then
 				pcall(function() SandboxSettings:InvokeServer("SpawnTeamsSwap", true) end)
@@ -1196,7 +1203,7 @@ local function SpawnUnit(index)
 				Flipped = false
 			end
 			ok = pcall(function()
-				SandboxSpawn:InvokeServer("Enemy", data[1], form, cfg.mag)
+				SandboxSpawn:InvokeServer("Enemy", unitId, form, cfg.mag)
 			end)
 		end
 		SpawnLock = false
@@ -1823,7 +1830,7 @@ local function Enter()
 		local button = CurrentGui.MobileSpawnMenu:FindFirstChild("Slot" .. i, true)
 		local data, friendly = ResolveUnit(cfg.slots[i])
 		local cost = data and math.floor(data[5] * StarMultiplier()) or 0
-		SlotData[i] = { button = button, data = data, friendly = friendly, busy = false, cost = cost }
+		SlotData[i] = { name = cfg.slots[i], button = button, data = data, friendly = friendly, busy = false, cost = cost }
 		if data then
 			button.Image = "rbxassetid://" .. data[4]
 			button.CostText.Text = "$" .. cost
