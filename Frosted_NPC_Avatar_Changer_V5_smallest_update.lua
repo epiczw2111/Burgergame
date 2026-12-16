@@ -4568,6 +4568,11 @@ xpcall(function()
 
 		local Core = Clean(Template.Handle)
 		Core.Name = "Handle"
+		-- ScaleTo scales around the PrimaryPart's pivot. Cloned gear can carry a custom
+		-- PivotOffset, which would shift the scaled gear away from the grip point.
+		pcall(function()
+			Core.PivotOffset = CFrame.new()
+		end)
 		Core.CFrame = Target
 		Core.Parent = Model
 		Model.PrimaryPart = Core
@@ -4627,6 +4632,23 @@ xpcall(function()
 		return NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
 	end
 
+	-- Exact frame the ORIGINAL tool is held at, read from the joint between the arm and
+	-- its Handle (Weld / Motor6D: Part0.CFrame * C0 == Part1.CFrame * C1). Unlike the
+	-- standard hand frame, this also matches NPCs that hold tools with custom grips.
+	local function OriginalHold(NPC, Handle)
+		for _, Joint in ipairs(NPC:GetDescendants()) do
+			if Joint:IsA("JointInstance") then
+				local A, B = Joint.Part0, Joint.Part1
+				if B == Handle and IsArm(A) then
+					return Handle.CFrame * Joint.C1
+				elseif A == Handle and IsArm(B) then
+					return Handle.CFrame * Joint.C0
+				end
+			end
+		end
+		return nil
+	end
+
 	-- where Roblox puts the grip when a tool is equipped normally
 	local function HandFrame(Arm)
 		local Side = Arm.Name:find("Left") and "Left" or "Right"
@@ -4680,9 +4702,12 @@ xpcall(function()
 			-- COPY MODE: the new Handle takes the replaced Handle's exact CFrame
 			local Target = Handle.CFrame
 			if not Features.CopyHandle then
-				local Arm = HoldingArm(NPC, Handle)
-				local Hold = Arm and HandFrame(Arm)
-					or Handle.CFrame * GripAt(Tool and Tool.Grip or CFrame.new(), NPCScale)
+				local Hold = OriginalHold(NPC, Handle)
+				if not Hold then
+					local Arm = HoldingArm(NPC, Handle)
+					Hold = Arm and HandFrame(Arm)
+						or Handle.CFrame * GripAt(Tool and Tool.Grip or CFrame.new(), NPCScale)
+				end
 				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
 			end
 
