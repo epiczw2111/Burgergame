@@ -6415,7 +6415,7 @@ xpcall(function()
 -- accessories (asset type 41); unrelated accessory types are never displayed.
 do
 	local AccessoriesPage = TabPages.Accessories
-	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, shoulder, and front cosmetics. EnemyFolder is excluded.")
+	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, and front cosmetics. EnemyFolder is excluded.")
 
 	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
 	local CategoryBar = Create("Frame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, Parent = AccessoriesPage})
@@ -6423,7 +6423,7 @@ do
 	local Grid = Create("Frame", {
 		Size = UDim2.new(1, -24, 0, 202), Position = UDim2.fromOffset(12, 82),
 		BackgroundTransparency = 1, Parent = AccessoriesPage,
-	}, { Create("UIGridLayout", { CellSize = UDim2.new(0.333, -5, 0, 64), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	}, { Create("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 94), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local Status = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 286), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
@@ -6464,10 +6464,10 @@ do
 				table.insert(Filtered, Item)
 			end
 		end
-		local PageCount = math.max(1, math.ceil(#Filtered / 9))
+		local PageCount = math.max(1, math.ceil(#Filtered / 4))
 		CurrentPage = math.clamp(CurrentPage, 1, PageCount)
 		Status.Text = string.format("%d cosmetics  •  Page %d of %d", #Filtered, CurrentPage, PageCount)
-		for Index = (CurrentPage - 1) * 9 + 1, math.min(CurrentPage * 9, #Filtered) do
+		for Index = (CurrentPage - 1) * 4 + 1, math.min(CurrentPage * 4, #Filtered) do
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
 			local Tile = Create("TextButton", {
@@ -6475,13 +6475,13 @@ do
 				LayoutOrder = Index, Parent = Grid,
 			}, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or Theme.Ice, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.78 }) })
 			Create("ImageLabel", {
-				Size = UDim2.fromOffset(50, 50), Position = UDim2.fromOffset(6, 7),
+				Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(8, 10),
 				BackgroundColor3 = Theme.CardHover, BackgroundTransparency = 0.15,
 				Image = "rbxthumb://type=Asset&id=" .. tostring(Item.Id) .. "&w=150&h=150",
 				ScaleType = Enum.ScaleType.Fit, Parent = Tile,
 			}, { Corner(8) })
 			Create("TextLabel", {
-				Size = UDim2.new(1, -64, 1, -10), Position = UDim2.fromOffset(60, 5),
+				Size = UDim2.new(1, -94, 1, -12), Position = UDim2.fromOffset(88, 6),
 				BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10,
 				TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 				TextYAlignment = Enum.TextYAlignment.Center, Text = Item.Name,
@@ -6508,45 +6508,100 @@ do
 		end))
 	end
 	local function FetchHairCatalog()
-		Status.Text = "Searching Roblox catalog..."
-		local AvatarEditorService = game:GetService("AvatarEditorService")
+		Status.Text = "Connecting to Roblox catalog..."
 		local Categories = {
-			{ Name = "Hair", AssetType = Enum.AvatarAssetType.HairAccessory },
-			{ Name = "Neck", AssetType = Enum.AvatarAssetType.NeckAccessory },
-			{ Name = "Front", AssetType = Enum.AvatarAssetType.FrontAccessory },
+			{ Name = "Hair", AssetType = 41, EnumType = Enum.AvatarAssetType.HairAccessory },
+			{ Name = "Neck", AssetType = 43, EnumType = Enum.AvatarAssetType.NeckAccessory },
+			{ Name = "Front", AssetType = 45, EnumType = Enum.AvatarAssetType.FrontAccessory },
 		}
 		local LoadedAny, Errors = false, {}
 		table.clear(CatalogItems)
+
+		local function ReadHttpCatalog(AssetType)
+			local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=30", AssetType)
+			local Env = (getgenv and getgenv()) or _G
+			local Request = Env.request or Env.http_request or request
+			local LastError
+
+			if type(Request) == "function" then
+				local RequestOk, Response = pcall(Request, {
+					Url = Url, Method = "GET",
+					Headers = { ["Accept"] = "application/json" },
+				})
+				if RequestOk and type(Response) == "table" then
+					local Code = tonumber(Response.StatusCode or Response.Status or 0)
+					local Body = Response.Body or Response.body
+					if type(Body) == "string" and (Code == 0 or (Code >= 200 and Code < 300)) then
+						local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Body)
+						if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
+						LastError = "request returned invalid catalog JSON"
+					elseif Code > 0 then
+						LastError = "request returned HTTP " .. tostring(Code)
+					else
+						LastError = "request returned no response body"
+					end
+				elseif RequestOk and type(Response) == "string" then
+					local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Response)
+					if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
+					LastError = "request returned invalid JSON"
+				else
+					LastError = "request failed: " .. tostring(Response)
+				end
+			end
+
+			local HttpOk, Body = pcall(function() return game:HttpGet(Url) end)
+			if HttpOk and type(Body) == "string" then
+				local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Body)
+				if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
+				LastError = "HttpGet returned invalid catalog JSON"
+			else
+				LastError = "HttpGet failed: " .. tostring(Body) .. (LastError and ("; " .. LastError) or "")
+			end
+			return nil, LastError or "no supported HTTP request method"
+		end
+
 		for _, Category in ipairs(Categories) do
-			local Ok, Result = pcall(function()
+			local CategoryItems, CategoryError
+			local EngineOk, EngineResult = pcall(function()
 				local Params = CatalogSearchParams.new()
-				Params.AssetTypes = { Category.AssetType }
+				Params.AssetTypes = { Category.EnumType }
 				Params.Limit = 30
-				local Pages = AvatarEditorService:SearchCatalogAsync(Params)
+				local Pages = game:GetService("AvatarEditorService"):SearchCatalogAsync(Params)
 				return Pages:GetCurrentPage()
 			end)
-			if Ok and type(Result) == "table" then
-				LoadedAny = true
-				for _, Item in ipairs(Result) do
-					local ItemId, ItemName = tonumber(Item.Id or Item.id), Item.Name or Item.name
+			if EngineOk and type(EngineResult) == "table" then
+				CategoryItems = EngineResult
+			else
+				CategoryError = "engine search: " .. tostring(EngineResult)
+				local HttpItems, HttpError = ReadHttpCatalog(Category.AssetType)
+				CategoryItems = HttpItems
+				if not CategoryItems then CategoryError = CategoryError .. "; " .. tostring(HttpError) end
+			end
+
+			if type(CategoryItems) == "table" then
+				for _, Item in ipairs(CategoryItems) do
+					local ItemId = tonumber(Item.Id or Item.id)
+					local ItemName = Item.Name or Item.name
 					if ItemId and type(ItemName) == "string" then
 						table.insert(CatalogItems, { Id = ItemId, Name = ItemName, Category = Category.Name })
 					end
 				end
+				LoadedAny = true
 			else
-				table.insert(Errors, Category.Name .. ": " .. tostring(Result))
+				table.insert(Errors, Category.Name .. ": " .. tostring(CategoryError))
 			end
 		end
+
 		if not LoadedAny then
 			local Detail = table.concat(Errors, " | ")
-			Status.Text = "Catalog blocked/failed: " .. (Detail ~= "" and Detail or "No results returned")
+			Status.Text = "Catalog failed: " .. (Detail ~= "" and Detail or "no results returned")
 			warn("[Frosted NPC Avatar Changer] Catalog search failed: " .. Status.Text)
 			return
 		end
 		table.sort(CatalogItems, function(A, B) return A.Name:lower() < B.Name:lower() end)
 		CurrentPage = 1
 		RenderAccessories()
-		if #Errors > 0 then Status.Text = string.format("%d cosmetics loaded • Some categories unavailable", #CatalogItems) end
+		if #Errors > 0 then Status.Text = string.format("%d cosmetics loaded • Some categories failed", #CatalogItems) end
 	end
 
 	local function IsUnderEnemyFolder(Object)
