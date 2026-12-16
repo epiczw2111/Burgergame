@@ -6520,6 +6520,28 @@ do
 		end
 	end
 
+	local function GetCatalogBody(Url)
+		-- Prefer the executor's HTTP request API; game:HttpGet can be blocked
+		-- for catalog.roblox.com in some clients.
+		local Env = (getgenv and getgenv()) or _G
+		local Request = Env.request or Env.http_request or request
+		if type(Request) == "function" then
+			local Ok, Response = pcall(Request, {
+				Url = Url,
+				Method = "GET",
+				Headers = { ["Accept"] = "application/json", ["User-Agent"] = "Mozilla/5.0" },
+			})
+			if Ok and type(Response) == "table" then
+				local Code = tonumber(Response.StatusCode or Response.Status or 0)
+				local Body = Response.Body or Response.body
+				if (Code == 0 or (Code >= 200 and Code < 300)) and type(Body) == "string" then
+					return Body
+				end
+			end
+		end
+		return game:HttpGet(Url)
+	end
+
 	local function FetchHairCatalog()
 		Status.Text = "Fetching cosmetic accessories..."
 		local Categories = {
@@ -6528,7 +6550,7 @@ do
 			{ Name = "Shoulder", Subcategory = 23, AssetType = 44 },
 			{ Name = "Front", Subcategory = 24, AssetType = 45 },
 		}
-		local LoadedAny = false
+		local LoadedAny, FailedCount = false, 0
 		table.clear(CatalogItems)
 		for _, Category in ipairs(Categories) do
 			local Ok, Result = pcall(function()
@@ -6536,14 +6558,14 @@ do
 					"https://catalog.roblox.com/v1/search/items/details?Category=11&Subcategory=%d&Limit=30&SortType=3",
 					Category.Subcategory
 				)
-				return HttpService:JSONDecode(game:HttpGet(Url))
+				return HttpService:JSONDecode(GetCatalogBody(Url))
 			end)
 			if Ok and type(Result) == "table" and type(Result.data) == "table" then
 				LoadedAny = true
 				for _, Item in ipairs(Result.data) do
 					if tonumber(Item.assetType) == Category.AssetType and tonumber(Item.id)
 						and type(Item.name) == "string" then
-						-- Keep the shoulder results to clearly non-weapon cosmetics.
+						-- Keep shoulder results to clearly non-weapon cosmetics.
 						local SafeShoulder = true
 						if Category.Name == "Shoulder" then
 							local LowerName = Item.name:lower()
@@ -6562,10 +6584,12 @@ do
 						end
 					end
 				end
+			else
+				FailedCount += 1
 			end
 		end
 		if not LoadedAny then
-			Status.Text = "Catalog unavailable. Try Refresh."
+			Status.Text = string.format("Catalog unavailable (%d/4 requests failed). Check HTTP access and Refresh.", FailedCount)
 			return
 		end
 		table.sort(CatalogItems, function(A, B)
