@@ -32,7 +32,7 @@ local Config = {
 	ToggleKey = Enum.KeyCode.RightShift,
 	GirlTorsoMeshId = "48112070",
 	MaxHistory = 4,
-	Presets = { 8706049397, 8668130330, 10970900737 }, -- add or remove UserIds here
+	Presets = { 137918450876923, 83272436408100, 86083087737884 }, -- Non-binary, Male, Woman (in order)
 	RareChance = 500, -- 1 in 500 roll on launch and on every icon tap
 	RareVolume = 0.5, -- 0 = silent
 	RareFolder = "NPCIcon", -- put rare1.webm ... rare4.webm in this workspace folder
