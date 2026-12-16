@@ -6639,18 +6639,19 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		end)
 		if not Ok or type(Saved) ~= "table" then return end
 		for _, Preset in ipairs(Saved) do
-			if type(Preset) == "table" and type(Preset.Name) == "string"
-				and type(Preset.Accessory) == "table"
-				and tonumber(Preset.Accessory.Id)
-				and type(Preset.Accessory.Name) == "string" then
-				table.insert(AccessoryPresets, {
-					Name = Preset.Name:sub(1, 60),
-					Accessory = {
-						Id = tonumber(Preset.Accessory.Id),
-						Name = Preset.Accessory.Name:sub(1, 120),
-						Category = type(Preset.Accessory.Category) == "string" and Preset.Accessory.Category or "Accessory",
-					},
-				})
+			if type(Preset) == "table" and type(Preset.Name) == "string" then
+				local Items = {}
+				local SourceItems = type(Preset.Accessories) == "table" and Preset.Accessories or
+					(type(Preset.Accessory) == "table" and { Preset.Accessory } or {})
+				for _, Item in ipairs(SourceItems) do
+					if type(Item) == "table" and tonumber(Item.Id) and type(Item.Name) == "string" then
+						table.insert(Items, { Id = tonumber(Item.Id), Name = Item.Name:sub(1, 120),
+							Category = type(Item.Category) == "string" and Item.Category or "Accessory" })
+					end
+				end
+				if #Items > 0 then
+					table.insert(AccessoryPresets, { Name = Preset.Name:sub(1, 60), Accessories = Items })
+				end
 			end
 		end
 	end
@@ -7033,7 +7034,23 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		PreviewTitle.Text = "PREVIEW  •  " .. SelectedAccessory.Category:upper()
 	end
 
+	local PersistentAccessorySelections = {}
+	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
+	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
+
 	local function EquipSelectedAccessory(AccessoryToEquip)
+		if type(AccessoryToEquip) == "table" and AccessoryToEquip[1] ~= nil then
+			local Items = table.clone(AccessoryToEquip)
+			task.spawn(function()
+				for _, Item in ipairs(Items) do
+					if type(Item) == "table" and tonumber(Item.Id) then
+						EquipSelectedAccessory(Item)
+						task.wait(0.3)
+					end
+				end
+			end)
+			return
+		end
 		AccessoryToEquip = AccessoryToEquip or SelectedAccessory
 		if not AccessoryToEquip then
 			ShowToast("Select a cosmetic accessory first", Theme.Warn)
@@ -7175,10 +7192,6 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 
 	-- Keep catalog cosmetics on eligible NPCs if the game removes them during
 	-- an appearance refresh. This is client-side persistence while this script runs.
-	local PersistentAccessorySelections = {}
-	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
-	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
-
 	local function HookPersistentAccessoryNPC(NPC)
 		if PersistentAccessoryHooks[NPC] or not NPC:IsA("Model")
 			or IsUnderEnemyFolder(NPC) or not NPC:FindFirstChildOfClass("Humanoid") then
@@ -7248,7 +7261,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				Size = UDim2.new(1, -4, 0, 48),
 				BackgroundColor3 = IsActive and Theme.CardHover or Theme.Card,
 				BorderSizePixel = 0, AutoButtonColor = false,
-				Text = Preset.Name .. "   •   " .. Preset.Accessory.Name,
+				Text = Preset.Name .. "   •   " .. tostring(#(Preset.Accessories or (Preset.Accessory and { Preset.Accessory } or {}))) .. " item(s)",
 				Font = Enum.Font.GothamBold, TextSize = 11,
 				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = Index, ZIndex = 42, Parent = PresetList,
@@ -7256,11 +7269,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			Button.MouseButton1Click:Connect(function()
 				SelectedPresetIndex = Index
 				RefreshPresetList()
-				PresetHint.Text = "Selected: " .. Preset.Name .. "  •  " .. Preset.Accessory.Name
+				local Items = Preset.Accessories or (Preset.Accessory and { Preset.Accessory } or {})
+				PresetHint.Text = "Selected: " .. Preset.Name .. "  •  " .. tostring(#Items) .. " accessory/accessories"
 			end)
 		end
 		if #AccessoryPresets == 0 then
-			PresetHint.Text = "No presets yet. Select an accessory and save your first one."
+			PresetHint.Text = "No presets yet. Select one or more accessories and save your first preset."
 		end
 	end
 	Track(PresetsButton.MouseButton1Click:Connect(function()
@@ -7269,20 +7283,26 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end))
 	Track(PresetClose.MouseButton1Click:Connect(function() PresetPanel.Visible = false end))
 	Track(SavePresetButton.MouseButton1Click:Connect(function()
-		if not SelectedAccessory then
-			ShowToast("Select an accessory in the catalog first", Theme.Warn)
+		local Items = {}
+		for _, Item in pairs(SelectedAccessories) do
+			table.insert(Items, { Id = Item.Id, Name = Item.Name, Category = Item.Category })
+		end
+		table.sort(Items, function(A, B) return tostring(A.Id) < tostring(B.Id) end)
+		if #Items == 0 and SelectedAccessory then
+			table.insert(Items, { Id = SelectedAccessory.Id, Name = SelectedAccessory.Name, Category = SelectedAccessory.Category })
+		end
+		if #Items == 0 then
+			ShowToast("Select one or more catalog accessories first", Theme.Warn)
 			return
 		end
 		local Name = PresetNameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
-		if Name == "" then Name = SelectedAccessory.Name end
-		table.insert(AccessoryPresets, { Name = Name, Accessory = {
-			Id = SelectedAccessory.Id, Name = SelectedAccessory.Name, Category = SelectedAccessory.Category,
-		} })
+		if Name == "" then Name = #Items == 1 and Items[1].Name or (Items[1].Name .. " +" .. tostring(#Items - 1)) end
+		table.insert(AccessoryPresets, { Name = Name, Accessories = Items })
 		SelectedPresetIndex = #AccessoryPresets
 		local Persisted = SaveAccessoryPresets()
 		PresetNameBox.Text = ""
 		RefreshPresetList()
-		PresetHint.Text = "Saved preset: " .. Name
+		PresetHint.Text = "Saved " .. tostring(#Items) .. " accessory/accessories: " .. Name
 		if Persisted then
 			ShowToast("Preset saved on this device", Theme.Good)
 		else
@@ -7296,7 +7316,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			return
 		end
 		PresetPanel.Visible = false
-		EquipSelectedAccessory(Preset.Accessory)
+		local Items = Preset.Accessories or (Preset.Accessory and { Preset.Accessory } or {})
+		if #Items == 0 then
+			ShowToast("This preset has no saved accessories", Theme.Warn)
+			return
+		end
+		EquipSelectedAccessory(Items)
 	end))
 	RefreshPresetList()
 
