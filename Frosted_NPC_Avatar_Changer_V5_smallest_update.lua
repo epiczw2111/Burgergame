@@ -5673,19 +5673,17 @@ xpcall(function()
 		-- watchdog scans. The Handle follows ally attack/reload animation poses;
 		-- the replacement is welded to it, so the weld and structure checks below
 		-- are the reliable integrity checks without fighting the animation.
-		local ExpectedPartCount = #(Check.Parts or {}) + 1
-		local ActualPartCount = 0
-		for _, Descendant in ipairs(Model:GetDescendants()) do
-			if Descendant:IsA("BasePart") then
-				ActualPartCount += 1
-				if Descendant.Anchored or Descendant.CanCollide or Descendant.CanTouch
-					or Descendant.CanQuery or not Descendant.Massless then
+		-- Only validate the parts we created and registered. Some NPC/gear
+		-- systems can insert extra visual BaseParts into the replacement model;
+		-- those additions are not evidence that our welded gear is broken.
+		for _, PartCheck in ipairs(Check.Parts or {}) do
+			local Part = PartCheck.Part
+			if Part and Part.Parent and Part:IsDescendantOf(Model) then
+				if Part.Anchored or Part.CanCollide or Part.CanTouch
+					or Part.CanQuery or not Part.Massless then
 					return false, "gear part physics flags changed"
 				end
 			end
-		end
-		if ActualPartCount ~= ExpectedPartCount then
-			return false, "unexpected gear part added or removed"
 		end
 		if Check.Core.Anchored or Check.Core.CanCollide or Check.Core.CanTouch
 			or Check.Core.CanQuery or not Check.Core.Massless then
