@@ -6418,7 +6418,7 @@ do
 	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, and front cosmetics. EnemyFolder is excluded.")
 
 	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
-	local CategoryBar = Create("Frame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, Parent = AccessoriesPage})
+	local CategoryBar = Create("ScrollingFrame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0), Parent = AccessoriesPage})
 	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
 	local Grid = Create("Frame", {
 		Size = UDim2.new(1, -24, 0, 202), Position = UDim2.fromOffset(12, 82),
@@ -6442,9 +6442,9 @@ do
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local ActiveCategory = "All"
 	local CategoryButtons = {}
-	for _, Name in ipairs({ "All", "Hair", "Neck", "Front" }) do
+	for _, Name in ipairs({ "All", "Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist", "Eyebrow", "Eyelash", "Layered" }) do
 		local Button = Create("TextButton", {
-			Size = UDim2.fromOffset(Name == "All" and 48 or 66, 28),
+			Size = UDim2.fromOffset(Name == "All" and 48 or (#Name > 7 and 78 or 66), 28),
 			BackgroundColor3 = Name == "All" and Theme.CardHover or Theme.Card,
 			Text = Name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Theme.Text,
 			AutoButtonColor = false, Parent = CategoryBar,
@@ -6509,10 +6509,27 @@ do
 	end
 	local function FetchHairCatalog()
 		Status.Text = "Connecting to Roblox catalog..."
+		-- Whitelist wearable avatar cosmetics only. No weapon/tool asset types are queried.
 		local Categories = {
+			{ Name = "Hat", AssetType = 8, EnumType = Enum.AvatarAssetType.Hat },
 			{ Name = "Hair", AssetType = 41, EnumType = Enum.AvatarAssetType.HairAccessory },
+			{ Name = "Face", AssetType = 42, EnumType = Enum.AvatarAssetType.FaceAccessory },
 			{ Name = "Neck", AssetType = 43, EnumType = Enum.AvatarAssetType.NeckAccessory },
+			{ Name = "Shoulder", AssetType = 44, EnumType = Enum.AvatarAssetType.ShoulderAccessory },
 			{ Name = "Front", AssetType = 45, EnumType = Enum.AvatarAssetType.FrontAccessory },
+			{ Name = "Back", AssetType = 46, EnumType = Enum.AvatarAssetType.BackAccessory },
+			{ Name = "Waist", AssetType = 47, EnumType = Enum.AvatarAssetType.WaistAccessory },
+			{ Name = "Eyebrow", AssetType = 76, EnumType = Enum.AvatarAssetType.EyebrowAccessory },
+			{ Name = "Eyelash", AssetType = 77, EnumType = Enum.AvatarAssetType.EyelashAccessory },
+			{ Name = "Layered", AssetType = 64, EnumType = Enum.AvatarAssetType.TShirtAccessory },
+			{ Name = "Layered", AssetType = 65, EnumType = Enum.AvatarAssetType.ShirtAccessory },
+			{ Name = "Layered", AssetType = 66, EnumType = Enum.AvatarAssetType.PantsAccessory },
+			{ Name = "Layered", AssetType = 67, EnumType = Enum.AvatarAssetType.JacketAccessory },
+			{ Name = "Layered", AssetType = 68, EnumType = Enum.AvatarAssetType.SweaterAccessory },
+			{ Name = "Layered", AssetType = 69, EnumType = Enum.AvatarAssetType.ShortsAccessory },
+			{ Name = "Layered", AssetType = 70, EnumType = Enum.AvatarAssetType.LeftShoeAccessory },
+			{ Name = "Layered", AssetType = 71, EnumType = Enum.AvatarAssetType.RightShoeAccessory },
+			{ Name = "Layered", AssetType = 72, EnumType = Enum.AvatarAssetType.DressSkirtAccessory },
 		}
 		local LoadedAny, Errors = false, {}
 		table.clear(CatalogItems)
@@ -6682,10 +6699,70 @@ do
 					Clone:SetAttribute("FrostedCatalogAccessory", true)
 					Clone:SetAttribute("FrostedCatalogAssetId", SelectedAccessory.Id)
 					Clone:SetAttribute("FrostedCatalogCategory", SelectedAccessory.Category or "Accessory")
-					local Added = pcall(function()
+					local Handle = Clone:FindFirstChild("Handle")
+					if Handle and Handle:IsA("BasePart") then
+						Handle.Anchored = false
+						Handle.CanCollide = false
+						Handle.Massless = true
+					end
+					local AddOk = pcall(function()
 						Humanoid:AddAccessory(Clone)
 					end)
-					if Added and Clone.Parent == NPC then
+					local Attached = false
+					if AddOk and Clone.Parent == NPC then
+						task.wait()
+						if Handle and Handle.Parent == Clone then
+							for _, Joint in ipairs(Handle:GetChildren()) do
+								if Joint:IsA("Weld") or Joint:IsA("WeldConstraint") or Joint:IsA("Motor6D") then
+									Attached = true
+									break
+								end
+							end
+						end
+					end
+					-- Client-side AddAccessory can parent an item without making its weld.
+					-- Match Handle attachments explicitly when Roblox did not create one.
+					if not Attached and Handle and Handle:IsA("BasePart") then
+						for _, HandleAttachment in ipairs(Handle:GetChildren()) do
+							if HandleAttachment:IsA("Attachment") then
+								local BodyAttachment = NPC:FindFirstChild(HandleAttachment.Name, true)
+							if BodyAttachment and BodyAttachment:IsA("Attachment")
+								and BodyAttachment.Parent and BodyAttachment.Parent:IsA("BasePart") then
+									Clone.Parent = NPC
+									Handle.CFrame = BodyAttachment.Parent.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
+									local Weld = Instance.new("Weld")
+									Weld.Name = "AccessoryWeld"
+									Weld.Part0 = BodyAttachment.Parent
+									Weld.Part1 = Handle
+									Weld.C0 = BodyAttachment.CFrame
+									Weld.C1 = HandleAttachment.CFrame
+									Weld.Parent = Handle
+									Attached = true
+									break
+								end
+							end
+						end
+					end
+					-- Legacy rigid hats may have no Handle Attachment; use their
+					-- authored Accessory.AttachmentPoint on the NPC's head.
+					if not Attached and Handle and Handle:IsA("BasePart")
+						and (SelectedAccessory.Category == "Hat" or SelectedAccessory.Category == "Hair") then
+						local Head = NPC:FindFirstChild("Head")
+						if Head and Head:IsA("BasePart") then
+							local Offset = Clone.AttachmentPoint
+						Handle.CFrame = Head.CFrame * Offset
+							local Weld = Instance.new("Weld")
+							Weld.Name = "AccessoryWeld"
+							Weld.Part0 = Head
+							Weld.Part1 = Handle
+							Weld.C0 = Offset
+							Weld.C1 = CFrame.identity
+							Weld.Parent = Handle
+							Clone.Parent = NPC
+							Attached = true
+						end
+					end
+					if Attached and Clone.Parent == NPC then
 						Applied += 1
 					else
 						Clone:Destroy()
