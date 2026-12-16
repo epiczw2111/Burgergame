@@ -140,18 +140,19 @@ local function ClearLock(NPC)
 end
 
 local function IsPureBlackSkinned(NPC, Head)
-	-- Only the head determines whether the custom face is tinted white.
-	-- A tiny tolerance treats values effectively equal to RGB(0, 0, 0) as black.
-	local function IsBlack(Color)
-		return Color and Color.R <= 0.02 and Color.G <= 0.02 and Color.B <= 0.02
+	-- Treat dark shades as black, not just exact RGB(0, 0, 0).
+	-- The head alone controls face whitening; other body colors do not matter.
+	local function IsBlackShade(Color)
+		return Color ~= nil
+			and math.max(Color.R, Color.G, Color.B) <= 0.35
 	end
 
-	if Head and Head:IsA("BasePart") and IsBlack(Head.Color) then
+	if Head and Head:IsA("BasePart") and IsBlackShade(Head.Color) then
 		return true
 	end
 
 	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
-	return BodyColors ~= nil and IsBlack(BodyColors.HeadColor3)
+	return BodyColors ~= nil and IsBlackShade(BodyColors.HeadColor3)
 end
 
 local function EnforceFace(NPC, Texture)
