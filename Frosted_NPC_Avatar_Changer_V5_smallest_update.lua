@@ -5007,9 +5007,11 @@ xpcall(function()
 		return #Swap.Added > 0
 	end
 
-	-- Integrity monitor: checks replacement parts, welds, anchors, geometry,
-	-- original handles, and hidden source gear. Repairs are rate-limited and reported.
+	-- Nanobot watchdog: every 1.5 seconds, inspect each active replacement.
+	-- Healthy gear is left completely untouched; only detected faults trigger a rebuild.
+	-- A per-NPC lock prevents overlapping repair attempts if a rebuild yields or errors.
 	local WatchClock = 0
+	local Repairing = setmetatable({}, { __mode = "k" })
 	local function CheckReplacement(Model, Check)
 		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
 			return false, "replacement removed"
@@ -5173,16 +5175,19 @@ xpcall(function()
 				end
 			end
 
-			if Broken then
+			-- No fault: do not rebuild, touch the gear, or send a notification.
+			if Broken and not Repairing[NPC] then
+				Repairing[NPC] = true
 				local Repaired = false
 				local Ok, Result = pcall(function()
-					-- Avoid a success toast from the internal rebuild; report one repair result.
+					-- Rebuild only this NPC's gear; keep the normal apply toast suppressed.
 					Repaired = SwapTools(NPC, true)
 				end)
+				Repairing[NPC] = nil
 				if not Ok then
 					NotifyGear(NPC, "repair error: " .. tostring(Result):sub(1, 70), Theme.Bad, 6)
 				elseif Repaired then
-					NotifyGear(NPC, "detected " .. tostring(Reason) .. " • repaired", Theme.Good, 4)
+					NotifyGear(NPC, "detected " .. tostring(Reason) .. " • nanobot repair complete", Theme.Good, 4)
 				else
 					NotifyGear(NPC, tostring(Reason) .. " • repair needs attention", Theme.Bad, 6)
 				end
