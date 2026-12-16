@@ -7065,8 +7065,10 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				return
 			end
 
+			PersistentAccessorySelections[tonumber(AccessoryToEquip.Id)] = AccessoryToEquip
 			local Applied = 0
 			for _, NPC in ipairs(GetEligibleNPCs()) do
+				HookPersistentAccessoryNPC(NPC)
 				local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
 				if Humanoid then
 					-- Keep previously given catalog accessories so multiple items can be stacked.
@@ -7170,6 +7172,51 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				Applied > 0 and Theme.Good or Theme.Warn)
 		end)
 	end
+
+	-- Keep catalog cosmetics on eligible NPCs if the game removes them during
+	-- an appearance refresh. This is client-side persistence while this script runs.
+	local PersistentAccessorySelections = {}
+	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
+	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
+
+	local function HookPersistentAccessoryNPC(NPC)
+		if PersistentAccessoryHooks[NPC] or not NPC:IsA("Model")
+			or IsUnderEnemyFolder(NPC) or not NPC:FindFirstChildOfClass("Humanoid") then
+			return
+		end
+		PersistentAccessoryHooks[NPC] = true
+		Track(NPC.ChildRemoved:Connect(function(Child)
+			if not Child:IsA("Accessory") or not Child:GetAttribute("FrostedCatalogAccessory") then return end
+			local AssetId = tonumber(Child:GetAttribute("FrostedCatalogAssetId"))
+			local Selection = AssetId and PersistentAccessorySelections[AssetId]
+			if not Selection or PersistentAccessoryReapplying[NPC] then return end
+			PersistentAccessoryReapplying[NPC] = true
+			task.delay(0.35, function()
+				PersistentAccessoryReapplying[NPC] = nil
+				if NPC.Parent and NPC:IsDescendantOf(NPCFolders) and not IsUnderEnemyFolder(NPC) then
+					EquipSelectedAccessory(Selection)
+				end
+			end)
+		end))
+	end
+
+	-- Register existing NPCs and NPCs that spawn later.
+	for _, NPC in ipairs(GetEligibleNPCs()) do
+		HookPersistentAccessoryNPC(NPC)
+	end
+	Track(NPCFolders.DescendantAdded:Connect(function(Object)
+		if Object:IsA("Model") then
+			task.delay(0.4, function()
+				if Object.Parent and Object:IsDescendantOf(NPCFolders)
+					and Object:FindFirstChildOfClass("Humanoid") and not IsUnderEnemyFolder(Object) then
+					HookPersistentAccessoryNPC(Object)
+					for _, Selection in pairs(PersistentAccessorySelections) do
+						EquipSelectedAccessory(Selection)
+					end
+				end
+			end)
+		end
+	end))
 
 	RefreshPresetList = function()
 		for _, Child in ipairs(PresetList:GetChildren()) do
