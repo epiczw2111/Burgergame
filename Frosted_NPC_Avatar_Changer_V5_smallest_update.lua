@@ -267,8 +267,10 @@ local function EnforceFace(NPC, Texture)
 			FaceImage = Instance.new("ImageLabel")
 			FaceImage.Name = "FaceImage"
 			FaceImage.BackgroundTransparency = 1
-			FaceImage.Size = UDim2.fromScale(1.25, 1.25)
-			FaceImage.Position = UDim2.fromScale(-0.125, -0.125)
+			-- Keep the overlay within the head surface so it does not extend
+			-- unnecessarily into nearby accessory geometry.
+			FaceImage.Size = UDim2.fromScale(1, 1)
+			FaceImage.Position = UDim2.fromScale(0, 0)
 			FaceImage.ScaleType = Enum.ScaleType.Stretch
 			FaceImage.Parent = FaceGui
 		end
