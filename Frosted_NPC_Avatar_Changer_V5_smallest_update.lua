@@ -6940,7 +6940,7 @@ do
 		RenderAccessories()
 		if UpdateLivePreview then task.spawn(UpdateLivePreview) end
 	end))
-	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.new(0.5, -52, 0, 312), UDim2.fromOffset(104, 32), false)
+	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.fromOffset(410, 312), UDim2.fromOffset(104, 32), false)
 	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
 	task.spawn(FetchHairCatalog)
 end
