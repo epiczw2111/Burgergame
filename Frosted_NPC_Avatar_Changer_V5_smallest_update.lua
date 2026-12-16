@@ -136,6 +136,14 @@ local function EnforceFace(NPC, Texture)
 		return
 	end
 
+	-- Some R6 ally heads render their original face from a SpecialMesh texture.
+	local HeadMesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if HeadMesh and HeadMesh.TextureId ~= "" then
+		pcall(function()
+			HeadMesh.TextureId = ""
+		end)
+	end
+
 	if Head:IsA("MeshPart") and Head.TextureID ~= "" then
 		pcall(function()
 			Head.TextureID = ""
@@ -268,6 +276,13 @@ local function RestoreFace(NPC)
 		return
 	end
 
+	local HeadMesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if HeadMesh and Snap.HeadSpecialMeshTextureId ~= nil then
+		pcall(function()
+			HeadMesh.TextureId = Snap.HeadSpecialMeshTextureId
+		end)
+	end
+
 	for _, Object in ipairs(Head:GetChildren()) do
 		if Object:IsA("Decal") and (Object.Name:lower() == "face" or Object.Name == "FrostedCustomFace") then
 			Object:Destroy()
@@ -302,6 +317,7 @@ local function Snapshot(NPC)
 		CharacterMeshes = {},
 		Accessories = {},
 		Meshes = {},
+		HeadSpecialMeshTextureId = nil,
 		Colors = {},
 		Faces = {},
 	}
@@ -337,6 +353,10 @@ local function Snapshot(NPC)
 
 	local SnapHead = NPC:FindFirstChild("Head")
 	if SnapHead then
+		local HeadMesh = SnapHead:FindFirstChildOfClass("SpecialMesh")
+		if HeadMesh then
+			Snap.HeadSpecialMeshTextureId = HeadMesh.TextureId
+		end
 		for _, Object in ipairs(SnapHead:GetChildren()) do
 			if Object:IsA("Decal") and Object.Name:lower() == "face" then
 				table.insert(Snap.Faces, ClonePart(Object))
