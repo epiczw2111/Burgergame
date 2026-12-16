@@ -4609,6 +4609,11 @@ xpcall(function()
 		end
 
 		Model:ScaleTo(Scale)
+		-- Exact replacement-handle dimensions: preserve the original Handle's
+		-- X/Y/Z size instead of only matching its longest side.
+		if Anchor.Name == "Handle" and Anchor:IsA("BasePart") then
+			Core.Size = Anchor.Size
+		end
 		Model.Parent = Parent
 
 		for _, Part in ipairs(Pieces) do
@@ -4725,7 +4730,7 @@ xpcall(function()
 		end
 		Snapshot(NPC)
 
-		local Swap = { Added = {}, Hidden = {}, Seen = {} }
+		local Swap = { Added = {}, Hidden = {}, Seen = {}, Trackers = {} }
 		ToolSwaps[NPC] = Swap
 
 		local NPCScale = NPC:GetScale()
@@ -4756,9 +4761,19 @@ xpcall(function()
 				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
 			end
 
-			local Ok, Model = pcall(Attach, Template, Handle, Target * Pose, Handle, Scale)
+			local FinalTarget = Target * Pose
+			local Ok, Model = pcall(Attach, Template, Handle, FinalTarget, Handle, Scale)
 			if Ok and Model then
 				table.insert(Swap.Added, Model)
+				local Core = Model.PrimaryPart
+				Swap.Trackers[Model] = {
+					Anchor = Handle,
+					ExpectedPivot = Handle.CFrame:ToObjectSpace(Model:GetPivot()),
+					ExpectedSize = Handle.Size,
+					Core = Core,
+					ExpectedGrip = Template.Grip,
+					OriginalTool = Tool,
+				}
 				for _, Object in ipairs(OldWeapon(NPC, Handle, Tool)) do
 					HideOld(Swap, Object)
 				end
@@ -4796,14 +4811,49 @@ xpcall(function()
 			local Swap = ToolSwaps[NPC]
 			local Broken = Swap == nil
 			if Swap then
+				-- Maximum-security gear integrity checks (runs every 1.5 seconds):
+				-- 1 parent, 2 ancestry, 3 anchor, 4 core, 5 exact XYZ size,
+				-- 6 relative position, 7 relative rotation / flipped orientation,
+				-- 8 primary-part and weld integrity.
 				for _, Model in ipairs(Swap.Added) do
-					if not Model.Parent or not Model:IsDescendantOf(workspace) then
+					local Check = Swap.Trackers and Swap.Trackers[Model]
+					if not Model.Parent or not Model:IsDescendantOf(workspace)
+						or not Check or not Check.Anchor or not Check.Anchor.Parent
+						or not Check.Core or not Check.Core.Parent
+						or Model.PrimaryPart ~= Check.Core then
 						Broken = true
 						break
 					end
+					local SizeDelta = Check.Core.Size - Check.ExpectedSize
+					if math.abs(SizeDelta.X) > 0.015 or math.abs(SizeDelta.Y) > 0.015
+						or math.abs(SizeDelta.Z) > 0.015 then
+						Broken = true
+						break
+					end
+					local CurrentRelative = Check.Anchor.CFrame:ToObjectSpace(Model:GetPivot())
+					local PositionError = (CurrentRelative.Position - Check.ExpectedPivot.Position).Magnitude
+					local RotationError = Check.ExpectedPivot:ToObjectSpace(CurrentRelative)
+				local _, AngleError = RotationError:ToAxisAngle()
+				if PositionError > 0.08 or math.abs(AngleError) > math.rad(4) then
+					-- A large rotation mismatch catches upside-down / flipped replacements.
+					Broken = true
+					break
 				end
-				if not Broken then
-					for _, Handle in ipairs(FindHandles(NPC)) do
+				local WeldFound = false
+				for _, Part in ipairs(Model:GetDescendants()) do
+					if Part:IsA("WeldConstraint") and Part.Part0 == Check.Anchor
+							and Part.Part1 == Check.Core then
+						WeldFound = true
+						break
+					end
+				end
+				if not WeldFound then
+					Broken = true
+					break
+				end
+			end
+			if not Broken then
+				for _, Handle in ipairs(FindHandles(NPC)) do
 						if not Swap.Seen[Handle] then
 							Broken = true
 							break
