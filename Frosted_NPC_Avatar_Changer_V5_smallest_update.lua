@@ -1667,6 +1667,7 @@ local ToolsPage = MakePage("ToolsPage")
 local PresetsPage = MakePage("PresetsPage")
 local UserPresetsPage = MakePage("UserPresetsPage")
 local HandlesPage = MakePage("HandlesPage")
+local ChangelogPage = MakePage("ChangelogPage")
 Body.Visible = true
 
 local CurrentTab = "Home"
@@ -1675,6 +1676,7 @@ local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
+	Changelog = ChangelogPage,
 }
 local SwitchTab
 
@@ -1699,7 +1701,7 @@ do
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
 		{ "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
-		{ "Tags", "Name Tags" }, { "Settings", "Settings" },
+		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" },
 	}
 	local Buttons, PerPage, X = {}, 6, 4
 
@@ -5194,6 +5196,72 @@ xpcall(function()
 			end
 		end
 	end))
+
+	-- CHANGELOG PAGE (shown on navigation page 2)
+	local ChangelogScroll = Create("ScrollingFrame", {
+		Name = "ChangelogEntries",
+		Size = UDim2.new(1, -24, 1, -16),
+		Position = UDim2.fromOffset(12, 8),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.Ice,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Parent = ChangelogPage,
+	}, {
+		Create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local function ChangelogEntry(Version, Date, Details, Order)
+		local Card = Create("Frame", {
+			Name = "Changelog_" .. Version:gsub("[^%w]", ""),
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Theme.Card,
+			BorderSizePixel = 0,
+			LayoutOrder = Order,
+			Parent = ChangelogScroll,
+		}, {
+			Corner(12),
+			Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.88 }),
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 24),
+			Position = UDim2.fromOffset(12, 8),
+			BackgroundTransparency = 1,
+			Text = Version .. "  •  " .. Date,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextColor3 = Theme.Ice,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = Card,
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 0),
+			Position = UDim2.fromOffset(12, 36),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Text = Details,
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			TextColor3 = Theme.Text,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = Card,
+		})
+		local Padding = Create("UIPadding", {
+			PaddingBottom = UDim.new(0, 10),
+			Parent = Card,
+		})
+	end
+	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Latest",
+		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 1)
+	ChangelogEntry("Tool Changer • Fit Assessment", "Previous",
+		"• Checks replacement gear bounds against the ally's holding arm before swapping.\n• Rechecks arm fit during watchdog scans.\n• Keeps the original gear when the preflight fit check rejects a replacement.", 2)
+	ChangelogEntry("Name Tags & Avatar Changer", "Previous",
+		"• Reattaches name tags when NPC heads are replaced and adjusts their height when head size changes.\n• Adds retry handling for incomplete NPC spawns and cancels stale appearance requests.", 3)
 
 	local GearPage = TabPages.Gear
 	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
