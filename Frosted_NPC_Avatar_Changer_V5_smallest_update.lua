@@ -1296,13 +1296,15 @@ end
 -- Reliable application: retry incomplete NPC spawns and cancel stale requests.
 local AvatarApplyTokens = setmetatable({}, { __mode = "k" })
 local function ApplyAppearanceReliable(NPC, Appearance, Attempts)
-	if not NPC or not NPC:IsA("Model") or not Appearance or not Appearance.Parent then
+	-- Avatar models returned by CreateHumanoidModelFromUserIdAsync are unparented
+	-- templates by design. Do not require Appearance.Parent to exist.
+	if not NPC or not NPC:IsA("Model") or not Appearance or not Appearance:IsA("Model") then
 		return false
 	end
 	AvatarApplyTokens[NPC] = (AvatarApplyTokens[NPC] or 0) + 1
 	local Token = AvatarApplyTokens[NPC]
 	for Attempt = 1, math.clamp(tonumber(Attempts) or 3, 1, 5) do
-		if not NPC.Parent or AvatarApplyTokens[NPC] ~= Token or not Appearance.Parent then
+		if not NPC.Parent or AvatarApplyTokens[NPC] ~= Token or not Appearance then
 			return false
 		end
 		local Ok, Applied = pcall(ApplyAppearance, NPC, Appearance)
@@ -5510,7 +5512,9 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Latest",
+	ChangelogEntry("Avatar Changer • Unparented Template Fix", "Latest",
+		"• Allows avatar models returned by Roblox's user-avatar model API to be used as unparented templates.\n• Removes invalid Parent checks that rejected valid loaded avatar models before applying them to NPCs.\n• Keeps NPC validation, retry handling, and stale-request cancellation.", 1)
+	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Previous",
 		"• Removes generic upside-down auto-rotation that could incorrectly flip tools whose original Handle / joint position is intentionally angled.\n• Aligns the replacement catalog Grip to the original held frame without forcing a universal upward-facing direction.\n• Preserves intentional tool orientation while retaining the existing hand-alignment comparison.", 1)
 	ChangelogEntry("Watchdog • Attack Animation Stability", "Previous",
 		"• Stops rechecking live arm-to-gear distance during combat animations, which can temporarily move the arm away from its resting hold pose.\n• Keeps initial fit validation and all structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
