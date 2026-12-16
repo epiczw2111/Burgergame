@@ -7108,22 +7108,35 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						continue
 					end
 					local Clone = SourceAccessory:Clone()
-					-- Match the size slider's multiplier, not the NPC's absolute
-					-- GetScale() value (which may already include its original scale).
+					-- Scale accessory geometry directly. Model:ScaleTo on a temporary
+					-- wrapper can miss accessory-specific attachment offsets.
 					local ScaleOk, CurrentScale = pcall(function() return NPC:GetScale() end)
-					local BaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale")) or CurrentScale
-					local AccessoryScale = ScaleOk and BaseScale > 0 and CurrentScale / BaseScale or 1
+					local OriginalScale = tonumber(NPC:GetAttribute("FrostedBaseScale")) or CurrentScale
+					local AccessoryScale = ScaleOk and OriginalScale > 0 and CurrentScale / OriginalScale or 1
 					local ScaleHandle = Clone:FindFirstChild("Handle")
 					if ScaleOk and AccessoryScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
 						and math.abs(AccessoryScale - 1) > 0.001 then
-						local ScaleModel = Instance.new("Model")
-						ScaleModel.Name = "FrostedAccessoryScale"
-						ScaleModel.PrimaryPart = ScaleHandle
-						Clone.Parent = ScaleModel
-						local Resized = pcall(function() ScaleModel:ScaleTo(AccessoryScale) end)
-						Clone.Parent = nil
-						ScaleModel:Destroy()
-						if not Resized then
+						local ScaleOrigin = ScaleHandle.CFrame
+						local ScaleOk2 = pcall(function()
+							for _, Part in ipairs(Clone:GetDescendants()) do
+								if Part:IsA("BasePart") then
+									local Relative = ScaleOrigin:ToObjectSpace(Part.CFrame)
+								Part.Size = Part.Size * AccessoryScale
+								Part.CFrame = ScaleOrigin * CFrame.new(Relative.Position * AccessoryScale) * (Relative - Relative.Position)
+								for _, Child in ipairs(Part:GetChildren()) do
+									if Child:IsA("Attachment") then
+										Child.CFrame = CFrame.new(Child.Position * AccessoryScale) * (Child.CFrame - Child.Position)
+									elseif Child:IsA("SpecialMesh") then
+										Child.Scale = Child.Scale * AccessoryScale
+										Child.Offset = Child.Offset * AccessoryScale
+									end
+								end
+							end
+						end
+							local Point = Clone.AttachmentPoint
+						Clone.AttachmentPoint = CFrame.new(Point.Position * AccessoryScale) * (Point - Point.Position)
+						end)
+						if not ScaleOk2 then
 							Clone:Destroy()
 							continue
 						end
