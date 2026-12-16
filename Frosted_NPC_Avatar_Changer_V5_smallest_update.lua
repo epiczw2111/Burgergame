@@ -2643,7 +2643,7 @@ Create("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 14),
 	Position = UDim2.fromOffset(14, 14),
 	BackgroundTransparency = 1,
-	Text = "QUICK PRESETS  \u{2014}  one tap to dress every NPC",
+	Text = "DAMAGED SOUND PRESETS  \u{2014}  one tap to set the hit sound",
 	Font = Enum.Font.GothamBold,
 	TextSize = 10,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -2717,7 +2717,7 @@ function RebuildPresets()
 			Size = UDim2.new(1, -100, 0, 14),
 			Position = UDim2.fromOffset(88, 35),
 			BackgroundTransparency = 1,
-			Text = Active and "\u{25CF} Currently applied" or ("User ID: " .. tostring(UserId)),
+			Text = State.DamagedSoundId == IdStr(UserId) and "\u{25CF} Selected sound" or ("Sound ID: " .. tostring(UserId)),
 			Font = Enum.Font.Gotham,
 			TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -2726,16 +2726,17 @@ function RebuildPresets()
 		})
 
 		local PresetButton = MakeButton(
-			Row, "\u{2726}  Apply Preset",
+			Row, "\u{2726}  Use Sound Preset",
 			UDim2.fromOffset(88, 56), UDim2.new(1, -100, 0, 28), true
 		)
 		PresetButton.TextSize = 12
 
 		PresetButton.MouseButton1Click:Connect(function()
-			local Resolved = PresetNames[UserId]
-			local DisplayName = Resolved or ("User " .. tostring(UserId))
-			UsernameBox.Text = Resolved or tostring(UserId)
-			RunApply(nil, UserId, DisplayName)
+			local SoundId = IdStr(UserId)
+			SoundBox.Text = SoundId
+			State.DamagedSoundId = SoundId
+			RebuildPresets()
+			ShowToast((PresetLabels[UserId] or ("Preset #" .. Index)) .. " damaged sound selected", Theme.Good)
 		end)
 	end
 end
