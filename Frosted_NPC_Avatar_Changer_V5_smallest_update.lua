@@ -1586,7 +1586,7 @@ local Gui = Create("ScreenGui", {
 	Parent = GetGuiParent(),
 })
 
-local WIDTH, HEIGHT, TITLE_H, TAB_H = 660, 572, 46, 48
+local WIDTH, HEIGHT, TITLE_H, TAB_H = 860, 620, 46, 48
 
 -- Shrink the window to fit small phone screens
 local Camera = workspace.CurrentCamera
@@ -1759,44 +1759,85 @@ do
 	end))
 end
 
--- Top pill navigation + pages
-local PAGE_Y = TITLE_H + TAB_H
+-- Command-center layout: fixed left navigation rail + spacious workspace.
+local SIDEBAR_W = 158
+local PAGE_X = SIDEBAR_W + 10
+local PAGE_Y = TITLE_H
 
-local TabBar = Create("ScrollingFrame", {
-	Name = "TabBar",
-	Size = UDim2.new(1, -100, 0, 38),
-	Position = UDim2.fromOffset(12, TITLE_H + 5),
+local Sidebar = Create("Frame", {
+	Name = "CommandSidebar",
+	Size = UDim2.new(0, SIDEBAR_W, 1, -TITLE_H - 12),
+	Position = UDim2.fromOffset(8, TITLE_H + 6),
 	BackgroundColor3 = Theme.Card,
 	BorderSizePixel = 0,
-	ScrollBarThickness = 0,
-	ScrollingDirection = Enum.ScrollingDirection.X,
-	CanvasSize = UDim2.new(),
 	Parent = Main,
 }, {
-	Corner(19),
-	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.9 }),
+	Corner(13),
+	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.88 }),
 })
-
-local TabNavPrev = Create("TextButton", {
-	Name = "TabNavPrev", Size = UDim2.fromOffset(32, 38),
-	Position = UDim2.new(1, -80, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
-	Text = "<", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
-	AutoButtonColor = true, Parent = Main,
-}, { Corner(10) })
-local TabNavNext = Create("TextButton", {
-	Name = "TabNavNext", Size = UDim2.fromOffset(32, 38),
-	Position = UDim2.new(1, -44, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
-	Text = ">", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
-	AutoButtonColor = true, Parent = Main,
-}, { Corner(10) })
-local TabNavPage = 1
-local RefreshTabNav
+Create("TextLabel", {
+	Name = "SidebarEyebrow",
+	Size = UDim2.new(1, -20, 0, 14),
+	Position = UDim2.fromOffset(10, 12),
+	BackgroundTransparency = 1,
+	Text = "FROSTED SYSTEMS",
+	Font = Enum.Font.Code,
+	TextSize = 9,
+	TextColor3 = Theme.Ice,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = Sidebar,
+})
+Create("TextLabel", {
+	Name = "SidebarHeading",
+	Size = UDim2.new(1, -20, 0, 22),
+	Position = UDim2.fromOffset(10, 27),
+	BackgroundTransparency = 1,
+	Text = "CONTROL DECK",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 13,
+	TextColor3 = Theme.Text,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = Sidebar,
+})
+Create("Frame", {
+	Size = UDim2.new(1, -20, 0, 1),
+	Position = UDim2.fromOffset(10, 56),
+	BackgroundColor3 = Theme.Ice,
+	BackgroundTransparency = 0.82,
+	BorderSizePixel = 0,
+	Parent = Sidebar,
+})
+local TabBar = Create("ScrollingFrame", {
+	Name = "TabBar",
+	Size = UDim2.new(1, -14, 1, -72),
+	Position = UDim2.fromOffset(7, 64),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 2,
+	ScrollBarImageColor3 = Theme.Ice,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	Parent = Sidebar,
+})
+Create("UIListLayout", {
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 5),
+	Parent = TabBar,
+})
+Create("UIPadding", {
+	PaddingTop = UDim.new(0, 2),
+	PaddingBottom = UDim.new(0, 6),
+	PaddingLeft = UDim.new(0, 2),
+	PaddingRight = UDim.new(0, 2),
+	Parent = TabBar,
+})
 
 local function MakePage(Name)
 	return Create("Frame", {
 		Name = Name,
-		Size = UDim2.new(1, 0, 1, -PAGE_Y),
-		Position = UDim2.fromOffset(0, PAGE_Y),
+		Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8),
+		Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = Main,
@@ -1826,102 +1867,80 @@ local TabPages = {
 local SwitchTab
 
 local function ApplyTabVisibility()
-	TabBar.Visible = not ContentHidden
+	Sidebar.Visible = not ContentHidden
 	for Name, Page in pairs(TabPages) do
 		Page.Visible = not ContentHidden and CurrentTab == Name
 	end
 end
 
-
 do
-	local TextService = game:GetService("TextService")
-	local function TextWidth(Text)
-		local Ok, Size = pcall(function()
-			return TextService:GetTextSize(Text, 12, Enum.Font.GothamBold, Vector2.new(1000, 40))
-		end)
-		return Ok and Size.X or #Text * 7
-	end
-
 	local Items = {
-		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
-		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
-		{ "Handles", "Handles" }, { "FacePresets", "Face Presets" }, { "Size", "Size" }, { "Effects", "Effects" },
-		{ "Accessories", "Accessories" }, { "Feedback", "Send Feedback" },
-		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" },
+		{ "Home", "⌂  OVERVIEW" }, { "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" },
+		{ "Faces", "◉  FACES" }, { "Saved", "▣  SAVED" }, { "Gear", "✣  TOOL CHANGER" },
+		{ "Handles", "⬡  HANDLES" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
+		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Feedback", "✉  FEEDBACK" },
+		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" }, { "Changelog", "≡  CHANGELOG" },
 	}
-	local Buttons, PerPage, X = {}, 7, 4
-
+	local Buttons = {}
 	for Index, Item in ipairs(Items) do
-		local Width = math.ceil(TextWidth(Item[2])) + 28
 		local Button = Create("TextButton", {
-			Name = Item[1], Size = UDim2.fromOffset(Width, 30),
-			Position = UDim2.fromOffset(X, 4), BackgroundTransparency = 1,
-			Text = "", AutoButtonColor = false, Parent = TabBar,
+			Name = Item[1],
+			Size = UDim2.new(1, -2, 0, 34),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = Index,
+			Parent = TabBar,
 		})
 		local Pill = Create("Frame", {
-			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 1, Parent = Button,
-		}, { Corner(15), AccentGradient(0) })
-		local Label = Create("TextLabel", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = Item[2],
-			Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.SubText,
-			ZIndex = 2, Parent = Button,
+			Name = "ActiveSurface",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.Ice,
+			BackgroundTransparency = 1,
+			Parent = Button,
+		}, {
+			Corner(8),
+			Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 1 }),
 		})
-		Buttons[Item[1]] = { Pill = Pill, Label = Label, Button = Button, Width = Width, Index = Index }
+		local Label = Create("TextLabel", {
+			Size = UDim2.new(1, -16, 1, 0),
+			Position = UDim2.fromOffset(10, 0),
+			BackgroundTransparency = 1,
+			Text = Item[2],
+			Font = Enum.Font.GothamBold,
+			TextSize = 10,
+			TextColor3 = Theme.SubText,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 2,
+			Parent = Button,
+		})
+		Buttons[Item[1]] = { Pill = Pill, Label = Label, Button = Button, Index = Index }
 		Track(Button.MouseEnter:Connect(function()
-			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.Ice }) end
+			if CurrentTab ~= Item[1] then Tween(Pill, 0.12, { BackgroundTransparency = 0.82 }) end
 		end))
 		Track(Button.MouseLeave:Connect(function()
-			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.SubText }) end
+			if CurrentTab ~= Item[1] then Tween(Pill, 0.12, { BackgroundTransparency = 1 }) end
 		end))
 		Track(Button.MouseButton1Click:Connect(function() SwitchTab(Item[1]) end))
-		X += Width + 4
 	end
 
-	RefreshTabNav = function()
-		local First = (TabNavPage - 1) * PerPage + 1
-		local Last = math.min(#Items, First + PerPage - 1)
-		local VisibleX = 4
-		for Index, Item in ipairs(Items) do
-			local Data = Buttons[Item[1]]
-			Data.Button.Visible = Index >= First and Index <= Last
-			if Data.Button.Visible then
-				Data.Button.Position = UDim2.fromOffset(VisibleX, 4)
-				VisibleX += Data.Width + 4
-			end
-		end
-		TabBar.CanvasSize = UDim2.fromOffset(VisibleX + 2, 0)
-		TabBar.CanvasPosition = Vector2.zero
-		TabNavPrev.Visible = TabNavPage > 1
-		TabNavNext.Visible = Last < #Items
-	end
-
-	Track(TabNavPrev.MouseButton1Click:Connect(function()
-		TabNavPage = math.max(1, TabNavPage - 1)
-		RefreshTabNav()
-	end))
-	Track(TabNavNext.MouseButton1Click:Connect(function()
-		TabNavPage = math.min(math.ceil(#Items / PerPage), TabNavPage + 1)
-		RefreshTabNav()
-	end))
-
-	Buttons.Home.Pill.BackgroundTransparency = 0
+	Buttons.Home.Pill.BackgroundTransparency = 0.12
 	Buttons.Home.Label.TextColor3 = Theme.Text
-	RefreshTabNav()
 
 	function SwitchTab(Tab)
+		if not Buttons[Tab] then return end
 		CurrentTab = Tab
-		TabNavPage = math.ceil(Buttons[Tab].Index / PerPage)
-		RefreshTabNav()
 		for Name, Data in pairs(Buttons) do
 			local Active = Name == Tab
-			Tween(Data.Pill, 0.25, { BackgroundTransparency = Active and 0 or 1 })
+			Tween(Data.Pill, 0.2, { BackgroundTransparency = Active and 0.12 or 1 })
+			local Stroke = Data.Pill:FindFirstChildOfClass("UIStroke")
+			if Stroke then Tween(Stroke, 0.2, { Transparency = Active and 0.3 or 1 }) end
 			Tween(Data.Label, 0.2, { TextColor3 = Active and Theme.Text or Theme.SubText })
 		end
 		ApplyTabVisibility()
 		local Page = TabPages[Tab]
-		Page.Position = UDim2.fromOffset(24, PAGE_Y)
-		Tween(Page, 0.28, { Position = UDim2.fromOffset(0, PAGE_Y) }, Enum.EasingStyle.Quint)
+		Page.Position = UDim2.fromOffset(PAGE_X + 12, PAGE_Y + 4)
+		Tween(Page, 0.24, { Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4) }, Enum.EasingStyle.Quint)
 	end
 end
 
@@ -6431,7 +6450,7 @@ do
 		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 286), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
+		TextWrapped = true, Parent = AccessoriesPage,
 	})
 	-- Extended navigation: supports up to 12,700 catalog pages, with direct page jumping.
 	local First = MakeButton(AccessoriesPage, "«", UDim2.fromOffset(12, 312), UDim2.fromOffset(38, 32), false)
@@ -6703,10 +6722,11 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			local Results, SeenIds = {}, {}
 			local Cursor, PageNumber = nil, 0
 			local Env = (getgenv and getgenv()) or _G
-			local Request = Env.request or Env.http_request or request
+			local Syn = Env.syn
+			local Request = Env.request or Env.http_request or (type(Syn) == "table" and Syn.request) or request
 			local LastError
-			-- Follow Roblox's nextPageCursor until the category is exhausted.
-			while true do
+			-- Search v2 uses assetTypeIds and a maximum page size of 120.
+			while PageNumber < 40 do
 				PageNumber += 1
 				local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", AssetType)
 				if Cursor then Url ..= "&cursor=" .. HttpService:UrlEncode(Cursor) end
@@ -6719,8 +6739,8 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					if RequestOk and type(Response) == "table" then
 						local Code = tonumber(Response.StatusCode or Response.Status or 0)
 						Body = Response.Body or Response.body
-						if Code > 0 and (Code < 200 or Code >= 300) then
-							LastError = "request returned HTTP " .. tostring(Code)
+						if Response.Success == false or (Code > 0 and (Code < 200 or Code >= 300)) then
+							LastError = "HTTP request returned " .. tostring(Code)
 							Body = nil
 						end
 					elseif RequestOk and type(Response) == "string" then
@@ -6730,11 +6750,19 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					end
 				end
 				if type(Body) ~= "string" then
+					local HttpOk, HttpBody = pcall(function() return HttpService:GetAsync(Url) end)
+					if HttpOk and type(HttpBody) == "string" then
+						Body = HttpBody
+					else
+						LastError = "HttpService request unavailable: " .. tostring(HttpBody)
+					end
+				end
+				if type(Body) ~= "string" then
 					local HttpOk, HttpBody = pcall(function() return game:HttpGet(Url) end)
 					if HttpOk and type(HttpBody) == "string" then
 						Body = HttpBody
 					else
-						LastError = "HttpGet failed: " .. tostring(HttpBody) .. (LastError and ("; " .. LastError) or "")
+						LastError = "HttpGet unavailable: " .. tostring(HttpBody) .. (LastError and ("; " .. LastError) or "")
 					end
 				end
 				if type(Body) ~= "string" then break end
@@ -6752,7 +6780,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				end
 				Cursor = Data.nextPageCursor
 				if type(Cursor) ~= "string" or Cursor == "" then break end
-				task.wait(0.15)
+				task.wait(0.2)
 			end
 			if #Results > 0 then return Results end
 			return nil, LastError or "no catalog results returned"
@@ -6767,7 +6795,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			EngineOk, EngineResult = pcall(function()
 				local Params = CatalogSearchParams.new()
 				Params.AssetTypes = { Category.EnumType }
-				Params.Limit = 100
+				Params.Limit = 120
 				local Pages = game:GetService("AvatarEditorService"):SearchCatalogAsync(Params)
 				local AllResults, SeenIds = {}, {}
 				repeat
@@ -6816,8 +6844,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 
 		if not LoadedAny then
 			local Detail = table.concat(Errors, " | ")
-			Status.Text = "Catalog failed: " .. (Detail ~= "" and Detail or "no results returned")
-			warn("[Frosted NPC Avatar Changer] Catalog search failed: " .. Status.Text)
+			local FirstError = Errors[1] or "no results returned"
+			Status.Text = "CATALOG OFFLINE  •  " .. string.sub(FirstError, 1, 105)
+			warn("[Frosted NPC Avatar Changer] Catalog search failed. Full diagnostics: " .. (Detail ~= "" and Detail or "no results returned"))
 			return
 		end
 		table.sort(CatalogItems, function(A, B) return A.Name:lower() < B.Name:lower() end)
@@ -6826,7 +6855,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		if #Errors > 0 then
 			Status.Text = string.format("%d cosmetics loaded • Some categories failed", #CatalogItems)
 		else
-			Status.Text = string.format("%d cosmetics loaded • Up to 4,027 pages available", #CatalogItems)
+			Status.Text = string.format("%d cosmetics loaded • Up to 12,700 pages available", #CatalogItems)
 		end
 	end
 
