@@ -32,7 +32,8 @@ local Config = {
 	ToggleKey = Enum.KeyCode.RightShift,
 	GirlTorsoMeshId = "48112070",
 	MaxHistory = 4,
-	Presets = { 137918450876923, 83272436408100, 86083087737884 }, -- Non-binary, Male, Woman (in order)
+	Presets = { 137918450876923, 83272436408100, 86083087737884 }, -- Named presets
+	UserPresets = { 8706049397, 8668130330, 10970900737 }, -- Original user presets
 	RareChance = 500, -- 1 in 500 roll on launch and on every icon tap
 	RareVolume = 0.5, -- 0 = silent
 	RareFolder = "NPCIcon", -- put rare1.webm ... rare4.webm in this workspace folder
@@ -1349,13 +1350,14 @@ local SavedPage = MakePage("SavedPage")
 local FacesPage = MakePage("FacesPage")
 local ToolsPage = MakePage("ToolsPage")
 local PresetsPage = MakePage("PresetsPage")
+local UserPresetsPage = MakePage("UserPresetsPage")
 local HandlesPage = MakePage("HandlesPage")
 Body.Visible = true
 
 local CurrentTab = "Home"
 local ContentHidden = false
 local TabPages = {
-	Home = Body, Presets = PresetsPage, Faces = FacesPage, Saved = SavedPage,
+	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
 }
@@ -1372,6 +1374,7 @@ do
 	local Items = {
 		{ "Home", "\u{1F3E0}", "Home" },
 		{ "Presets", "\u{1F3AD}", "Presets" },
+		{ "UserPresets", "\u{1F464}", "User Presets" },
 		{ "Faces", "\u{1F642}", "Faces" },
 		{ "Saved", "\u{2B50}", "Saved" },
 		{ "Gear", "\u{1F5E1}", "Tool Changer" },
@@ -1942,6 +1945,7 @@ function RunApply(Query, KnownUserId, KnownName)
 		UpdateStar()
 		RebuildSaved()
 		RebuildPresets()
+		RebuildUserPresets()
 
 		SetBusy(false)
 		SetStatus("Applied", Theme.Good)
@@ -1984,6 +1988,7 @@ Track(RestoreButton.MouseButton1Click:Connect(function()
 	UpdateStar()
 	RebuildSaved()
 	RebuildPresets()
+	RebuildUserPresets()
 	ShowToast(string.format("\u{21BA}  Restored %d NPC(s)", Count), Theme.Accent2)
 end))
 
@@ -2397,6 +2402,135 @@ end
 RebuildPresets()
 
 --------------------------------------------------------------------
+
+--------------------------------------------------------------------
+-- ORIGINAL USER PRESETS UI
+--------------------------------------------------------------------
+local UserPresetNames = {}
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+	Text = "YOUR ORIGINAL USER PRESETS",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = UserPresetsPage,
+})
+
+local UserPresetList = Create("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -50),
+	Position = UDim2.fromOffset(12, 38),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = Theme.Accent1,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Parent = UserPresetsPage,
+}, {
+	Create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+function RebuildUserPresets()
+	for _, Child in ipairs(UserPresetList:GetChildren()) do
+		if Child:IsA("Frame") then
+			Child:Destroy()
+		end
+	end
+
+	for Index, UserId in ipairs(Config.UserPresets) do
+		local Name = UserPresetNames[UserId]
+		local Active = State.Current ~= nil and State.Current.UserId == UserId
+
+		local Row = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 96),
+			BackgroundColor3 = Theme.Card,
+			LayoutOrder = Index,
+			Parent = UserPresetList,
+		}, {
+			Corner(12),
+			Create("UIStroke", {
+				Color = Theme.Accent1,
+				Thickness = 1.5,
+				Transparency = Active and 0.1 or 1,
+			}),
+		})
+
+		local Img = Create("ImageLabel", {
+			Size = UDim2.fromOffset(64, 64),
+			Position = UDim2.fromOffset(12, 16),
+			BackgroundColor3 = Theme.Background,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = Row,
+		}, {
+			Corner(10),
+			Create("UIStroke", { Color = Theme.Accent2, Thickness = 1.5, Transparency = 0.5 }),
+		})
+		LoadThumb(Img, UserId)
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 20),
+			Position = UDim2.fromOffset(88, 14),
+			BackgroundTransparency = 1,
+			Text = Name and ("@" .. Name) or ("User Preset #" .. Index),
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = Theme.Text,
+			Parent = Row,
+		})
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 14),
+			Position = UDim2.fromOffset(88, 35),
+			BackgroundTransparency = 1,
+			Text = Active and "\u{25CF} Currently applied" or ("User ID: " .. tostring(UserId)),
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Active and Theme.Good or Theme.SubText,
+			Parent = Row,
+		})
+
+		local ApplyUserPresetButton = MakeButton(
+			Row, "\u{2726}  Apply User Preset",
+			UDim2.fromOffset(88, 56), UDim2.new(1, -100, 0, 28), true
+		)
+		ApplyUserPresetButton.TextSize = 12
+
+		ApplyUserPresetButton.MouseButton1Click:Connect(function()
+			local Resolved = UserPresetNames[UserId]
+			if Resolved then
+				UsernameBox.Text = Resolved
+				RunApply(nil, UserId, Resolved)
+			else
+				RunApply(tostring(UserId))
+			end
+		end)
+	end
+end
+
+for _, UserId in ipairs(Config.UserPresets) do
+	task.spawn(function()
+		local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, UserId)
+		if Ok and Name then
+			UserPresetNames[UserId] = Name
+		end
+		if UserPresetsPage.Parent then
+			RebuildUserPresets()
+		end
+	end)
+end
+
+RebuildUserPresets()
+
 -- CLASSIC FACES (Roblox-made classic faces only, no accessories)
 --------------------------------------------------------------------
 local function SectionLabel(Parent, Text, Y)
