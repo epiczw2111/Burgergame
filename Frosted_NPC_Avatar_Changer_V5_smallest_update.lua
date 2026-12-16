@@ -142,22 +142,26 @@ local function EnforceFace(NPC, Texture)
 		end)
 	end
 
-	local Found = false
+	-- Remove the ally's original face decal and keep one managed replacement.
+	local ManagedFace
 	for _, Object in ipairs(Head:GetChildren()) do
-		if Object:IsA("Decal") and Object.Name:lower() == "face" then
-			Found = true
-			if Object.Texture ~= Texture then
-				Object.Texture = Texture
+		if Object:IsA("Decal") then
+			if Object.Name:lower() == "face" then
+				Object:Destroy()
+			elseif Object.Name == "FrostedCustomFace" then
+				ManagedFace = Object
 			end
 		end
 	end
 
-	if not Found then
-		local Decal = Instance.new("Decal")
-		Decal.Name = "face"
-		Decal.Face = Enum.NormalId.Front
-		Decal.Texture = Texture
-		Decal.Parent = Head
+	if not ManagedFace then
+		ManagedFace = Instance.new("Decal")
+		ManagedFace.Name = "FrostedCustomFace"
+		ManagedFace.Face = Enum.NormalId.Front
+		ManagedFace.Parent = Head
+	end
+	if ManagedFace.Texture ~= Texture then
+		ManagedFace.Texture = Texture
 	end
 end
 
@@ -264,7 +268,7 @@ local function RestoreFace(NPC)
 	end
 
 	for _, Object in ipairs(Head:GetChildren()) do
-		if Object:IsA("Decal") and Object.Name:lower() == "face" then
+		if Object:IsA("Decal") and (Object.Name:lower() == "face" or Object.Name == "FrostedCustomFace") then
 			Object:Destroy()
 		end
 	end
@@ -413,7 +417,7 @@ end
 
 local function RestoreOriginalFace(Head, Saved)
 	for _, Object in ipairs(Head:GetChildren()) do
-		if Object:IsA("Decal") and Object.Name:lower() == "face" then
+		if Object:IsA("Decal") and (Object.Name:lower() == "face" or Object.Name == "FrostedCustomFace") then
 			Object:Destroy()
 		end
 	end
