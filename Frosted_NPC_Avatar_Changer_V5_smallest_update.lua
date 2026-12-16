@@ -50,6 +50,8 @@ local State = {
 	DamagedFaceId = nil,
 	DeadFaceTexture = nil,
 	DeadFaceId = nil,
+	DamagedFaceDuration = 3,
+	DamagedSoundId = "",
 	Busy = false,
 	Current = nil, -- { UserId, Name, Model }
 	History = {},
@@ -117,6 +119,8 @@ local BodyColorProps = {
 }
 
 local Locks = setmetatable({}, { __mode = "k" })
+local DamageUntil = setmetatable({}, { __mode = "k" })
+local DamageTokens = setmetatable({}, { __mode = "k" })
 
 local function SameColor(A, B)
 	return math.abs(A.R - B.R) + math.abs(A.G - B.G) + math.abs(A.B - B.B) < 0.01
@@ -210,7 +214,8 @@ local function Enforce(NPC, Lock)
 		if Humanoid then
 			if Humanoid.Health <= 0 and State.DeadFaceTexture then
 				FaceTexture = State.DeadFaceTexture
-			elseif Humanoid.Health < Humanoid.MaxHealth and State.DamagedFaceTexture then
+			elseif Humanoid.Health < Humanoid.MaxHealth and State.DamagedFaceTexture
+				and (DamageUntil[NPC] or 0) > os.clock() then
 				FaceTexture = State.DamagedFaceTexture
 			end
 		end
@@ -265,6 +270,39 @@ local function RefreshLock(NPC)
 	if Head then
 		table.insert(Lock.Conns, Head.ChildAdded:Connect(function()
 			task.defer(pcall, Enforce, NPC, Lock)
+		end))
+	end
+
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+	if Humanoid then
+		local LastHealth = Humanoid.Health
+		table.insert(Lock.Conns, Humanoid.HealthChanged:Connect(function(Health)
+			if Health < LastHealth and Health > 0 then
+				DamageTokens[NPC] = (DamageTokens[NPC] or 0) + 1
+				local Token = DamageTokens[NPC]
+				DamageUntil[NPC] = os.clock() + math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60)
+				if State.DamagedSoundId ~= "" then
+					local SoundHead = NPC:FindFirstChild("Head")
+					if SoundHead then
+						local Sound = SoundHead:FindFirstChild("FrostedDamagedSound")
+						if not Sound then
+							Sound = Instance.new("Sound")
+							Sound.Name = "FrostedDamagedSound"
+							Sound.Volume = 0.7
+							Sound.Parent = SoundHead
+						end
+						Sound.SoundId = "rbxassetid://" .. State.DamagedSoundId
+						Sound:Play()
+					end
+				end
+				task.delay(math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60), function()
+					if DamageTokens[NPC] == Token and NPC.Parent then
+						pcall(Enforce, NPC, Lock)
+					end
+				end)
+			end
+			LastHealth = Health
+			pcall(Enforce, NPC, Lock)
 		end))
 	end
 end
@@ -2581,6 +2619,36 @@ do
 		Parent = FacesPage,
 	})
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
+
+	local DurationBox = Create("TextBox", {
+		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
+		BackgroundColor3 = Theme.Card, Text = tostring(State.DamagedFaceDuration),
+		PlaceholderText = "Duration (seconds)", ClearTextOnFocus = false,
+		Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
+		Parent = FacesPage,
+	}, { Corner(8) })
+	local SoundBox = Create("TextBox", {
+		Size = UDim2.new(1, -174, 0, 28), Position = UDim2.fromOffset(174, 440),
+		BackgroundColor3 = Theme.Card, Text = State.DamagedSoundId,
+		PlaceholderText = "Damaged sound ID (Roblox Creator Store)", ClearTextOnFocus = false,
+		Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
+		Parent = FacesPage,
+	}, { Corner(8) })
+	Track(DurationBox.FocusLost:Connect(function()
+		local Value = tonumber(DurationBox.Text)
+		if Value then
+			State.DamagedFaceDuration = math.clamp(Value, 0.1, 60)
+			DurationBox.Text = tostring(State.DamagedFaceDuration)
+		else
+			DurationBox.Text = tostring(State.DamagedFaceDuration)
+		end
+	end))
+	Track(SoundBox.FocusLost:Connect(function()
+		local Id = SoundBox.Text:match("%d+")
+		State.DamagedSoundId = Id or ""
+		SoundBox.Text = State.DamagedSoundId
+		ShowToast(State.DamagedSoundId ~= "" and "Damaged sound ID saved" or "Damaged sound disabled", Theme.Accent1)
+	end))
 
 	function RebuildFaces()
 		for _, Child in ipairs(Grid:GetChildren()) do
