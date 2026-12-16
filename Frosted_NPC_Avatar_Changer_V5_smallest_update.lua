@@ -6415,9 +6415,9 @@ xpcall(function()
 -- accessories (asset type 41); unrelated accessory types are never displayed.
 do
 	local AccessoriesPage = TabPages.Accessories
-	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair cosmetics. Equip applies to NPCs in NPCFolders except EnemyFolder.")
+	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, shoulder, and front cosmetics. EnemyFolder is excluded.")
 
-	local SearchBox = Input(AccessoriesPage, "Search hair accessories", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
+	local SearchBox = Input(AccessoriesPage, "Search accessories", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
 	local Grid = Create("Frame", {
 		Size = UDim2.new(1, -24, 0, 236),
 		Position = UDim2.fromOffset(12, 46),
@@ -6476,7 +6476,7 @@ do
 		end
 		local PageCount = math.max(1, math.ceil(#Filtered / 9))
 		CurrentPage = math.clamp(CurrentPage, 1, PageCount)
-		Status.Text = string.format("Hair accessories • Page %d/%d • %d results", CurrentPage, PageCount, #Filtered)
+		Status.Text = string.format("Cosmetics • Page %d/%d • %d results", CurrentPage, PageCount, #Filtered)
 		for Index = (CurrentPage - 1) * 9 + 1, math.min(CurrentPage * 9, #Filtered) do
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
@@ -6514,30 +6514,59 @@ do
 			})
 			Track(Tile.MouseButton1Click:Connect(function()
 				SelectedAccessory = Item
-				SelectedLabel.Text = "Selected: " .. Item.Name
+				SelectedLabel.Text = "Selected: [" .. (Item.Category or "Accessory") .. "] " .. Item.Name
 				RenderAccessories()
 			end))
 		end
 	end
 
 	local function FetchHairCatalog()
-		Status.Text = "Fetching hair cosmetics..."
-		local Ok, Result = pcall(function()
-			local Url = "https://catalog.roblox.com/v1/search/items/details?Category=11&Subcategory=20&Limit=30&SortType=3"
-			local Raw = game:HttpGet(Url)
-			return HttpService:JSONDecode(Raw)
-		end)
-		if not Ok or type(Result) ~= "table" or type(Result.data) ~= "table" then
+		Status.Text = "Fetching cosmetic accessories..."
+		local Categories = {
+			{ Name = "Hair", Subcategory = 20, AssetType = 41 },
+			{ Name = "Neck", Subcategory = 22, AssetType = 43 },
+			{ Name = "Shoulder", Subcategory = 23, AssetType = 44 },
+			{ Name = "Front", Subcategory = 24, AssetType = 45 },
+		}
+		local LoadedAny = false
+		table.clear(CatalogItems)
+		for _, Category in ipairs(Categories) do
+			local Ok, Result = pcall(function()
+				local Url = string.format(
+					"https://catalog.roblox.com/v1/search/items/details?Category=11&Subcategory=%d&Limit=30&SortType=3",
+					Category.Subcategory
+				)
+				return HttpService:JSONDecode(game:HttpGet(Url))
+			end)
+			if Ok and type(Result) == "table" and type(Result.data) == "table" then
+				LoadedAny = true
+				for _, Item in ipairs(Result.data) do
+					if tonumber(Item.assetType) == Category.AssetType and tonumber(Item.id)
+						and type(Item.name) == "string" then
+						-- Keep the shoulder results to clearly non-weapon cosmetics.
+						local SafeShoulder = true
+						if Category.Name == "Shoulder" then
+							local LowerName = Item.name:lower()
+							if LowerName:find("weapon", 1, true) or LowerName:find("blade", 1, true)
+								or LowerName:find("sword", 1, true) or LowerName:find("gun", 1, true)
+								or LowerName:find("knife", 1, true) then
+								SafeShoulder = false
+							end
+						end
+						if SafeShoulder then
+							table.insert(CatalogItems, {
+								Id = tonumber(Item.id),
+								Name = Item.name,
+								Category = Category.Name,
+							})
+						end
+					end
+				end
+			end
+		end
+		if not LoadedAny then
 			Status.Text = "Catalog unavailable. Try Refresh."
 			return
-		end
-		table.clear(CatalogItems)
-		for _, Item in ipairs(Result.data) do
-			-- HairAccessory is asset type 41. Reject every other type even if
-			-- the catalog endpoint returns mixed or unexpected results.
-			if tonumber(Item.assetType) == 41 and tonumber(Item.id) and type(Item.name) == "string" then
-				table.insert(CatalogItems, { Id = tonumber(Item.id), Name = Item.name })
-			end
 		end
 		table.sort(CatalogItems, function(A, B)
 			return A.Name:lower() < B.Name:lower()
@@ -6623,6 +6652,7 @@ do
 					local Clone = SourceAccessory:Clone()
 					Clone:SetAttribute("FrostedCatalogAccessory", true)
 					Clone:SetAttribute("FrostedCatalogAssetId", SelectedAccessory.Id)
+					Clone:SetAttribute("FrostedCatalogCategory", SelectedAccessory.Category or "Accessory")
 					local Added = pcall(function()
 						Humanoid:AddAccessory(Clone)
 					end)
