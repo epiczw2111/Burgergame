@@ -5374,24 +5374,9 @@ xpcall(function()
 				if #Swap.Added == 0 and (HasUnprocessedHandle or (Features.EmptyHands and EmptyHandArm and #CurrentHandles == 0 and not next(Swap.Skipped))) then
 					Broken, Reason = true, "replacement missing"
 				end
-				if not Broken then
-					for Handle in pairs(Swap.Skipped) do
-						if Handle.Parent and Handle:IsDescendantOf(NPC) then
-							local Arm = HoldingArm(NPC, Handle)
-							local Scale = HandleFit(Handle)
-							local LocalCenter, BoundsSize = TemplateBounds(Templates[Features.Gear], Scale)
-							local Hold = OriginalHold(NPC, Handle)
-							if not Hold then Hold = Handle.CFrame end
-							local Target = Features.CopyHandle and Handle.CFrame
-								or Hold * GripAt(Templates[Features.Gear].Grip, Scale):Inverse()
-							local Fit = ScoreArmFit((Target * CFrame.new(LocalCenter * Scale)).Position, BoundsSize * Scale, Arm)
-							if Fit >= 25 then
-								Broken, Reason = true, "ally arm fit changed; retrying preflight"
-								break
-							end
-						end
-					end
-				end
+				-- Skipped handles stay skipped until a deliberate reapply. Do not
+				-- rerun arm-fit preflight during watchdog scans: attack / reload
+				-- animations move the arm and can temporarily change the fit score.
 				for _, Model in ipairs(Swap.Added) do
 					local Valid, Why = CheckReplacement(Model, Swap.Trackers and Swap.Trackers[Model])
 					if not Valid then
@@ -5516,8 +5501,8 @@ xpcall(function()
 		"• Allows avatar models returned by Roblox's user-avatar model API to be used as unparented templates.\n• Removes invalid Parent checks that rejected valid loaded avatar models before applying them to NPCs.\n• Keeps NPC validation, retry handling, and stale-request cancellation.", 1)
 	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Previous",
 		"• Removes generic upside-down auto-rotation that could incorrectly flip tools whose original Handle / joint position is intentionally angled.\n• Aligns the replacement catalog Grip to the original held frame without forcing a universal upward-facing direction.\n• Preserves intentional tool orientation while retaining the existing hand-alignment comparison.", 1)
-	ChangelogEntry("Watchdog • Attack Animation Stability", "Previous",
-		"• Stops rechecking live arm-to-gear distance during combat animations, which can temporarily move the arm away from its resting hold pose.\n• Keeps initial fit validation and all structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
+	ChangelogEntry("Watchdog • Attack Animation Stability", "Latest",
+		"• Stops rechecking live arm-to-gear distance and skipped-handle fit scores during watchdog scans.\n• Keeps fit assessment during initial apply or deliberate reapply, while preserving structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
 	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Previous",
 		"• Compares the original tool's grip reference against the NPC's actual hand grip frame during initial placement.\n• Uses hand alignment only when its geometry fit is clearly better, preserving valid custom grip positions.\n• Applies to initial gear placement; existing copy-handle mode remains unchanged.", 1)
 	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Previous",
