@@ -5117,10 +5117,11 @@ xpcall(function()
 			-- Copy mode preserves the original Handle frame; grip mode aligns the
 			-- replacement's grip point with the original joint / attachment frame.
 			local Target = Handle.CFrame
+			local Arm = HoldingArm(NPC, Handle)
+			local LocalCenter, BoundsSize = TemplateBounds(Template, Scale)
 			if not Features.CopyHandle then
 				local Hold, HoldSource = OriginalHold(NPC, Handle)
 				if not Hold then
-					local Arm = HoldingArm(NPC, Handle)
 					if Tool then
 						Hold = Handle.CFrame * GripAt(Tool.Grip, NPCScale)
 					elseif Arm then
@@ -5128,14 +5129,40 @@ xpcall(function()
 					else
 						Hold = Handle.CFrame
 					end
+					HoldSource = "fallback"
 				end
-				Hold = CorrectGearFacing(Hold, Handle, Template)
+
+				-- The original tool's joint is the preferred reference, but some NPC
+				-- rigs have stale / unusual grip offsets. Compare it with the actual
+				-- hand grip frame and use the hand-aligned candidate only when its
+				-- geometry fit is clearly better. This preserves legitimate custom grips.
+				if Arm and HoldSource ~= "fallback" then
+					local HandHold = HandFrame(Arm)
+					local OriginalCandidate = CorrectGearFacing(Hold, Handle, Template)
+					local HandCandidate = CorrectGearFacing(HandHold, Handle, Template)
+					local OriginalTarget = OriginalCandidate * GripAt(Template.Grip, Scale):Inverse() * Pose
+					local HandTarget = HandCandidate * GripAt(Template.Grip, Scale):Inverse() * Pose
+					local OriginalFit = ScoreArmFit(
+						(OriginalTarget * CFrame.new(LocalCenter * Scale)).Position,
+						BoundsSize * Scale, Arm
+					)
+					local HandFit = ScoreArmFit(
+						(HandTarget * CFrame.new(LocalCenter * Scale)).Position,
+						BoundsSize * Scale, Arm
+					)
+					if HandFit >= OriginalFit + 8 then
+						Hold = HandCandidate
+						HoldSource = "hand-alignment"
+					else
+						Hold = OriginalCandidate
+					end
+				else
+					Hold = CorrectGearFacing(Hold, Handle, Template)
+				end
 				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
 			end
 
 			local FinalTarget = Target * Pose
-			local Arm = HoldingArm(NPC, Handle)
-			local LocalCenter, BoundsSize = TemplateBounds(Template, Scale)
 			local FitScore, FitGrade = ScoreArmFit((FinalTarget * CFrame.new(LocalCenter * Scale)).Position, BoundsSize * Scale, Arm)
 			if FitScore < 25 then
 				Swap.Skipped[Handle] = true
@@ -5490,7 +5517,9 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Latest",
+	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Latest",
+		"• Compares the original tool's grip reference against the NPC's actual hand grip frame during initial placement.\n• Uses hand alignment only when its geometry fit is clearly better, preserving valid custom grip positions.\n• Applies to initial gear placement; existing copy-handle mode remains unchanged.", 1)
+	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Previous",
 		"• Records every replacement descendant and checks for missing, added, renamed, or reparented components.\n• Monitors visual properties, mesh/texture settings, attachments, and component state in addition to existing weld, size, physics, and alignment checks.\n• Any detected integrity change triggers the existing targeted nanobot rebuild; healthy gear remains untouched.", 1)
 	ChangelogEntry("Startup • Full Frosted Boot Console", "New",
 		"• Replaces the old compact card with a full-screen Frosted terminal layout, background grid, animated scan line, large branding, and redesigned progress console.", 2)
