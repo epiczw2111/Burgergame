@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local AssetService = game:GetService("AssetService")
 
 local LocalPlayer = Players.LocalPlayer
 while not LocalPlayer do
@@ -127,6 +128,46 @@ local function SameColor(A, B)
 	return math.abs(A.R - B.R) + math.abs(A.G - B.G) + math.abs(A.B - B.B) < 0.01
 end
 
+-- Build a true white-pixel version of a face while preserving its alpha channel.
+-- This makes every visible pixel white (including eyes and mouth), not merely tinted.
+local WhiteFaceImages = {}
+local function GetWhiteFaceImage(Texture)
+	if not Texture or Texture == "" then
+		return nil
+	end
+	if WhiteFaceImages[Texture] then
+		return WhiteFaceImages[Texture]
+	end
+
+	local Ok, Editable = pcall(function()
+		return AssetService:CreateEditableImageAsync(Content.fromUri(Texture))
+	end)
+	if not Ok or not Editable then
+		return nil
+	end
+
+	local Converted = pcall(function()
+		local Size = Editable.Size
+		local Pixels = Editable:ReadPixelsBuffer(Vector2.zero, Size)
+		for Index = 0, (Size.X * Size.Y) - 1 do
+			local Offset = Index * 4
+			if buffer.readu8(Pixels, Offset + 3) > 0 then
+				buffer.writeu8(Pixels, Offset, 255)
+				buffer.writeu8(Pixels, Offset + 1, 255)
+				buffer.writeu8(Pixels, Offset + 2, 255)
+			end
+		end
+		Editable:WritePixelsBuffer(Vector2.zero, Size, Pixels)
+	end)
+	if not Converted then
+		pcall(function() Editable:Destroy() end)
+		return nil
+	end
+
+	WhiteFaceImages[Texture] = Editable
+	return Editable
+end
+
 local function ClearLock(NPC)
 	local Lock = Locks[NPC]
 	if Lock then
@@ -227,8 +268,16 @@ local function EnforceFace(NPC, Texture)
 			FaceImage.ScaleType = Enum.ScaleType.Stretch
 			FaceImage.Parent = FaceGui
 		end
-		FaceImage.Image = Texture
-		FaceImage.ImageColor3 = Color3.new(1, 1, 1)
+		local WhiteImage = GetWhiteFaceImage(Texture)
+		if WhiteImage then
+			FaceImage.Image = ""
+			FaceImage.ImageContent = Content.fromObject(WhiteImage)
+		else
+			-- Keep the original face visible if EditableImage is unavailable.
+			FaceImage.ImageContent = Content.none
+			FaceImage.Image = Texture
+			FaceImage.ImageColor3 = Color3.new(1, 1, 1)
+		end
 	else
 		ManagedFace.Transparency = 0
 		local FaceGui = Head:FindFirstChild("FrostedCustomFaceGui")
