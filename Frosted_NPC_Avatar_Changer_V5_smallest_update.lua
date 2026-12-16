@@ -2271,6 +2271,11 @@ end
 -- PRESETS UI
 --------------------------------------------------------------------
 local PresetNames = {}
+local PresetLabels = {
+	[137918450876923] = "Non-binary",
+	[83272436408100] = "Male",
+	[86083087737884] = "Woman",
+}
 
 Create("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 14),
@@ -2337,7 +2342,7 @@ function RebuildPresets()
 			Size = UDim2.new(1, -100, 0, 20),
 			Position = UDim2.fromOffset(88, 14),
 			BackgroundTransparency = 1,
-			Text = Name and ("@" .. Name) or ("Preset #" .. Index),
+			Text = PresetLabels[UserId] or (Name and ("@" .. Name) or ("Preset #" .. Index)),
 			Font = Enum.Font.GothamBold,
 			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -2350,7 +2355,7 @@ function RebuildPresets()
 			Size = UDim2.new(1, -100, 0, 14),
 			Position = UDim2.fromOffset(88, 35),
 			BackgroundTransparency = 1,
-			Text = Active and "\u{25CF} Currently applied" or ("ID " .. tostring(UserId)),
+			Text = Active and "\u{25CF} Currently applied" or ("User ID: " .. tostring(UserId)),
 			Font = Enum.Font.Gotham,
 			TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Left,
