@@ -3679,31 +3679,87 @@ do
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
 
 
+
 	local PresetPanel = Create("Frame", {
-		Name = "FacePresetPanel", Size = UDim2.fromOffset(292, 254),
+		Name = "FacePresetEditor", Size = UDim2.new(1, -24, 1, -24),
 		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.new(1, -24, 1, -24),
 		BackgroundColor3 = Theme.Panel or Theme.Card,
 		Visible = true, ZIndex = 20, Parent = FacePresetsPage,
 	}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5 }) })
 	Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 8),
-		BackgroundTransparency = 1, Text = "FACE PRESETS", Font = Enum.Font.GothamBold,
-		TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+		BackgroundTransparency = 1, Text = "FACE PRESET STUDIO", Font = Enum.Font.GothamBold,
+		TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
 	})
-	local PresetClose = nil
+	Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 34),
+		BackgroundTransparency = 1, Text = "Build a face set using Roblox face asset IDs. Use 0 to leave a slot unchanged.",
+		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.SubText,
+		ZIndex = 21, Parent = PresetPanel,
+	})
 	local PresetNameBox = Create("TextBox", {
-		Size = UDim2.new(1, -112, 0, 30), Position = UDim2.fromOffset(12, 44),
-		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "New preset name",
-		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 11,
+		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 60),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Preset name (e.g. My NPC faces)",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
 		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
 		ZIndex = 21, Parent = PresetPanel,
 	}, { Corner(8) })
-	local PresetSave = MakeButton(PresetPanel, "Save current", UDim2.new(1, -94, 0, 44), UDim2.fromOffset(82, 30), true)
+	local DraftFields = {}
+	local function MakePresetField(Slot, Y)
+		Create("TextLabel", {
+			Size = UDim2.fromOffset(92, 30), Position = UDim2.fromOffset(14, Y),
+			BackgroundTransparency = 1, Text = Slot .. " face ID",
+			Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
+		})
+		local Field = Create("TextBox", {
+			Size = UDim2.new(1, -122, 0, 30), Position = UDim2.fromOffset(108, Y),
+			BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Enter asset ID (0 = none)",
+			ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
+			TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
+			ZIndex = 21, Parent = PresetPanel,
+		}, { Corner(8) })
+		DraftFields[Slot] = Field
+	end
+	MakePresetField("Normal", 98)
+	MakePresetField("Damaged", 136)
+	MakePresetField("Dead", 174)
+	local function ReadDraft()
+		local Draft = { Name = PresetNameBox.Text:match("^%s*(.-)%s*$") }
+		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+			local Raw = DraftFields[Slot].Text:match("^%s*(.-)%s*$")
+			if Raw == "" then Raw = "0" end
+			local Id = tonumber(Raw)
+			if not Id or Id < 0 or Id % 1 ~= 0 then
+				ShowToast("Enter a valid numeric " .. Slot:lower() .. " face ID", Theme.Warn)
+				return nil
+			end
+			Draft[Slot] = Id
+		end
+		if Draft.Normal == 0 and Draft.Damaged == 0 and Draft.Dead == 0 then
+			ShowToast("Add at least one face ID", Theme.Warn)
+			return nil
+		end
+		return Draft
+	end
+	local function FillDraft(Preset)
+		PresetNameBox.Text = Preset.Name or ""
+		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+			DraftFields[Slot].Text = tostring(Preset[Slot] or 0)
+		end
+	end
+	local FillCurrentButton = MakeButton(PresetPanel, "Use current faces", UDim2.fromOffset(12, 214), UDim2.new(0.5, -18, 0, 32), false)
+	FillCurrentButton.ZIndex = 22
+	local ClearDraftButton = MakeButton(PresetPanel, "Clear fields", UDim2.new(0.5, 6, 0, 214), UDim2.new(0.5, -18, 0, 32), false)
+	ClearDraftButton.ZIndex = 22
+	local PresetSave = MakeButton(PresetPanel, "Save / update preset", UDim2.fromOffset(12, 252), UDim2.new(0.5, -18, 0, 34), true)
 	PresetSave.ZIndex = 22
+	local PresetApplyDraft = MakeButton(PresetPanel, "Apply draft", UDim2.new(0.5, 6, 0, 252), UDim2.new(0.5, -18, 0, 34), false)
+	PresetApplyDraft.ZIndex = 22
 	local PresetList = Create("ScrollingFrame", {
-		Size = UDim2.new(1, -24, 1, -92), Position = UDim2.fromOffset(12, 82),
+		Size = UDim2.new(1, -24, 1, -302), Position = UDim2.fromOffset(12, 294),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
 		ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 21, Parent = PresetPanel,
@@ -3715,18 +3771,29 @@ do
 		end
 		for Index, Preset in ipairs(FacePresets) do
 			local Row = Create("Frame", {
-				Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1,
+				Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1,
 				LayoutOrder = Index, ZIndex = 22, Parent = PresetList,
 			})
 			local Use = Create("TextButton", {
-				Size = UDim2.new(1, -34, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
-				Text = Preset.Name, Font = Enum.Font.GothamMedium, TextSize = 11,
+				Size = UDim2.new(1, -104, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
+				Text = string.format("%s  |  N:%s  D:%s  Dead:%s", Preset.Name,
+					tostring(Preset.Normal or 0), tostring(Preset.Damaged or 0), tostring(Preset.Dead or 0)),
+				Font = Enum.Font.GothamMedium, TextSize = 10,
 				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
-				AutoButtonColor = true, ZIndex = 23, Parent = Row,
+				TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = true, ZIndex = 23, Parent = Row,
 			}, { Corner(7) })
 			Use.MouseButton1Click:Connect(function() ApplyFacePreset(Preset) end)
+			local Edit = Create("TextButton", {
+				Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -70, 0, 0),
+				BackgroundColor3 = Theme.Accent1, Text = "Edit", Font = Enum.Font.GothamBold,
+				TextSize = 10, TextColor3 = Color3.new(1, 1, 1), ZIndex = 23, Parent = Row,
+			}, { Corner(7) })
+			Edit.MouseButton1Click:Connect(function()
+				FillDraft(Preset)
+				ShowToast("Editing " .. Preset.Name, Theme.Accent1)
+			end)
 			local Delete = Create("TextButton", {
-				Size = UDim2.fromOffset(28, 30), Position = UDim2.new(1, -28, 0, 0),
+				Size = UDim2.fromOffset(30, 34), Position = UDim2.new(1, -32, 0, 0),
 				BackgroundColor3 = Theme.CardHover, Text = "×", Font = Enum.Font.GothamBold,
 				TextSize = 15, TextColor3 = Theme.Bad, ZIndex = 23, Parent = Row,
 			}, { Corner(7) })
@@ -3738,23 +3805,24 @@ do
 		end
 	end
 
-	RebuildFacePresetList()
+	FillDraft({ Name = "Mine", Normal = State.FaceId or 8560971,
+		Damaged = State.DamagedFaceId or 7131886, Dead = State.DeadFaceId or 10907551 })
+	FillCurrentButton.MouseButton1Click:Connect(function()
+		FillDraft({ Name = PresetNameBox.Text, Normal = State.FaceId or 0,
+			Damaged = State.DamagedFaceId or 0, Dead = State.DeadFaceId or 0 })
+		ShowToast("Copied current face slots into the editor", Theme.Good)
+	end)
+	ClearDraftButton.MouseButton1Click:Connect(function()
+		FillDraft({ Name = PresetNameBox.Text, Normal = 0, Damaged = 0, Dead = 0 })
+	end)
 	PresetSave.MouseButton1Click:Connect(function()
-		local Name = PresetNameBox.Text:match("^%s*(.-)%s*$")
-		if Name == "" then
+		local Preset = ReadDraft()
+		if not Preset then return end
+		if Preset.Name == "" then
 			ShowToast("Enter a name for this face preset", Theme.Warn)
 			return
 		end
-		if not State.FaceId and not State.DamagedFaceId and not State.DeadFaceId then
-			ShowToast("Choose at least one face before saving", Theme.Warn)
-			return
-		end
-		local Preset = {
-			Name = Name:sub(1, 24),
-			Normal = State.FaceId or 0,
-			Damaged = State.DamagedFaceId or 0,
-			Dead = State.DeadFaceId or 0,
-		}
+		Preset.Name = Preset.Name:sub(1, 24)
 		local Replaced = false
 		for Index, Existing in ipairs(FacePresets) do
 			if Existing.Name:lower() == Preset.Name:lower() then
@@ -3765,10 +3833,17 @@ do
 		end
 		if not Replaced then table.insert(FacePresets, Preset) end
 		SaveFacePresets()
-		PresetNameBox.Text = ""
 		RebuildFacePresetList()
-		ShowToast((Replaced and "Updated " or "Saved ") .. Preset.Name, Theme.Good)
+		ShowToast((Replaced and "Updated " or "Created ") .. Preset.Name, Theme.Good)
 	end)
+	PresetApplyDraft.MouseButton1Click:Connect(function()
+		local Preset = ReadDraft()
+		if Preset then
+			Preset.Name = Preset.Name ~= "" and Preset.Name or "Custom draft"
+			ApplyFacePreset(Preset)
+		end
+	end)
+	RebuildFacePresetList()
 
 	local DurationBox = Create("TextBox", {
 		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
