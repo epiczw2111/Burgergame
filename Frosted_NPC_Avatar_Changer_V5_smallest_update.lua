@@ -6535,56 +6535,84 @@ do
 		table.clear(CatalogItems)
 
 		local function ReadHttpCatalog(AssetType)
-			local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=30", AssetType)
+			local Results, SeenIds = {}, {}
+			local Cursor, PageNumber = nil, 0
 			local Env = (getgenv and getgenv()) or _G
 			local Request = Env.request or Env.http_request or request
 			local LastError
-
-			if type(Request) == "function" then
-				local RequestOk, Response = pcall(Request, {
-					Url = Url, Method = "GET",
-					Headers = { ["Accept"] = "application/json" },
-				})
-				if RequestOk and type(Response) == "table" then
-					local Code = tonumber(Response.StatusCode or Response.Status or 0)
-					local Body = Response.Body or Response.body
-					if type(Body) == "string" and (Code == 0 or (Code >= 200 and Code < 300)) then
-						local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Body)
-						if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
-						LastError = "request returned invalid catalog JSON"
-					elseif Code > 0 then
-						LastError = "request returned HTTP " .. tostring(Code)
+			-- Follow Roblox's nextPageCursor until the category is exhausted.
+			while true do
+				PageNumber += 1
+				local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", AssetType)
+				if Cursor then Url ..= "&cursor=" .. HttpService:UrlEncode(Cursor) end
+				local Body
+				if type(Request) == "function" then
+					local RequestOk, Response = pcall(Request, {
+						Url = Url, Method = "GET",
+						Headers = { ["Accept"] = "application/json" },
+					})
+					if RequestOk and type(Response) == "table" then
+						local Code = tonumber(Response.StatusCode or Response.Status or 0)
+						Body = Response.Body or Response.body
+						if Code > 0 and (Code < 200 or Code >= 300) then
+							LastError = "request returned HTTP " .. tostring(Code)
+							Body = nil
+						end
+					elseif RequestOk and type(Response) == "string" then
+						Body = Response
 					else
-						LastError = "request returned no response body"
+						LastError = "request failed: " .. tostring(Response)
 					end
-				elseif RequestOk and type(Response) == "string" then
-					local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Response)
-					if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
-					LastError = "request returned invalid JSON"
-				else
-					LastError = "request failed: " .. tostring(Response)
 				end
-			end
-
-			local HttpOk, Body = pcall(function() return game:HttpGet(Url) end)
-			if HttpOk and type(Body) == "string" then
+				if type(Body) ~= "string" then
+					local HttpOk, HttpBody = pcall(function() return game:HttpGet(Url) end)
+					if HttpOk and type(HttpBody) == "string" then
+						Body = HttpBody
+					else
+						LastError = "HttpGet failed: " .. tostring(HttpBody) .. (LastError and ("; " .. LastError) or "")
+					end
+				end
+				if type(Body) ~= "string" then break end
 				local DecodeOk, Data = pcall(HttpService.JSONDecode, HttpService, Body)
-				if DecodeOk and type(Data) == "table" and type(Data.data) == "table" then return Data.data end
-				LastError = "HttpGet returned invalid catalog JSON"
-			else
-				LastError = "HttpGet failed: " .. tostring(Body) .. (LastError and ("; " .. LastError) or "")
+				if not DecodeOk or type(Data) ~= "table" or type(Data.data) ~= "table" then
+					LastError = "catalog returned invalid JSON"
+					break
+				end
+				for _, Item in ipairs(Data.data) do
+					local Id = tonumber(Item.Id or Item.id)
+					if Id and not SeenIds[Id] then
+						SeenIds[Id] = true
+						table.insert(Results, Item)
+					end
+				end
+				Cursor = Data.nextPageCursor
+				if type(Cursor) ~= "string" or Cursor == "" then break end
+				task.wait(0.15)
 			end
-			return nil, LastError or "no supported HTTP request method"
+			if #Results > 0 then return Results end
+			return nil, LastError or "no catalog results returned"
 		end
-
 		for _, Category in ipairs(Categories) do
 			local CategoryItems, CategoryError
 			local EngineOk, EngineResult = pcall(function()
 				local Params = CatalogSearchParams.new()
 				Params.AssetTypes = { Category.EnumType }
-				Params.Limit = 30
+				Params.Limit = 100
 				local Pages = game:GetService("AvatarEditorService"):SearchCatalogAsync(Params)
-				return Pages:GetCurrentPage()
+				local AllResults, SeenIds = {}, {}
+				repeat
+					for _, Item in ipairs(Pages:GetCurrentPage()) do
+						local Id = tonumber(Item.Id or Item.id)
+						if not Id or not SeenIds[Id] then
+							if Id then SeenIds[Id] = true end
+							table.insert(AllResults, Item)
+						end
+					end
+					if Pages.IsFinished then break end
+					Pages:AdvanceToNextPageAsync()
+					task.wait(0.1)
+				until Pages.IsFinished
+				return AllResults
 			end)
 			if EngineOk and type(EngineResult) == "table" then
 				CategoryItems = EngineResult
