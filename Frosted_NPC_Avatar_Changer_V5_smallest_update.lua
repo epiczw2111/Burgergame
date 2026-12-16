@@ -6457,6 +6457,141 @@ do
 		Text = "Choose an item to preview its name here", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
+	local ChangelogButton = MakeButton(AccessoriesPage, "▤  FULL CHANGELOG", UDim2.fromOffset(12, 420), UDim2.fromOffset(156, 30), false)
+	local ChangelogPanel = Create("Frame", {
+		Name = "AccessoryChangelog", Size = UDim2.new(1, -48, 1, -70), Position = UDim2.fromOffset(24, 35),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = AccessoriesPage,
+	}, { Corner(12), Create("UIStroke", { Color = Theme.Ice, Transparency = 0.35, Thickness = 1 }) })
+	local ChangelogHeading = Create("TextLabel", {
+		Size = UDim2.new(1, -64, 0, 34), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold, TextSize = 15, Text = "FROSTED  /  ACCESSORY BROWSER — COMPLETE CHANGELOG",
+		TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31, Parent = ChangelogPanel,
+	})
+	local ChangelogClose = MakeButton(ChangelogPanel, "✕", UDim2.new(1, -44, 0, 8), UDim2.fromOffset(32, 28), false)
+	ChangelogClose.ZIndex = 32
+	local ChangelogScroll = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -58), Position = UDim2.fromOffset(12, 48),
+		BackgroundColor3 = Theme.Background, BorderSizePixel = 0, ScrollBarThickness = 5,
+		CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31, Parent = ChangelogPanel,
+	}, { Corner(8) })
+	local ChangelogText = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 0), Position = UDim2.fromOffset(12, 12),
+		AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+		Font = Enum.Font.Code, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Theme.Text, ZIndex = 32,
+		Text = [[FROSTED NPC AVATAR CHANGER — ACCESSORY BROWSER
+COMPLETE DEVELOPMENT CHANGELOG
+Build: Premium Command-Center Browser
+Navigation capacity: 12,700 pages
+Status: Catalog availability depends on Roblox catalog responses and client/API access.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+01 — CORE BROWSER AND CATALOG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Added a dedicated accessory catalog browser to the NPC Avatar Changer.
+• Added a searchable catalog so accessory names can be filtered without manually browsing every result.
+• Added category filters for All, Hat, Hair, Face, Neck, Shoulder, Front, Back, Waist, Eyebrow, Eyelash and Layered clothing.
+• Shoulder accessories use Roblox's ShoulderAccessory category. Pauldrons belong here; there is no separate Pauldron category.
+• Added item selection and a selected-item information label.
+• Kept the catalog focused on wearable avatar cosmetics. Weapon and tool asset types are not queried.
+• Added catalog error reporting so failed catalog requests can show useful failure information.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+02 — CATALOG COVERAGE AND PAGINATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Expanded catalog retrieval beyond a single short result page.
+• Added engine catalog page traversal using the returned pages and IsFinished state.
+• Added HTTP catalog pagination using nextPageCursor.
+• Added cursor URL encoding before requesting subsequent HTTP pages.
+• Added duplicate-ID checks to prevent the same catalog item being inserted repeatedly.
+• Added a delay between page requests to reduce aggressive request bursts.
+• Added incremental category loading so completed categories can appear while later categories are still being fetched.
+• Added direct page-number entry and a GO action.
+• Added First, Previous, Next and Last navigation controls.
+• Increased the browser's page-navigation ceiling to 12,700 pages.
+• Four catalog entries are displayed per page; 12,700 pages is a navigation ceiling, not a guarantee that Roblox will return 50,800 items.
+• The actual number of results depends on Roblox catalog availability, pagination limits, permissions and network/API responses.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+03 — ACCESSORY THUMBNAILS AND ITEM CARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Increased catalog thumbnail requests to 420×420 for sharper source images.
+• Kept thumbnails fitted inside their item cards to avoid unwanted cropping.
+• Added a cleaner two-column item-card grid.
+• Added animated card fade-in when catalog results are rendered.
+• Added hover transitions to make item selection feel more responsive.
+• Added selected-item highlighting.
+• Kept item names readable beside their thumbnails.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+04 — LIVE NPC PREVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Added a dedicated live-preview viewport to the accessory browser.
+• The preview uses a clone of an eligible NPC rather than modifying the real NPC.
+• Added accessory loading for the currently selected catalog item.
+• Added a preview camera positioned around the cloned NPC.
+• Removed scripts and LocalScripts from the preview clone.
+• Added status messages for missing NPCs, unavailable preview assets and non-accessory catalog items.
+• Selecting a catalog item requests an updated preview.
+• The preview is isolated in a ViewportFrame and does not equip the item on the real NPC.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+05 — THEMES AND LAYOUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Added the Frost theme with cool blue accents.
+• Added the Crimson theme with red/pink accents.
+• Added the Emerald theme with green accents.
+• Added a theme-cycle button to switch between the available palettes.
+• Added a Split layout with catalog cards and the NPC preview side by side.
+• Added a Full layout that expands the catalog grid and hides the preview panel.
+• Kept theme and layout controls inside the accessory browser.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+06 — NPC EQUIPPING AND SAFETY PRESERVATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Kept the existing eligible-NPC discovery logic.
+• Preserved the EnemyFolder exclusion: NPCs under EnemyFolder are not eligible for accessory equipping.
+• Added accessories to eligible NPCs through the Humanoid accessory workflow.
+• Added attachment matching as a fallback when the client does not create an accessory joint.
+• Added manual weld fallback for matching Handle and body attachments.
+• Added a legacy rigid Hat/Hair fallback using the NPC Head and the accessory AttachmentPoint.
+• Set accessory Handles to unanchored, non-colliding and massless when equipping.
+• Replaced only accessories previously applied by this feature; original NPC accessories are preserved.
+• Kept the existing equip button and selected-item workflow.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+07 — PERFORMANCE AND LOADING EXPERIENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Added in-memory per-category catalog caching to avoid repeating successful category fetches during the same session.
+• Added fetch-generation tracking so an older fetch can be superseded by a newer one.
+• Added incremental rendering after each category completes.
+• Added catalog progress text showing the category currently being fetched and the number of loaded items.
+• Kept a small pause between catalog operations to avoid blocking the interface with one uninterrupted request loop.
+• Search, category selection and page navigation operate on the items currently loaded in memory.
+• Large catalogs can still take time to finish fetching. The browser does not claim that all Roblox catalog items are instantly available.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+08 — INTERFACE POLISH
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Added a high-end command-center direction to the accessory browser.
+• Added smooth tile hover and fade transitions.
+• Added cleaner control grouping for navigation, themes, layout and search.
+• Added a dedicated full changelog panel with vertical scrolling.
+• Kept the changelog separate from the catalog grid so it does not consume accessory-card space.
+• Preserved the existing Frosted NPC Avatar Changer interface and its other tool pages.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+KNOWN LIMITATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Roblox may restrict, omit, moderate or change catalog results.
+• 12,700 is the browser's page-navigation limit, not a count of confirmed available pages.
+• 420×420 is the requested thumbnail resolution; the final image quality depends on the Roblox thumbnail service.
+• Live preview depends on the selected asset being loadable as an Accessory on the client.
+• The browser has been source-checked, but this build still requires in-game testing for visual layout, preview behavior and catalog performance.
+
+END OF CHANGELOG]], Parent = ChangelogScroll,
+	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
@@ -6921,7 +7056,7 @@ do
 		if EnterPressed then GoToAccessoryPage(PageInput.Text) end
 	end))
 	Track(Next.MouseButton1Click:Connect(function()
-		CurrentPage = math.min(4027, CurrentPage + 1)
+		CurrentPage = math.min(12700, CurrentPage + 1)
 		RenderAccessories()
 	end))
 	Track(Last.MouseButton1Click:Connect(function()
@@ -6931,9 +7066,15 @@ do
 				Count += 1
 			end
 		end
-		CurrentPage = math.clamp(math.ceil(Count / 4), 1, 4027)
+		CurrentPage = math.clamp(math.ceil(Count / 4), 1, 12700)
 		RenderAccessories()
 	end))
+	Track(ChangelogButton.MouseButton1Click:Connect(function()
+		ChangelogPanel.Visible = true
+		ChangelogPanel.BackgroundTransparency = 1
+		Tween(ChangelogPanel, 0.18, { BackgroundTransparency = 0 })
+	end))
+	Track(ChangelogClose.MouseButton1Click:Connect(function() ChangelogPanel.Visible = false end))
 	Track(EquipButton.MouseButton1Click:Connect(EquipSelectedAccessory))
 	Track(ThemeButton.MouseButton1Click:Connect(function()
 		BrowserThemeIndex = BrowserThemeIndex % #BrowserThemes + 1
