@@ -1356,7 +1356,7 @@ local PAGE_Y = TITLE_H + TAB_H
 
 local TabBar = Create("ScrollingFrame", {
 	Name = "TabBar",
-	Size = UDim2.new(1, -24, 0, 36),
+	Size = UDim2.new(1, -100, 0, 36),
 	Position = UDim2.fromOffset(12, TITLE_H + 4),
 	BackgroundColor3 = Theme.Card,
 	BorderSizePixel = 0,
@@ -1368,6 +1368,21 @@ local TabBar = Create("ScrollingFrame", {
 	Corner(18),
 	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.85 }),
 })
+
+local TabNavPrev = Create("TextButton", {
+	Name = "TabNavPrev", Size = UDim2.fromOffset(32, 36),
+	Position = UDim2.new(1, -80, 0, TITLE_H + 4), BackgroundColor3 = Theme.Card,
+	Text = "<", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
+	AutoButtonColor = true, Parent = Main,
+}, { Corner(10) })
+local TabNavNext = Create("TextButton", {
+	Name = "TabNavNext", Size = UDim2.fromOffset(32, 36),
+	Position = UDim2.new(1, -44, 0, TITLE_H + 4), BackgroundColor3 = Theme.Card,
+	Text = ">", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
+	AutoButtonColor = true, Parent = Main,
+}, { Corner(10) })
+local TabNavPage = 1
+local RefreshTabNav
 
 local function MakePage(Name)
 	return Create("Frame", {
@@ -1405,6 +1420,7 @@ local function ApplyTabVisibility()
 	end
 end
 
+
 do
 	local TextService = game:GetService("TextService")
 	local function TextWidth(Text)
@@ -1415,86 +1431,80 @@ do
 	end
 
 	local Items = {
-		{ "Home", "Home" },
-		{ "Presets", "Presets" },
-		{ "UserPresets", "User Presets" },
-		{ "Faces", "Faces" },
-		{ "Saved", "Saved" },
-		{ "Gear", "Tool Changer" },
-		{ "Handles", "Handles" },
-		{ "Size", "Size" },
-		{ "Effects", "Effects" },
-		{ "Tags", "Name Tags" },
-		{ "Settings", "Settings" },
+		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
+		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
+		{ "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
+		{ "Tags", "Name Tags" }, { "Settings", "Settings" },
 	}
-	local Buttons = {}
-	local X = 4
+	local Buttons, PerPage, X = {}, 6, 4
 
-	for _, Item in ipairs(Items) do
+	for Index, Item in ipairs(Items) do
 		local Width = math.ceil(TextWidth(Item[2])) + 28
 		local Button = Create("TextButton", {
-			Name = Item[1],
-			Size = UDim2.fromOffset(Width, 28),
-			Position = UDim2.fromOffset(X, 4),
-			BackgroundTransparency = 1,
-			Text = "",
-			AutoButtonColor = false,
-			Parent = TabBar,
+			Name = Item[1], Size = UDim2.fromOffset(Width, 28),
+			Position = UDim2.fromOffset(X, 4), BackgroundTransparency = 1,
+			Text = "", AutoButtonColor = false, Parent = TabBar,
 		})
 		local Pill = Create("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 1,
-			Parent = Button,
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1, Parent = Button,
 		}, { Corner(14), AccentGradient(0) })
 		local Label = Create("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Text = Item[2],
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			TextColor3 = Theme.SubText,
-			ZIndex = 2,
-			Parent = Button,
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = Item[2],
+			Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.SubText,
+			ZIndex = 2, Parent = Button,
 		})
-		Buttons[Item[1]] = { Pill = Pill, Label = Label, X = X }
-
+		Buttons[Item[1]] = { Pill = Pill, Label = Label, Button = Button, Width = Width, Index = Index }
 		Track(Button.MouseEnter:Connect(function()
-			if CurrentTab ~= Item[1] then
-				Tween(Label, 0.15, { TextColor3 = Theme.Ice })
-			end
+			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.Ice }) end
 		end))
 		Track(Button.MouseLeave:Connect(function()
-			if CurrentTab ~= Item[1] then
-				Tween(Label, 0.15, { TextColor3 = Theme.SubText })
-			end
+			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.SubText }) end
 		end))
-		Track(Button.MouseButton1Click:Connect(function()
-			SwitchTab(Item[1])
-		end))
-
+		Track(Button.MouseButton1Click:Connect(function() SwitchTab(Item[1]) end))
 		X += Width + 4
 	end
 
-	local CanvasWidth = X + 2
-	TabBar.CanvasSize = UDim2.fromOffset(CanvasWidth, 0)
+	RefreshTabNav = function()
+		local First = (TabNavPage - 1) * PerPage + 1
+		local Last = math.min(#Items, First + PerPage - 1)
+		local VisibleX = 4
+		for Index, Item in ipairs(Items) do
+			local Data = Buttons[Item[1]]
+			Data.Button.Visible = Index >= First and Index <= Last
+			if Data.Button.Visible then
+				Data.Button.Position = UDim2.fromOffset(VisibleX, 4)
+				VisibleX += Data.Width + 4
+			end
+		end
+		TabBar.CanvasSize = UDim2.fromOffset(VisibleX + 2, 0)
+		TabBar.CanvasPosition = Vector2.zero
+		TabNavPrev.Visible = TabNavPage > 1
+		TabNavNext.Visible = Last < #Items
+	end
+
+	Track(TabNavPrev.MouseButton1Click:Connect(function()
+		TabNavPage = math.max(1, TabNavPage - 1)
+		RefreshTabNav()
+	end))
+	Track(TabNavNext.MouseButton1Click:Connect(function()
+		TabNavPage = math.min(2, TabNavPage + 1)
+		RefreshTabNav()
+	end))
 
 	Buttons.Home.Pill.BackgroundTransparency = 0
 	Buttons.Home.Label.TextColor3 = Theme.Text
+	RefreshTabNav()
 
 	function SwitchTab(Tab)
 		CurrentTab = Tab
+		TabNavPage = Buttons[Tab].Index <= PerPage and 1 or 2
+		RefreshTabNav()
 		for Name, Data in pairs(Buttons) do
 			local Active = Name == Tab
 			Tween(Data.Pill, 0.25, { BackgroundTransparency = Active and 0 or 1 })
 			Tween(Data.Label, 0.2, { TextColor3 = Active and Theme.Text or Theme.SubText })
 		end
-		-- keep the selected pill in view when the strip is scrolled
-		local MaxScroll = math.max(0, CanvasWidth - (WIDTH - 24))
-		Tween(TabBar, 0.3, {
-			CanvasPosition = Vector2.new(math.clamp(Buttons[Tab].X - 60, 0, MaxScroll), 0),
-		}, Enum.EasingStyle.Quint)
-
 		ApplyTabVisibility()
 		local Page = TabPages[Tab]
 		Page.Position = UDim2.fromOffset(24, PAGE_Y)
