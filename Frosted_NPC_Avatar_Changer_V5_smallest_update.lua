@@ -139,6 +139,21 @@ local function ClearLock(NPC)
 	end
 end
 
+local function IsPureBlackSkinned(NPC, Head)
+	-- Detect a genuinely black head using both the visible part and BodyColors.
+	-- A tiny tolerance handles color values that are effectively RGB(0, 0, 0).
+	local function IsBlack(Color)
+		return Color and Color.R <= 0.02 and Color.G <= 0.02 and Color.B <= 0.02
+	end
+
+	if Head and Head:IsA("BasePart") and IsBlack(Head.Color) then
+		return true
+	end
+
+	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
+	return BodyColors ~= nil and IsBlack(BodyColors.HeadColor3)
+end
+
 local function EnforceFace(NPC, Texture)
 	local Head = NPC:FindFirstChild("Head")
 	if not Head then
@@ -182,6 +197,11 @@ local function EnforceFace(NPC, Texture)
 		ManagedFace.Parent = Head
 	end
 	ManagedFace.Texture = Texture
+
+	-- Keep custom faces clearly visible on NPCs with pure-black skin.
+	if IsPureBlackSkinned(NPC, Head) then
+		ManagedFace.Color3 = Color3.new(1, 1, 1)
+	end
 end
 
 local function Enforce(NPC, Lock)
