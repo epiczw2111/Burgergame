@@ -5077,8 +5077,15 @@ xpcall(function()
 		local PositionError = (Relative.Position - Check.ExpectedPivot.Position).Magnitude
 		local RotationError = Check.ExpectedPivot:ToObjectSpace(Relative)
 		local _, AngleError = RotationError:ToAxisAngle()
-		if PositionError > 0.08 then
-			return false, "position drift detected"
+		-- Correct small/moderate positional drift in place instead of rebuilding
+		-- otherwise healthy gear. Keep its current rotation; rotation faults are
+		-- handled independently below. Large displacements still trigger a rebuild.
+		if PositionError > 0.025 and PositionError <= 1.5 then
+			local ExpectedWorldPosition = (Check.Anchor.CFrame * Check.ExpectedPivot).Position
+			local CurrentPivot = Model:GetPivot()
+			Model:PivotTo(CFrame.new(ExpectedWorldPosition) * CurrentPivot.Rotation)
+		elseif PositionError > 1.5 then
+			return false, "gear position severely displaced"
 		end
 		if math.abs(AngleError) > math.rad(4) then
 			return false, "rotation / flip detected"
@@ -5272,8 +5279,10 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Latest",
-		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 1)
+	ChangelogEntry("Tool Changer • Automatic Position Correction", "Latest",
+		"• Detects small and moderate replacement-gear position drift during watchdog scans.\n• Moves gear back to its saved position relative to the original Handle without rebuilding healthy gear.\n• Preserves current rotation and rebuilds only when gear is severely displaced.", 1)
+	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Previous",
+		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 2)
 	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Previous",
 		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 2)
 	ChangelogEntry("Tool Changer • Fit Assessment", "Previous",
