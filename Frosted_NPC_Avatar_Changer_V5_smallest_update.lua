@@ -1152,6 +1152,29 @@ local function ApplyAppearance(NPC, Appearance)
 	return true
 end
 
+-- Reliable application: retry incomplete NPC spawns and cancel stale requests.
+local AvatarApplyTokens = setmetatable({}, { __mode = "k" })
+local function ApplyAppearanceReliable(NPC, Appearance, Attempts)
+	if not NPC or not NPC:IsA("Model") or not Appearance or not Appearance.Parent then
+		return false
+	end
+	AvatarApplyTokens[NPC] = (AvatarApplyTokens[NPC] or 0) + 1
+	local Token = AvatarApplyTokens[NPC]
+	for Attempt = 1, math.clamp(tonumber(Attempts) or 3, 1, 5) do
+		if not NPC.Parent or AvatarApplyTokens[NPC] ~= Token or not Appearance.Parent then
+			return false
+		end
+		local Ok, Applied = pcall(ApplyAppearance, NPC, Appearance)
+		if Ok and Applied then
+			return true
+		end
+		if Attempt < (Attempts or 3) then
+			task.wait(0.3)
+		end
+	end
+	return false
+end
+
 local function CountNPCs()
 	local Count = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
@@ -1169,8 +1192,8 @@ local function ApplyToAll()
 
 	local Done = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-		local Ok, Result = pcall(ApplyAppearance, NPC, State.Current.Model)
-		if Ok and Result then
+		local Result = ApplyAppearanceReliable(NPC, State.Current.Model, 3)
+		if Result then
 			Done += 1
 		end
 	end
@@ -3874,7 +3897,7 @@ local function ApplySkin(Color)
 		local Ok = pcall(function()
 			Snapshot(NPC)
 			if Color == nil and State.Current then
-				ApplyAppearance(NPC, State.Current.Model)
+				ApplyAppearanceReliable(NPC, State.Current.Model, 3)
 			else
 				if Color == nil then
 					RestoreNPC(NPC)
@@ -4053,7 +4076,7 @@ Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
 	UpdateFooter()
 	if State.AutoApply and State.Current then
 		task.spawn(function()
-			pcall(ApplyAppearance, NPC, State.Current.Model)
+			ApplyAppearanceReliable(NPC, State.Current.Model, 3)
 		end)
 	elseif State.AutoApply and (State.Skin or State.FaceTexture or State.HandleMeshId or State.HandleTextureId) then
 		task.spawn(function()
@@ -4295,11 +4318,20 @@ xpcall(function()
 
 	---------------- NAME TAGS ----------------
 	local OldDisplay = setmetatable({}, { __mode = "k" })
+	local TagWatchers = setmetatable({}, { __mode = "k" })
+
 	local function ClearTag(NPC)
-		local Head = NPC:FindFirstChild("Head")
-		local Tag = Head and Head:FindFirstChild("FrostTag")
-		if Tag then
-			Tag:Destroy()
+		local Watchers = TagWatchers[NPC]
+		if Watchers then
+			for _, Connection in ipairs(Watchers) do
+				pcall(function() Connection:Disconnect() end)
+			end
+			TagWatchers[NPC] = nil
+		end
+		for _, Object in ipairs(NPC:GetDescendants()) do
+			if Object.Name == "FrostTag" and Object:IsA("BillboardGui") then
+				Object:Destroy()
+			end
 		end
 		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
 		if Humanoid and OldDisplay[Humanoid] then
@@ -4311,26 +4343,32 @@ xpcall(function()
 	local function AddTag(NPC)
 		ClearTag(NPC)
 		local Head = NPC:FindFirstChild("Head")
-		if not (Features.Tags and Head) then
+		if not (Features.Tags and Head and Head:IsA("BasePart")) then
 			return
 		end
 		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
 		if Humanoid then
-			OldDisplay[Humanoid] = Humanoid.DisplayDistanceType
+			if OldDisplay[Humanoid] == nil then
+				OldDisplay[Humanoid] = Humanoid.DisplayDistanceType
+			end
 			Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		end
 		local Text = Features.TagText
 		if Text == "" then
 			Text = State.Current and ("@" .. State.Current.Name) or NPC.Name
 		end
-		Create("BillboardGui", {
+		local Tag = Create("BillboardGui", {
 			Name = "FrostTag",
+			Adornee = Head,
 			Size = UDim2.fromOffset(180, 30),
-			StudsOffset = Vector3.new(0, 2.2, 0),
+			StudsOffset = Vector3.new(0, Head.Size.Y * 0.5 + 0.65, 0),
 			MaxDistance = 120,
+			AlwaysOnTop = false,
+			LightInfluence = 0,
 			Parent = Head,
 		}, {
 			Create("TextLabel", {
+				Name = "TagText",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 				Text = Text,
@@ -4338,8 +4376,35 @@ xpcall(function()
 				TextScaled = true,
 				TextColor3 = Features.TagColor,
 				TextStrokeTransparency = 0.2,
+				TextStrokeColor3 = Color3.new(0, 0, 0),
+			}, {
+				Create("UITextSizeConstraint", { MinTextSize = 10, MaxTextSize = 18 }),
 			}),
 		})
+
+		local Watchers = {}
+		TagWatchers[NPC] = Watchers
+		local function RefreshHead()
+			if not NPC.Parent then return end
+			task.defer(function()
+				if NPC.Parent then AddTag(NPC) end
+			end)
+		end
+		table.insert(Watchers, NPC.ChildAdded:Connect(function(Child)
+			if Child.Name == "Head" or Child:IsA("Humanoid") then
+				RefreshHead()
+			end
+		end))
+		table.insert(Watchers, NPC.ChildRemoved:Connect(function(Child)
+			if Child == Head or Child == Humanoid then
+				RefreshHead()
+			end
+		end))
+		table.insert(Watchers, Head:GetPropertyChangedSignal("Size"):Connect(function()
+			if Tag.Parent == Head then
+				Tag.StudsOffset = Vector3.new(0, Head.Size.Y * 0.5 + 0.65, 0)
+			end
+		end))
 	end
 
 	local TagsPage = TabPages.Tags
