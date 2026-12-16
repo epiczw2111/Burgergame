@@ -140,27 +140,20 @@ local function ClearLock(NPC)
 end
 
 local function IsPureBlackSkinned(NPC)
-	-- Check the visible body parts, including R6 and R15 parts.
+	-- Detect black skin on any visible body part, including R6 and R15.
 	-- Accessories and the root part are excluded from the skin check.
 	local function IsBlack(Color)
 		return Color and Color.R <= 0.02 and Color.G <= 0.02 and Color.B <= 0.02
 	end
 
-	local BodyPartCount = 0
 	for _, Part in ipairs(NPC:GetChildren()) do
-		if Part:IsA("BasePart") and Part.Name ~= "HumanoidRootPart" then
-			BodyPartCount += 1
-			if not IsBlack(Part.Color) then
-				return false
-			end
+		if Part:IsA("BasePart") and Part.Name ~= "HumanoidRootPart"
+			and IsBlack(Part.Color) then
+			return true
 		end
 	end
 
-	if BodyPartCount == 0 then
-		return false
-	end
-
-	-- Also verify all six classic BodyColors channels when BodyColors exists.
+	-- Also check the classic BodyColors channels; any black channel qualifies.
 	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
 	if BodyColors then
 		for _, Property in ipairs({
@@ -168,13 +161,13 @@ local function IsPureBlackSkinned(NPC)
 			"LeftArmColor3", "RightArmColor3",
 			"LeftLegColor3", "RightLegColor3",
 		}) do
-			if not IsBlack(BodyColors[Property]) then
-				return false
+			if IsBlack(BodyColors[Property]) then
+				return true
 			end
 		end
 	end
 
-	return true
+	return false
 end
 
 local function EnforceFace(NPC, Texture)
