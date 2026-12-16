@@ -5057,8 +5057,8 @@ xpcall(function()
 				"Material", "Color", "Transparency", "Reflectance", "CastShadow",
 				"MeshId", "TextureID", "TextureId", "Scale", "Offset", "VertexColor",
 				"Face", "Enabled", "Texture", "Brightness", "LightEmission", "LightInfluence",
-				"Rate", "Lifetime", "Speed", "Size", "Rotation", "RotSpeed", "ZOffset",
-				"StudsPerTileU", "StudsPerTileV", "Transparency", "Color3",
+				"Rate", "Lifetime", "Speed", "Size", "RotSpeed", "ZOffset",
+				"StudsPerTileU", "StudsPerTileV", "Color3",
 			}
 			for _, Object in ipairs(Model:GetDescendants()) do
 				local Snapshot = {
@@ -5075,23 +5075,19 @@ xpcall(function()
 				if Object:IsA("Attachment") then
 					Snapshot.CFrame = Object.CFrame
 				elseif Object:IsA("BasePart") then
-				if Part:IsA("BasePart") then
 					local Weld
-					for _, Child in ipairs(Part:GetChildren()) do
-						if Child:IsA("WeldConstraint") and Child.Part0 == Anchor and Child.Part1 == Part then
+					for _, Child in ipairs(Object:GetChildren()) do
+						if Child:IsA("WeldConstraint") and Child.Part0 == Anchor and Child.Part1 == Object then
 							Weld = Child
 							break
 						end
 					end
 					table.insert(Parts, {
-						Part = Part,
-						Size = Part.Size,
-						Relative = Core.CFrame:ToObjectSpace(Part.CFrame),
+						Part = Object,
+						Size = Object.Size,
+						Relative = Core.CFrame:ToObjectSpace(Object.CFrame),
 						Weld = Weld,
 					})
-				end
-				if Object:IsA("BasePart") then
-					Snapshot.CFrame = nil -- CFrame is animation-driven; relative geometry is checked separately.
 				end
 				table.insert(ObjectChecks, Snapshot)
 			end
