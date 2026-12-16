@@ -6430,8 +6430,13 @@ do
 		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
-	local Previous = MakeButton(AccessoriesPage, "‹  Previous", UDim2.fromOffset(12, 312), UDim2.fromOffset(104, 32), false)
-	local Next = MakeButton(AccessoriesPage, "Next  ›", UDim2.new(1, -116, 0, 312), UDim2.fromOffset(104, 32), false)
+	-- Extended navigation: supports up to 4,027 catalog pages, with direct page jumping.
+	local First = MakeButton(AccessoriesPage, "«", UDim2.fromOffset(12, 312), UDim2.fromOffset(38, 32), false)
+	local Previous = MakeButton(AccessoriesPage, "‹", UDim2.fromOffset(54, 312), UDim2.fromOffset(38, 32), false)
+	local PageInput = Input(AccessoriesPage, "Page #", UDim2.fromOffset(96, 312), UDim2.fromOffset(54, 32))
+	local GoPage = MakeButton(AccessoriesPage, "GO", UDim2.fromOffset(154, 312), UDim2.fromOffset(38, 32), true)
+	local Next = MakeButton(AccessoriesPage, "›", UDim2.fromOffset(196, 312), UDim2.fromOffset(38, 32), false)
+	local Last = MakeButton(AccessoriesPage, "»", UDim2.fromOffset(238, 312), UDim2.fromOffset(38, 32), false)
 	local EquipButton = MakeButton(AccessoriesPage, "EQUIP ON ELIGIBLE NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
@@ -6464,9 +6469,10 @@ do
 				table.insert(Filtered, Item)
 			end
 		end
-		local PageCount = math.max(1, math.ceil(#Filtered / 4))
+		local PageCount = math.clamp(math.max(1, math.ceil(#Filtered / 4)), 1, 4027)
 		CurrentPage = math.clamp(CurrentPage, 1, PageCount)
-		Status.Text = string.format("%d cosmetics  •  Page %d of %d", #Filtered, CurrentPage, PageCount)
+		PageInput.Text = tostring(CurrentPage)
+		Status.Text = string.format("%d cosmetics  •  Page %d / %d  •  Max 4,027 pages", #Filtered, CurrentPage, PageCount)
 		for Index = (CurrentPage - 1) * 4 + 1, math.min(CurrentPage * 4, #Filtered) do
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
@@ -6592,7 +6598,9 @@ do
 			if #Results > 0 then return Results end
 			return nil, LastError or "no catalog results returned"
 		end
-		for _, Category in ipairs(Categories) do
+		for CategoryIndex, Category in ipairs(Categories) do
+			Status.Text = string.format("Loading %s catalog  •  Category %d/%d  •  This may take a while...", Category.Name, CategoryIndex, #Categories)
+			task.wait()
 			local CategoryItems, CategoryError
 			local EngineOk, EngineResult = pcall(function()
 				local Params = CatalogSearchParams.new()
@@ -6646,7 +6654,11 @@ do
 		table.sort(CatalogItems, function(A, B) return A.Name:lower() < B.Name:lower() end)
 		CurrentPage = 1
 		RenderAccessories()
-		if #Errors > 0 then Status.Text = string.format("%d cosmetics loaded • Some categories failed", #CatalogItems) end
+		if #Errors > 0 then
+			Status.Text = string.format("%d cosmetics loaded • Some categories failed", #CatalogItems)
+		else
+			Status.Text = string.format("%d cosmetics loaded • Up to 4,027 pages available", #CatalogItems)
+		end
 	end
 
 	local function IsUnderEnemyFolder(Object)
@@ -6815,12 +6827,42 @@ do
 		CurrentPage = 1
 		RenderAccessories()
 	end))
+	local function GoToAccessoryPage(Value)
+		local Requested = tonumber(Value)
+		if not Requested then
+			ShowToast("Enter a valid page number", Theme.Warn)
+			PageInput.Text = tostring(CurrentPage)
+			return
+		end
+		CurrentPage = math.clamp(math.floor(Requested), 1, 4027)
+		RenderAccessories()
+	end
+	Track(First.MouseButton1Click:Connect(function()
+		CurrentPage = 1
+		RenderAccessories()
+	end))
 	Track(Previous.MouseButton1Click:Connect(function()
 		CurrentPage = math.max(1, CurrentPage - 1)
 		RenderAccessories()
 	end))
+	Track(GoPage.MouseButton1Click:Connect(function()
+		GoToAccessoryPage(PageInput.Text)
+	end))
+	Track(PageInput.FocusLost:Connect(function(EnterPressed)
+		if EnterPressed then GoToAccessoryPage(PageInput.Text) end
+	end))
 	Track(Next.MouseButton1Click:Connect(function()
-		CurrentPage += 1
+		CurrentPage = math.min(4027, CurrentPage + 1)
+		RenderAccessories()
+	end))
+	Track(Last.MouseButton1Click:Connect(function()
+		local Query, Count = SearchBox.Text:lower(), 0
+		for _, Item in ipairs(CatalogItems) do
+			if (ActiveCategory == "All" or Item.Category == ActiveCategory) and Item.Name:lower():find(Query, 1, true) then
+				Count += 1
+			end
+		end
+		CurrentPage = math.clamp(math.ceil(Count / 4), 1, 4027)
 		RenderAccessories()
 	end))
 	Track(EquipButton.MouseButton1Click:Connect(EquipSelectedAccessory))
