@@ -7108,11 +7108,33 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						continue
 					end
 					local Clone = SourceAccessory:Clone()
-					-- Scale accessory geometry directly. Model:ScaleTo on a temporary
-					-- wrapper can miss accessory-specific attachment offsets.
+					-- Match each accessory to the ally's actual body height, not just
+					-- the NPC model scale value (custom ally rigs can have different proportions).
+					-- Measure body parts only so existing accessories cannot distort the result.
+					local BodyPartNames = {
+						Head = true, Torso = true, UpperTorso = true, LowerTorso = true,
+						["Left Arm"] = true, ["Right Arm"] = true,
+						["Left Leg"] = true, ["Right Leg"] = true,
+						LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+						RightUpperArm = true, RightLowerArm = true, RightHand = true,
+						LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+						RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
+					}
+					local MinY, MaxY
+					for _, BodyPart in ipairs(NPC:GetDescendants()) do
+						if BodyPart:IsA("BasePart") and BodyPartNames[BodyPart.Name]
+							and not BodyPart:FindFirstAncestorOfClass("Accessory") then
+							local HalfHeight = BodyPart.Size.Y * 0.5
+							MinY = math.min(MinY or math.huge, BodyPart.Position.Y - HalfHeight)
+							MaxY = math.max(MaxY or -math.huge, BodyPart.Position.Y + HalfHeight)
+						end
+					end
+					local BodyHeight = MinY and MaxY and (MaxY - MinY) or 0
 					local ScaleOk, CurrentScale = pcall(function() return NPC:GetScale() end)
 					local OriginalScale = tonumber(NPC:GetAttribute("FrostedBaseScale")) or CurrentScale
-					local AccessoryScale = ScaleOk and OriginalScale > 0 and CurrentScale / OriginalScale or 1
+					local SliderScale = ScaleOk and OriginalScale > 0 and CurrentScale / OriginalScale or 1
+					local AccessoryScale = BodyHeight > 0 and (BodyHeight / 5) or SliderScale
+					AccessoryScale = math.clamp(AccessoryScale, 0.25, 5)
 					local ScaleHandle = Clone:FindFirstChild("Handle")
 					if ScaleOk and AccessoryScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
 						and math.abs(AccessoryScale - 1) > 0.001 then
