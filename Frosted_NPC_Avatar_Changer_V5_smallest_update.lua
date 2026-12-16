@@ -30,104 +30,192 @@ local function CreateStartupLoader()
 	local Backdrop = Instance.new("Frame")
 	Backdrop.Name = "Backdrop"
 	Backdrop.Size = UDim2.fromScale(1, 1)
-	Backdrop.BackgroundColor3 = Color3.fromRGB(7, 10, 17)
+	Backdrop.BackgroundColor3 = Color3.fromRGB(3, 7, 15)
 	Backdrop.BorderSizePixel = 0
 	Backdrop.Parent = LoaderGui
 
+	local BackgroundGradient = Instance.new("UIGradient")
+	BackgroundGradient.Rotation = 28
+	BackgroundGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(5, 12, 27)),
+		ColorSequenceKeypoint.new(0.52, Color3.fromRGB(10, 22, 38)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 9, 35)),
+	})
+	BackgroundGradient.Parent = Backdrop
+
+	local Grid = Instance.new("Frame")
+	Grid.Name = "GridOverlay"
+	Grid.Size = UDim2.fromScale(1, 1)
+	Grid.BackgroundTransparency = 1
+	Grid.Parent = Backdrop
+	for Index = 1, 18 do
+		local Line = Instance.new("Frame")
+		Line.Size = UDim2.new(0, 1, 1, 0)
+		Line.Position = UDim2.new(Index / 18, 0, 0, 0)
+		Line.BackgroundColor3 = Color3.fromRGB(80, 150, 190)
+		Line.BackgroundTransparency = 0.94
+		Line.BorderSizePixel = 0
+		Line.Parent = Grid
+	end
+	for Index = 1, 12 do
+		local Line = Instance.new("Frame")
+		Line.Size = UDim2.new(1, 0, 0, 1)
+		Line.Position = UDim2.new(0, 0, Index / 12, 0)
+		Line.BackgroundColor3 = Color3.fromRGB(80, 150, 190)
+		Line.BackgroundTransparency = 0.95
+		Line.BorderSizePixel = 0
+		Line.Parent = Grid
+	end
+
+	local Header = Instance.new("TextLabel")
+	Header.BackgroundTransparency = 1
+	Header.Position = UDim2.new(0, 24, 0, 22)
+	Header.Size = UDim2.new(1, -48, 0, 22)
+	Header.Font = Enum.Font.Code
+	Header.Text = "FROSTED SYSTEMS     /     NPC AVATAR CHANGER"
+	Header.TextColor3 = Color3.fromRGB(115, 205, 230)
+	Header.TextSize = 11
+	Header.TextXAlignment = Enum.TextXAlignment.Left
+	Header.Parent = Backdrop
+
 	local Card = Instance.new("Frame")
+	Card.Name = "BootConsole"
 	Card.AnchorPoint = Vector2.new(0.5, 0.5)
-	Card.Position = UDim2.fromScale(0.5, 0.5)
-	Card.ClipsDescendants = true
-	Card.Size = UDim2.new(0.88, 0, 0, 220)
-	Card.BackgroundColor3 = Color3.fromRGB(16, 22, 34)
+	Card.Position = UDim2.fromScale(0.5, 0.51)
+	Card.Size = UDim2.new(0.9, 0, 0, 330)
+	Card.BackgroundColor3 = Color3.fromRGB(8, 16, 29)
+	Card.BackgroundTransparency = 0.04
 	Card.BorderSizePixel = 0
 	Card.Parent = Backdrop
-	Instance.new("UICorner", Card).CornerRadius = UDim.new(0, 16)
-	local Stroke = Instance.new("UIStroke")
-	Stroke.Color = Color3.fromRGB(93, 190, 220)
-	Stroke.Transparency = 0.45
-	Stroke.Parent = Card
-	local StrokeGradient = Instance.new("UIGradient")
-	StrokeGradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(83, 160, 255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(105, 235, 235)), ColorSequenceKeypoint.new(1, Color3.fromRGB(130, 115, 255)) })
-	StrokeGradient.Parent = Stroke
+	Instance.new("UICorner", Card).CornerRadius = UDim.new(0, 18)
+	local CardStroke = Instance.new("UIStroke")
+	CardStroke.Color = Color3.fromRGB(70, 190, 220)
+	CardStroke.Transparency = 0.35
+	CardStroke.Thickness = 1.5
+	CardStroke.Parent = Card
 
-	local Accent = Instance.new("Frame")
-	Accent.Size = UDim2.new(1, 0, 0, 3)
-	Accent.BackgroundColor3 = Color3.fromRGB(100, 220, 245)
-	Accent.BorderSizePixel = 0
-	Accent.Parent = Card
-	local AccentGradient = Instance.new("UIGradient")
-	AccentGradient.Color = StrokeGradient.Color
-	AccentGradient.Parent = Accent
+	local TopLine = Instance.new("Frame")
+	TopLine.Size = UDim2.new(1, 0, 0, 4)
+	TopLine.BackgroundColor3 = Color3.fromRGB(85, 220, 240)
+	TopLine.BorderSizePixel = 0
+	TopLine.Parent = Card
+	local TopGradient = Instance.new("UIGradient")
+	TopGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(65, 125, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 235, 220)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 95, 255)),
+	})
+	TopGradient.Parent = TopLine
 
-	local Title = Instance.new("TextLabel")
-	Title.BackgroundTransparency = 1
-	Title.Position = UDim2.fromOffset(20, 20)
-	Title.Size = UDim2.new(1, -40, 0, 28)
-	Title.Font = Enum.Font.GothamBold
-	Title.Text = "FROSTED  //  NPC AVATAR CHANGER"
-	Title.TextColor3 = Color3.fromRGB(230, 245, 255)
-	Title.TextSize = 16
-	Title.TextXAlignment = Enum.TextXAlignment.Left
-	Title.Parent = Card
+	local Side = Instance.new("Frame")
+	Side.Position = UDim2.fromOffset(0, 4)
+	Side.Size = UDim2.new(0, 9, 1, -4)
+	Side.BackgroundColor3 = Color3.fromRGB(50, 180, 220)
+	Side.BorderSizePixel = 0
+	Side.Parent = Card
+	local SideGradient = Instance.new("UIGradient")
+	SideGradient.Rotation = 90
+	SideGradient.Color = TopGradient.Color
+	SideGradient.Parent = Side
 
-	local Subtitle = Instance.new("TextLabel")
-	Subtitle.BackgroundTransparency = 1
-	Subtitle.Position = UDim2.fromOffset(20, 48)
-	Subtitle.Size = UDim2.new(1, -40, 0, 18)
-	Subtitle.Font = Enum.Font.Code
-	Subtitle.Text = "SYSTEM INITIALIZATION  /  BUILD 05"
-	Subtitle.TextColor3 = Color3.fromRGB(95, 175, 205)
-	Subtitle.TextSize = 10
-	Subtitle.TextXAlignment = Enum.TextXAlignment.Left
-	Subtitle.Parent = Card
+	local Brand = Instance.new("TextLabel")
+	Brand.BackgroundTransparency = 1
+	Brand.Position = UDim2.fromOffset(28, 26)
+	Brand.Size = UDim2.new(1, -56, 0, 54)
+	Brand.Font = Enum.Font.GothamBlack
+	Brand.Text = "FROSTED"
+	Brand.TextColor3 = Color3.fromRGB(232, 248, 255)
+	Brand.TextSize = 34
+	Brand.TextXAlignment = Enum.TextXAlignment.Left
+	Brand.Parent = Card
+
+	local Edition = Instance.new("TextLabel")
+	Edition.BackgroundTransparency = 1
+	Edition.Position = UDim2.fromOffset(30, 77)
+	Edition.Size = UDim2.new(1, -60, 0, 20)
+	Edition.Font = Enum.Font.Code
+	Edition.Text = "NPC AVATAR CHANGER     //     BUILD 05"
+	Edition.TextColor3 = Color3.fromRGB(94, 190, 220)
+	Edition.TextSize = 10
+	Edition.TextXAlignment = Enum.TextXAlignment.Left
+	Edition.Parent = Card
+
+	local Divider = Instance.new("Frame")
+	Divider.Position = UDim2.fromOffset(28, 111)
+	Divider.Size = UDim2.new(1, -56, 0, 1)
+	Divider.BackgroundColor3 = Color3.fromRGB(55, 95, 125)
+	Divider.BackgroundTransparency = 0.35
+	Divider.BorderSizePixel = 0
+	Divider.Parent = Card
 
 	LoaderStatus = Instance.new("TextLabel")
 	LoaderStatus.BackgroundTransparency = 1
-	LoaderStatus.Position = UDim2.fromOffset(20, 82)
-	LoaderStatus.Size = UDim2.new(1, -40, 0, 24)
-	LoaderStatus.Font = Enum.Font.Gotham
-	LoaderStatus.Text = "Waiting for game environment..."
-	LoaderStatus.TextColor3 = Color3.fromRGB(170, 190, 210)
+	LoaderStatus.Position = UDim2.fromOffset(30, 132)
+	LoaderStatus.Size = UDim2.new(1, -60, 0, 25)
+	LoaderStatus.Font = Enum.Font.GothamMedium
+	LoaderStatus.Text = "Preparing startup environment..."
+	LoaderStatus.TextColor3 = Color3.fromRGB(205, 225, 238)
 	LoaderStatus.TextSize = 13
 	LoaderStatus.TextXAlignment = Enum.TextXAlignment.Left
 	LoaderStatus.Parent = Card
 
 	local Track = Instance.new("Frame")
-	Track.Position = UDim2.fromOffset(20, 128)
-	Track.Size = UDim2.new(1, -40, 0, 9)
-	Track.BackgroundColor3 = Color3.fromRGB(35, 46, 62)
+	Track.Name = "ProgressTrack"
+	Track.Position = UDim2.fromOffset(30, 174)
+	Track.Size = UDim2.new(1, -60, 0, 12)
+	Track.BackgroundColor3 = Color3.fromRGB(24, 39, 58)
 	Track.BorderSizePixel = 0
 	Track.Parent = Card
 	Instance.new("UICorner", Track).CornerRadius = UDim.new(1, 0)
+
 	LoaderBar = Instance.new("Frame")
-	LoaderBar.Size = UDim2.fromScale(0.08, 1)
-	LoaderBar.BackgroundColor3 = Color3.fromRGB(103, 218, 235)
+	LoaderBar.Name = "ProgressFill"
+	LoaderBar.Size = UDim2.fromScale(0.05, 1)
+	LoaderBar.BackgroundColor3 = Color3.fromRGB(80, 220, 235)
 	LoaderBar.BorderSizePixel = 0
 	LoaderBar.Parent = Track
 	Instance.new("UICorner", LoaderBar).CornerRadius = UDim.new(1, 0)
 	local BarGradient = Instance.new("UIGradient")
-	BarGradient.Color = StrokeGradient.Color
+	BarGradient.Color = TopGradient.Color
 	BarGradient.Parent = LoaderBar
 
 	LoaderPercent = Instance.new("TextLabel")
 	LoaderPercent.BackgroundTransparency = 1
-	LoaderPercent.Position = UDim2.fromOffset(20, 150)
-	LoaderPercent.Size = UDim2.new(1, -40, 0, 20)
-	LoaderPercent.Font = Enum.Font.GothamMedium
-	LoaderPercent.Text = "5%  •  INITIALIZING"
-	LoaderPercent.TextColor3 = Color3.fromRGB(115, 205, 225)
+	LoaderPercent.Position = UDim2.fromOffset(30, 196)
+	LoaderPercent.Size = UDim2.new(1, -60, 0, 22)
+	LoaderPercent.Font = Enum.Font.Code
+	LoaderPercent.Text = "05%     /     INITIALIZING"
+	LoaderPercent.TextColor3 = Color3.fromRGB(105, 220, 235)
 	LoaderPercent.TextSize = 11
 	LoaderPercent.TextXAlignment = Enum.TextXAlignment.Left
 	LoaderPercent.Parent = Card
 
+	local StatusStrip = Instance.new("Frame")
+	StatusStrip.Position = UDim2.fromOffset(30, 238)
+	StatusStrip.Size = UDim2.new(1, -60, 0, 46)
+	StatusStrip.BackgroundColor3 = Color3.fromRGB(13, 27, 43)
+	StatusStrip.BorderSizePixel = 0
+	StatusStrip.Parent = Card
+	Instance.new("UICorner", StatusStrip).CornerRadius = UDim.new(0, 9)
+
+	local StatusText = Instance.new("TextLabel")
+	StatusText.BackgroundTransparency = 1
+	StatusText.Position = UDim2.fromOffset(12, 0)
+	StatusText.Size = UDim2.new(1, -24, 1, 0)
+	StatusText.Font = Enum.Font.Code
+	StatusText.Text = "●  CORE SYSTEMS     ●  NPC SCANNER     ●  INTERFACE"
+	StatusText.TextColor3 = Color3.fromRGB(105, 170, 195)
+	StatusText.TextSize = 10
+	StatusText.TextXAlignment = Enum.TextXAlignment.Left
+	StatusText.Parent = StatusStrip
+
 	LoaderError = Instance.new("TextLabel")
 	LoaderError.BackgroundTransparency = 1
-	LoaderError.Position = UDim2.fromOffset(20, 180)
-	LoaderError.Size = UDim2.new(1, -110, 0, 24)
+	LoaderError.Position = UDim2.fromOffset(30, 292)
+	LoaderError.Size = UDim2.new(1, -130, 0, 24)
 	LoaderError.Font = Enum.Font.Code
 	LoaderError.Text = ""
-	LoaderError.TextColor3 = Color3.fromRGB(255, 135, 135)
+	LoaderError.TextColor3 = Color3.fromRGB(255, 125, 135)
 	LoaderError.TextSize = 10
 	LoaderError.TextXAlignment = Enum.TextXAlignment.Left
 	LoaderError.TextTruncate = Enum.TextTruncate.AtEnd
@@ -135,25 +223,48 @@ local function CreateStartupLoader()
 	LoaderError.Parent = Card
 
 	LoaderDismiss = Instance.new("TextButton")
-	LoaderDismiss.Position = UDim2.new(1, -90, 1, -38)
-	LoaderDismiss.Size = UDim2.fromOffset(70, 26)
-	LoaderDismiss.BackgroundColor3 = Color3.fromRGB(55, 70, 88)
-	LoaderDismiss.Text = "Dismiss"
-	LoaderDismiss.TextColor3 = Color3.new(1, 1, 1)
+	LoaderDismiss.AnchorPoint = Vector2.new(1, 1)
+	LoaderDismiss.Position = UDim2.new(1, -20, 1, -14)
+	LoaderDismiss.Size = UDim2.fromOffset(78, 28)
+	LoaderDismiss.BackgroundColor3 = Color3.fromRGB(28, 60, 80)
+	LoaderDismiss.Text = "CLOSE"
+	LoaderDismiss.TextColor3 = Color3.fromRGB(225, 245, 255)
 	LoaderDismiss.TextSize = 11
 	LoaderDismiss.Font = Enum.Font.GothamBold
 	LoaderDismiss.Visible = false
 	LoaderDismiss.Parent = Card
 	Instance.new("UICorner", LoaderDismiss).CornerRadius = UDim.new(0, 7)
-	local CornerPulse = TweenService:Create(Stroke, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.18 })
-	CornerPulse:Play()
+
+	local Scan = Instance.new("Frame")
+	Scan.Name = "ScanLine"
+	Scan.Size = UDim2.new(1, 0, 0, 2)
+	Scan.BackgroundColor3 = Color3.fromRGB(105, 230, 245)
+	Scan.BackgroundTransparency = 0.72
+	Scan.BorderSizePixel = 0
+	Scan.Parent = Backdrop
+	local ScanGradient = Instance.new("UIGradient")
+	ScanGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.12),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ScanGradient.Parent = Scan
+	local ScanTween = TweenService:Create(Scan, TweenInfo.new(3.5, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), {
+		Position = UDim2.fromScale(0, 1),
+	})
+	Scan.Position = UDim2.fromScale(0, 0)
+	ScanTween:Play()
+
+	local Pulse = TweenService:Create(CardStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Transparency = 0.12,
+	})
+	Pulse:Play()
 
 	LoaderDismiss.MouseButton1Click:Connect(function()
 		LoaderDismissed = true
 		if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
 	end)
 end
-
 local function SetStartupProgress(Percent, Message)
 	if not LoaderGui or LoaderDismissed then return end
 	LoaderStatus.Text = Message
@@ -4941,7 +5052,29 @@ xpcall(function()
 			table.insert(Swap.Added, Model)
 			local Core = Model.PrimaryPart
 			local Parts = {}
-			for _, Part in ipairs(Model:GetDescendants()) do
+			local ObjectChecks = {}
+			local VisualProperties = {
+				"Material", "Color", "Transparency", "Reflectance", "CastShadow",
+				"MeshId", "TextureID", "TextureId", "Scale", "Offset", "VertexColor",
+				"Face", "Enabled", "Texture", "Brightness", "LightEmission", "LightInfluence",
+				"Rate", "Lifetime", "Speed", "Size", "Rotation", "RotSpeed", "ZOffset",
+				"StudsPerTileU", "StudsPerTileV", "Transparency", "Color3",
+			}
+			for _, Object in ipairs(Model:GetDescendants()) do
+				local Snapshot = {
+					Object = Object,
+					Parent = Object.Parent,
+					Name = Object.Name,
+					ClassName = Object.ClassName,
+					Properties = {},
+				}
+				for _, Property in ipairs(VisualProperties) do
+					local Ok, Value = pcall(function() return Object[Property] end)
+					if Ok then Snapshot.Properties[Property] = Value end
+				end
+				if Object:IsA("Attachment") then
+					Snapshot.CFrame = Object.CFrame
+				elseif Object:IsA("BasePart") then
 				if Part:IsA("BasePart") then
 					local Weld
 					for _, Child in ipairs(Part:GetChildren()) do
@@ -4957,6 +5090,10 @@ xpcall(function()
 						Weld = Weld,
 					})
 				end
+				if Object:IsA("BasePart") then
+					Snapshot.CFrame = nil -- CFrame is animation-driven; relative geometry is checked separately.
+				end
+				table.insert(ObjectChecks, Snapshot)
 			end
 			Swap.Trackers[Model] = {
 				Anchor = Anchor,
@@ -4967,6 +5104,7 @@ xpcall(function()
 				Core = Core,
 				CoreSize = Core.Size,
 				Parts = Parts,
+				ObjectChecks = ObjectChecks,
 				OriginalTool = Tool,
 				Arm = Arm,
 				NPC = NPC,
@@ -5138,6 +5276,35 @@ xpcall(function()
 			or Check.Core.CanQuery or not Check.Core.Massless then
 			return false, "replacement Handle physics flags changed"
 		end
+		local ExpectedObjects = Check.ObjectChecks or {}
+		local ActualObjects = Model:GetDescendants()
+		if #ActualObjects ~= #ExpectedObjects then
+			return false, "replacement structure changed"
+		end
+		for _, ObjectCheck in ipairs(ExpectedObjects) do
+			local Object = ObjectCheck.Object
+			if not Object or not Object.Parent or not Object:IsDescendantOf(Model) then
+				return false, "replacement component removed"
+			end
+			if Object.Parent ~= ObjectCheck.Parent or Object.Name ~= ObjectCheck.Name
+				or Object.ClassName ~= ObjectCheck.ClassName then
+				return false, "replacement component reparented or renamed"
+			end
+			if ObjectCheck.CFrame and Object:IsA("Attachment") then
+				local Delta = Object.CFrame:ToObjectSpace(ObjectCheck.CFrame)
+				local _, Angle = Delta:ToAxisAngle()
+				if Delta.Position.Magnitude > 0.015 or math.abs(Angle) > math.rad(1) then
+					return false, "gear attachment shifted"
+				end
+			end
+			for Property, Expected in pairs(ObjectCheck.Properties) do
+				local Ok, Current = pcall(function() return Object[Property] end)
+				if not Ok or Current ~= Expected then
+					return false, "gear visual property changed (" .. Property .. ")"
+				end
+			end
+		end
+
 		for _, PartCheck in ipairs(Check.Parts or {}) do
 			local Part = PartCheck.Part
 			if not Part or not Part.Parent or not Part:IsDescendantOf(Model) then
@@ -5327,10 +5494,14 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Watchdog • Expanded Integrity Scan", "Latest",
+	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Latest",
+		"• Records every replacement descendant and checks for missing, added, renamed, or reparented components.\n• Monitors visual properties, mesh/texture settings, attachments, and component state in addition to existing weld, size, physics, and alignment checks.\n• Any detected integrity change triggers the existing targeted nanobot rebuild; healthy gear remains untouched.", 1)
+	ChangelogEntry("Startup • Full Frosted Boot Console", "New",
+		"• Replaces the old compact card with a full-screen Frosted terminal layout, background grid, animated scan line, large branding, and redesigned progress console.", 2)
+	ChangelogEntry("Watchdog • Expanded Integrity Scan", "Previous",
 		"• Detects unexpected gear parts and changes to CanQuery, Massless, collision, touch, and anchoring flags.\n• Checks the replacement Handle's physics flags as well as every attached part.\n• Keeps the 1.5-second scan and repairs only when an integrity fault is detected.", 1)
 	ChangelogEntry("Startup • Frosted Loading Screen", "New",
-		"• Redesigned the startup panel with a gradient accent, animated border, clearer build label, and smoother progress presentation.", 2)
+		"• Previous gradient accent, animated border, clearer build label, and smoother progress presentation.", 3)
 	ChangelogEntry("Tool Changer • Automatic Position Correction", "Previous",
 		"• Detects small and moderate replacement-gear position drift during watchdog scans.\n• Moves gear back to its saved position relative to the original Handle without rebuilding healthy gear.\n• Preserves current rotation and rebuilds only when gear is severely displaced.", 3)
 	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Previous",
