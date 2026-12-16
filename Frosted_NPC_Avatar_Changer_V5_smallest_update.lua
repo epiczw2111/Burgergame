@@ -6472,7 +6472,7 @@ do
 	}
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
-	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE ACCESSORY TO NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
+	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
@@ -6615,6 +6615,7 @@ KNOWN LIMITATIONS
 END OF CHANGELOG]], Parent = ChangelogScroll,
 	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
+	local SelectedAccessories = {}
 	local AccessoryPresets = {}
 	local AccessoryPresetFile = "FrostedAccessoryPresets_" .. tostring(LocalPlayer.UserId) .. ".json"
 
@@ -6738,7 +6739,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		PreviewTitle.TextColor3 = BrowserTheme.Accent
 		for Index = (CurrentPage - 1) * 4 + 1, math.min(CurrentPage * 4, #Filtered) do
 			local Item = Filtered[Index]
-			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
+			local IsSelected = SelectedAccessories[tostring(Item.Id)] ~= nil
 			local Tile = Create("TextButton", { BackgroundColor3 = IsSelected and BrowserTheme.Hover or BrowserTheme.Card, BackgroundTransparency = 0.08, Text = "", AutoButtonColor = false, LayoutOrder = Index, Parent = Grid }, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or BrowserTheme.Accent, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.7 }) })
 			Tile.BackgroundTransparency = 1
 			Tween(Tile, 0.18, { BackgroundTransparency = 0.08 })
@@ -6758,8 +6759,21 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				TextColor3 = BrowserTheme.Text, Parent = Tile,
 			})
 			Track(Tile.MouseButton1Click:Connect(function()
-				SelectedAccessory = Item
-				SelectedLabel.Text = "SELECTED  •  " .. Item.Category:upper() .. "  •  " .. Item.Name
+				local Key = tostring(Item.Id)
+				if SelectedAccessories[Key] then
+					SelectedAccessories[Key] = nil
+					if SelectedAccessory and tostring(SelectedAccessory.Id) == Key then
+						SelectedAccessory = nil
+						for _, Picked in pairs(SelectedAccessories) do SelectedAccessory = Picked break end
+					end
+				else
+					SelectedAccessories[Key] = Item
+					SelectedAccessory = Item
+				end
+				local Count = 0
+				for _ in pairs(SelectedAccessories) do Count += 1 end
+				SelectedLabel.Text = Count > 0 and (tostring(Count) .. " ACCESSORY/ACCESSORIES SELECTED  •  click tiles to toggle")
+					or "NO ACCESSORIES SELECTED  •  click a catalog item"
 				RenderAccessories()
 				if UpdateLivePreview then task.spawn(UpdateLivePreview) end
 			end))
@@ -7268,7 +7282,21 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		Tween(ChangelogPanel, 0.18, { BackgroundTransparency = 0 })
 	end))
 	Track(ChangelogClose.MouseButton1Click:Connect(function() ChangelogPanel.Visible = false end))
-	Track(EquipButton.MouseButton1Click:Connect(EquipSelectedAccessory))
+	Track(EquipButton.MouseButton1Click:Connect(function()
+		local Queue = {}
+		for _, Item in pairs(SelectedAccessories) do table.insert(Queue, Item) end
+		table.sort(Queue, function(A, B) return tostring(A.Name) < tostring(B.Name) end)
+		if #Queue == 0 and SelectedAccessory then Queue[1] = SelectedAccessory end
+		if #Queue == 0 then
+			ShowToast("Select one or more catalog accessories first", Theme.Warn)
+			return
+		end
+		for _, Item in ipairs(Queue) do
+			EquipSelectedAccessory(Item)
+			task.wait(0.15)
+		end
+		ShowToast("Giving " .. tostring(#Queue) .. " selected accessories...", Theme.Good)
+	end))
 	Track(ThemeButton.MouseButton1Click:Connect(function()
 		BrowserThemeIndex = BrowserThemeIndex % #BrowserThemes + 1
 		BrowserTheme = BrowserThemes[BrowserThemeIndex]
