@@ -1566,7 +1566,7 @@ end
 
 -- candy-cane stripe along the bottom edge
 do
-	local Keys, Stripes = {}, 11
+	local Keys, Stripes = {}, 10
 	for Index = 0, Stripes - 1 do
 		local Color = Index % 2 == 0 and Theme.Accent1 or Color3.new(1, 1, 1)
 		table.insert(Keys, ColorSequenceKeypoint.new(Index == 0 and 0 or Index / Stripes + 0.001, Color))
