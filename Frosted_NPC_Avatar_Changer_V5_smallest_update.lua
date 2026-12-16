@@ -1,110 +1,6453 @@
-	local SearchBox = Input(AccessoriesPage, "Search accessories", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
-	local Grid = Create("Frame", {
-		Size = UDim2.new(1, -24, 0, 236),
-		Position = UDim2.fromOffset(12, 46),
-		BackgroundTransparency = 1,
-		Parent = AccessoriesPage,
-	}, {
-		Create("UIGridLayout", {
-			CellSize = UDim2.new(0.333, -5, 0, 72),
-			CellPadding = UDim2.fromOffset(6, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
+-- Frosted NPC Avatar Changer V5 (smallest update)
+-- Original by Gerald Broflovski | Rewritten with username lookup + GUI
+-- Toggle the GUI with RightShift (configurable below)
+
+local StarterGui = game:GetService("StarterGui")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+-- Create the startup loader before waiting for the game to finish loading.
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+local LoaderGui, LoaderStatus, LoaderBar, LoaderPercent, LoaderError, LoaderDismiss
+local LoaderDismissed = false
+local function CreateStartupLoader()
+	LoaderGui = Instance.new("ScreenGui")
+	LoaderGui.Name = "NPCAvatarChangerLoader"
+	LoaderGui.IgnoreGuiInset = true
+	LoaderGui.ResetOnSpawn = false
+	LoaderGui.DisplayOrder = 10000
+	local Parent
+	pcall(function() if gethui then Parent = gethui() end end)
+	if not Parent then pcall(function() Parent = game:GetService("CoreGui") end) end
+	if not Parent then Parent = LocalPlayer:WaitForChild("PlayerGui") end
+	LoaderGui.Parent = Parent
+
+	local Backdrop = Instance.new("Frame")
+	Backdrop.Name = "Backdrop"
+	Backdrop.Size = UDim2.fromScale(1, 1)
+	Backdrop.BackgroundColor3 = Color3.fromRGB(3, 7, 15)
+	Backdrop.BorderSizePixel = 0
+	Backdrop.Parent = LoaderGui
+
+	local BackgroundGradient = Instance.new("UIGradient")
+	BackgroundGradient.Rotation = 28
+	BackgroundGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(5, 12, 27)),
+		ColorSequenceKeypoint.new(0.52, Color3.fromRGB(10, 22, 38)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 9, 35)),
 	})
-	local Status = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 22),
-		Position = UDim2.fromOffset(12, 286),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 11,
-		TextColor3 = Theme.SubText,
-		Text = "Loading hair accessories...",
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = AccessoriesPage,
+	BackgroundGradient.Parent = Backdrop
+
+	local Grid = Instance.new("Frame")
+	Grid.Name = "GridOverlay"
+	Grid.Size = UDim2.fromScale(1, 1)
+	Grid.BackgroundTransparency = 1
+	Grid.Parent = Backdrop
+	for Index = 1, 18 do
+		local Line = Instance.new("Frame")
+		Line.Size = UDim2.new(0, 1, 1, 0)
+		Line.Position = UDim2.new(Index / 18, 0, 0, 0)
+		Line.BackgroundColor3 = Color3.fromRGB(80, 150, 190)
+		Line.BackgroundTransparency = 0.94
+		Line.BorderSizePixel = 0
+		Line.Parent = Grid
+	end
+	for Index = 1, 12 do
+		local Line = Instance.new("Frame")
+		Line.Size = UDim2.new(1, 0, 0, 1)
+		Line.Position = UDim2.new(0, 0, Index / 12, 0)
+		Line.BackgroundColor3 = Color3.fromRGB(80, 150, 190)
+		Line.BackgroundTransparency = 0.95
+		Line.BorderSizePixel = 0
+		Line.Parent = Grid
+	end
+
+	local Header = Instance.new("TextLabel")
+	Header.BackgroundTransparency = 1
+	Header.Position = UDim2.new(0, 24, 0, 22)
+	Header.Size = UDim2.new(1, -48, 0, 22)
+	Header.Font = Enum.Font.Code
+	Header.Text = "FROSTED SYSTEMS     /     NPC AVATAR CHANGER"
+	Header.TextColor3 = Color3.fromRGB(115, 205, 230)
+	Header.TextSize = 11
+	Header.TextXAlignment = Enum.TextXAlignment.Left
+	Header.Parent = Backdrop
+
+	local Card = Instance.new("Frame")
+	Card.Name = "BootConsole"
+	Card.AnchorPoint = Vector2.new(0.5, 0.5)
+	Card.Position = UDim2.fromScale(0.5, 0.51)
+	Card.Size = UDim2.new(0.9, 0, 0, 330)
+	Card.BackgroundColor3 = Color3.fromRGB(8, 16, 29)
+	Card.BackgroundTransparency = 0.04
+	Card.BorderSizePixel = 0
+	Card.Parent = Backdrop
+	Instance.new("UICorner", Card).CornerRadius = UDim.new(0, 18)
+	local CardStroke = Instance.new("UIStroke")
+	CardStroke.Color = Color3.fromRGB(70, 190, 220)
+	CardStroke.Transparency = 0.35
+	CardStroke.Thickness = 1.5
+	CardStroke.Parent = Card
+
+	local TopLine = Instance.new("Frame")
+	TopLine.Size = UDim2.new(1, 0, 0, 4)
+	TopLine.BackgroundColor3 = Color3.fromRGB(85, 220, 240)
+	TopLine.BorderSizePixel = 0
+	TopLine.Parent = Card
+	local TopGradient = Instance.new("UIGradient")
+	TopGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(65, 125, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 235, 220)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 95, 255)),
 	})
-	local Previous = MakeButton(AccessoriesPage, "Previous", UDim2.fromOffset(12, 312), UDim2.fromOffset(94, 32), false)
-	local Next = MakeButton(AccessoriesPage, "Next", UDim2.new(1, -106, 0, 312), UDim2.fromOffset(94, 32), false)
-	local EquipButton = MakeButton(AccessoriesPage, "Equip on eligible NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
-	local SelectedLabel = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 20),
-		Position = UDim2.fromOffset(12, 394),
+	TopGradient.Parent = TopLine
+
+	local Side = Instance.new("Frame")
+	Side.Position = UDim2.fromOffset(0, 4)
+	Side.Size = UDim2.new(0, 9, 1, -4)
+	Side.BackgroundColor3 = Color3.fromRGB(50, 180, 220)
+	Side.BorderSizePixel = 0
+	Side.Parent = Card
+	local SideGradient = Instance.new("UIGradient")
+	SideGradient.Rotation = 90
+	SideGradient.Color = TopGradient.Color
+	SideGradient.Parent = Side
+
+	local Brand = Instance.new("TextLabel")
+	Brand.BackgroundTransparency = 1
+	Brand.Position = UDim2.fromOffset(28, 26)
+	Brand.Size = UDim2.new(1, -56, 0, 54)
+	Brand.Font = Enum.Font.GothamBlack
+	Brand.Text = "FROSTED"
+	Brand.TextColor3 = Color3.fromRGB(232, 248, 255)
+	Brand.TextSize = 34
+	Brand.TextXAlignment = Enum.TextXAlignment.Left
+	Brand.Parent = Card
+
+	local Edition = Instance.new("TextLabel")
+	Edition.BackgroundTransparency = 1
+	Edition.Position = UDim2.fromOffset(30, 77)
+	Edition.Size = UDim2.new(1, -60, 0, 20)
+	Edition.Font = Enum.Font.Code
+	Edition.Text = "NPC AVATAR CHANGER     //     BUILD 05"
+	Edition.TextColor3 = Color3.fromRGB(94, 190, 220)
+	Edition.TextSize = 10
+	Edition.TextXAlignment = Enum.TextXAlignment.Left
+	Edition.Parent = Card
+
+	local Divider = Instance.new("Frame")
+	Divider.Position = UDim2.fromOffset(28, 111)
+	Divider.Size = UDim2.new(1, -56, 0, 1)
+	Divider.BackgroundColor3 = Color3.fromRGB(55, 95, 125)
+	Divider.BackgroundTransparency = 0.35
+	Divider.BorderSizePixel = 0
+	Divider.Parent = Card
+
+	LoaderStatus = Instance.new("TextLabel")
+	LoaderStatus.BackgroundTransparency = 1
+	LoaderStatus.Position = UDim2.fromOffset(30, 132)
+	LoaderStatus.Size = UDim2.new(1, -60, 0, 25)
+	LoaderStatus.Font = Enum.Font.GothamMedium
+	LoaderStatus.Text = "Preparing startup environment..."
+	LoaderStatus.TextColor3 = Color3.fromRGB(205, 225, 238)
+	LoaderStatus.TextSize = 13
+	LoaderStatus.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderStatus.Parent = Card
+
+	local Track = Instance.new("Frame")
+	Track.Name = "ProgressTrack"
+	Track.Position = UDim2.fromOffset(30, 174)
+	Track.Size = UDim2.new(1, -60, 0, 12)
+	Track.BackgroundColor3 = Color3.fromRGB(24, 39, 58)
+	Track.BorderSizePixel = 0
+	Track.Parent = Card
+	Instance.new("UICorner", Track).CornerRadius = UDim.new(1, 0)
+
+	LoaderBar = Instance.new("Frame")
+	LoaderBar.Name = "ProgressFill"
+	LoaderBar.Size = UDim2.fromScale(0.05, 1)
+	LoaderBar.BackgroundColor3 = Color3.fromRGB(80, 220, 235)
+	LoaderBar.BorderSizePixel = 0
+	LoaderBar.Parent = Track
+	Instance.new("UICorner", LoaderBar).CornerRadius = UDim.new(1, 0)
+	local BarGradient = Instance.new("UIGradient")
+	BarGradient.Color = TopGradient.Color
+	BarGradient.Parent = LoaderBar
+
+	LoaderPercent = Instance.new("TextLabel")
+	LoaderPercent.BackgroundTransparency = 1
+	LoaderPercent.Position = UDim2.fromOffset(30, 196)
+	LoaderPercent.Size = UDim2.new(1, -60, 0, 22)
+	LoaderPercent.Font = Enum.Font.Code
+	LoaderPercent.Text = "05%     /     INITIALIZING"
+	LoaderPercent.TextColor3 = Color3.fromRGB(105, 220, 235)
+	LoaderPercent.TextSize = 11
+	LoaderPercent.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderPercent.Parent = Card
+
+	local StatusStrip = Instance.new("Frame")
+	StatusStrip.Position = UDim2.fromOffset(30, 238)
+	StatusStrip.Size = UDim2.new(1, -60, 0, 46)
+	StatusStrip.BackgroundColor3 = Color3.fromRGB(13, 27, 43)
+	StatusStrip.BorderSizePixel = 0
+	StatusStrip.Parent = Card
+	Instance.new("UICorner", StatusStrip).CornerRadius = UDim.new(0, 9)
+
+	local StatusText = Instance.new("TextLabel")
+	StatusText.BackgroundTransparency = 1
+	StatusText.Position = UDim2.fromOffset(12, 0)
+	StatusText.Size = UDim2.new(1, -24, 1, 0)
+	StatusText.Font = Enum.Font.Code
+	StatusText.Text = "●  CORE SYSTEMS     ●  NPC SCANNER     ●  INTERFACE"
+	StatusText.TextColor3 = Color3.fromRGB(105, 170, 195)
+	StatusText.TextSize = 10
+	StatusText.TextXAlignment = Enum.TextXAlignment.Left
+	StatusText.Parent = StatusStrip
+
+	LoaderError = Instance.new("TextLabel")
+	LoaderError.BackgroundTransparency = 1
+	LoaderError.Position = UDim2.fromOffset(30, 292)
+	LoaderError.Size = UDim2.new(1, -130, 0, 24)
+	LoaderError.Font = Enum.Font.Code
+	LoaderError.Text = ""
+	LoaderError.TextColor3 = Color3.fromRGB(255, 125, 135)
+	LoaderError.TextSize = 10
+	LoaderError.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderError.TextTruncate = Enum.TextTruncate.AtEnd
+	LoaderError.Visible = false
+	LoaderError.Parent = Card
+
+	LoaderDismiss = Instance.new("TextButton")
+	LoaderDismiss.AnchorPoint = Vector2.new(1, 1)
+	LoaderDismiss.Position = UDim2.new(1, -20, 1, -14)
+	LoaderDismiss.Size = UDim2.fromOffset(78, 28)
+	LoaderDismiss.BackgroundColor3 = Color3.fromRGB(28, 60, 80)
+	LoaderDismiss.Text = "CLOSE"
+	LoaderDismiss.TextColor3 = Color3.fromRGB(225, 245, 255)
+	LoaderDismiss.TextSize = 11
+	LoaderDismiss.Font = Enum.Font.GothamBold
+	LoaderDismiss.Visible = false
+	LoaderDismiss.Parent = Card
+	Instance.new("UICorner", LoaderDismiss).CornerRadius = UDim.new(0, 7)
+
+	local Scan = Instance.new("Frame")
+	Scan.Name = "ScanLine"
+	Scan.Size = UDim2.new(1, 0, 0, 2)
+	Scan.BackgroundColor3 = Color3.fromRGB(105, 230, 245)
+	Scan.BackgroundTransparency = 0.72
+	Scan.BorderSizePixel = 0
+	Scan.Parent = Backdrop
+	local ScanGradient = Instance.new("UIGradient")
+	ScanGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.12),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ScanGradient.Parent = Scan
+	local ScanTween = TweenService:Create(Scan, TweenInfo.new(3.5, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), {
+		Position = UDim2.fromScale(0, 1),
+	})
+	Scan.Position = UDim2.fromScale(0, 0)
+	ScanTween:Play()
+
+	local Pulse = TweenService:Create(CardStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Transparency = 0.12,
+	})
+	Pulse:Play()
+
+	LoaderDismiss.MouseButton1Click:Connect(function()
+		LoaderDismissed = true
+		if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
+	end)
+end
+local function SetStartupProgress(Percent, Message)
+	if not LoaderGui or LoaderDismissed then return end
+	LoaderStatus.Text = Message
+	LoaderPercent.Text = tostring(Percent) .. "%  •  " .. (Percent >= 100 and "READY" or "INITIALIZING")
+	pcall(function()
+		TweenService:Create(LoaderBar, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(math.clamp(Percent / 100, 0.08, 1), 1)
+		}):Play()
+	end)
+	task.wait(0.05)
+end
+
+local function CloseStartupLoader(Failed, Message)
+	if not LoaderGui or LoaderDismissed then return end
+	if Failed then
+		LoaderStatus.Text = "Startup check failed"
+		LoaderStatus.TextColor3 = Color3.fromRGB(255, 135, 135)
+		LoaderPercent.Text = "STARTUP STOPPED"
+		LoaderError.Text = tostring(Message):sub(1, 500)
+		LoaderError.Visible = true
+		LoaderDismiss.Visible = true
+		task.delay(120, function()
+			if LoaderGui and not LoaderDismissed then LoaderGui:Destroy(); LoaderGui = nil end
+		end)
+		return
+	end
+	local Backdrop = LoaderGui:FindFirstChild("Backdrop")
+	if Backdrop then
+		local Fade = TweenService:Create(Backdrop, TweenInfo.new(0.3), { BackgroundTransparency = 1 })
+		Fade:Play()
+		task.wait(0.32)
+	end
+	if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
+end
+
+CreateStartupLoader()
+if not game:IsLoaded() then
+	SetStartupProgress(8, "Waiting for game to finish loading...")
+	game.Loaded:Wait()
+end
+
+-- Everything runs inside xpcall so startup errors include a traceback.
+local ScriptOk, ScriptErr = xpcall(function()
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local AssetService = game:GetService("AssetService")
+
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+--------------------------------------------------------------------
+-- CONFIG
+--------------------------------------------------------------------
+local Config = {
+	StartUserId = 10970900737, -- applied on launch (set to nil to start empty)
+	ApplyOnStart = true,
+	ToggleKey = Enum.KeyCode.RightShift,
+	GirlTorsoMeshId = "48112070",
+	MaxHistory = 4,
+	Presets = { 137918450876923, 83272436408100, 86083087737884 }, -- Named presets
+	UserPresets = { 8706049397, 8668130330, 10970900737 }, -- Original user presets
+	RareChance = 500, -- 1 in 500 roll on launch and on every icon tap
+	RareVolume = 0.5, -- 0 = silent
+	RareFolder = "NPCIcon", -- put rare1.webm ... rare4.webm in this workspace folder
+}
+
+local State = {
+	AutoApply = true,
+	GirlTorso = false,
+	Lock = true, -- keep colors/faces from being reverted by the game
+	NoAccessories = false,
+	Skin = nil, -- Color3 override for every body part
+	FaceTexture = nil,
+	FaceId = nil,
+	DamagedFaceTexture = nil,
+	DamagedFaceId = nil,
+	DeadFaceTexture = nil,
+	DeadFaceId = nil,
+	DamagedFaceDuration = 3,
+	DamagedSoundId = "",
+	Busy = false,
+	Current = nil, -- { UserId, Name, Model }
+	History = {},
+	HandleMeshId = nil, -- cosmetic Accessory.Handle mesh override
+	HandleTextureId = nil, -- cosmetic Accessory.Handle texture override
+}
+
+--------------------------------------------------------------------
+-- CLEANUP FROM PREVIOUS RUN
+--------------------------------------------------------------------
+local Env = (getgenv and getgenv()) or _G
+if Env.NPCAvatarChangerCleanup then
+	pcall(Env.NPCAvatarChangerCleanup)
+end
+
+local Connections = {}
+local function Track(Connection)
+	table.insert(Connections, Connection)
+	return Connection
+end
+
+--------------------------------------------------------------------
+-- NPC FOLDER
+--------------------------------------------------------------------
+SetStartupProgress(24, "Validating NPC folder structure...")
+local NPCFolders = workspace:WaitForChild("NPCFolders", 15)
+local FriendlyFolder = NPCFolders and NPCFolders:WaitForChild("FriendlyFolder", 15)
+
+if not FriendlyFolder then
+	error("Could not find workspace.NPCFolders.FriendlyFolder - are you in the right game?")
+end
+
+SetStartupProgress(42, "NPC structure verified • preparing avatar systems")
+
+--------------------------------------------------------------------
+-- AVATAR LOGIC
+--------------------------------------------------------------------
+local Snapshots = setmetatable({}, { __mode = "k" })
+
+local ClothingClasses = { "Shirt", "Pants", "ShirtGraphic" }
+local ColorPartNames = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+
+local function IdStr(Id)
+	return string.format("%.0f", Id) -- safe for 15-digit asset IDs
+end
+
+--------------------------------------------------------------------
+-- APPEARANCE LOCK
+-- Games often reset NPC colors/faces on a timer. While locked, we
+-- re-apply our colors + face instantly (property signals) and every
+-- 0.25s (catches replaced parts / BodyColors).
+--------------------------------------------------------------------
+local BodyColorProps = {
+	Head = "HeadColor3",
+	Torso = "TorsoColor3",
+	["Left Arm"] = "LeftArmColor3",
+	["Right Arm"] = "RightArmColor3",
+	["Left Leg"] = "LeftLegColor3",
+	["Right Leg"] = "RightLegColor3",
+}
+
+local Locks = setmetatable({}, { __mode = "k" })
+local DamageUntil = setmetatable({}, { __mode = "k" })
+local DamageTokens = setmetatable({}, { __mode = "k" })
+
+local function SameColor(A, B)
+	return math.abs(A.R - B.R) + math.abs(A.G - B.G) + math.abs(A.B - B.B) < 0.01
+end
+
+-- Build a true white-pixel version of a face while preserving its alpha channel.
+-- This makes every visible pixel white (including eyes and mouth), not merely tinted.
+local WhiteFaceImages = {}
+local function GetWhiteFaceImage(Texture)
+	if not Texture or Texture == "" then
+		return nil
+	end
+	if WhiteFaceImages[Texture] then
+		return WhiteFaceImages[Texture]
+	end
+
+	local Ok, Editable = pcall(function()
+		return AssetService:CreateEditableImageAsync(Content.fromUri(Texture))
+	end)
+	if not Ok or not Editable then
+		return nil
+	end
+
+	local Converted = pcall(function()
+		local Size = Editable.Size
+		local Pixels = Editable:ReadPixelsBuffer(Vector2.zero, Size)
+		for Index = 0, (Size.X * Size.Y) - 1 do
+			local Offset = Index * 4
+			if buffer.readu8(Pixels, Offset + 3) > 0 then
+				buffer.writeu8(Pixels, Offset, 255)
+				buffer.writeu8(Pixels, Offset + 1, 255)
+				buffer.writeu8(Pixels, Offset + 2, 255)
+			end
+		end
+		Editable:WritePixelsBuffer(Vector2.zero, Size, Pixels)
+	end)
+	if not Converted then
+		pcall(function() Editable:Destroy() end)
+		return nil
+	end
+
+	WhiteFaceImages[Texture] = Editable
+	return Editable
+end
+
+local function ClearLock(NPC)
+	local Lock = Locks[NPC]
+	if Lock then
+		for _, Connection in ipairs(Lock.Conns) do
+			pcall(function()
+				Connection:Disconnect()
+			end)
+		end
+		Locks[NPC] = nil
+	end
+end
+
+local function IsPureBlackSkinned(NPC, Head)
+	-- Treat dark shades as black, not just exact RGB(0, 0, 0).
+	-- The head alone controls face whitening; other body colors do not matter.
+	local function IsBlackShade(Color)
+		return Color ~= nil
+			and math.max(Color.R, Color.G, Color.B) <= 0.35
+	end
+
+	if Head and Head:IsA("BasePart") and IsBlackShade(Head.Color) then
+		return true
+	end
+
+	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
+	return BodyColors ~= nil and IsBlackShade(BodyColors.HeadColor3)
+end
+
+local function EnforceFace(NPC, Texture)
+	local Head = NPC:FindFirstChild("Head")
+	if not Head then
+		return
+	end
+
+	-- Some R6 ally heads render their original face from a SpecialMesh texture.
+	local HeadMesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if HeadMesh and HeadMesh.TextureId ~= "" then
+		pcall(function()
+			HeadMesh.TextureId = ""
+		end)
+	end
+
+	if Head:IsA("MeshPart") and Head.TextureID ~= "" then
+		pcall(function()
+			Head.TextureID = ""
+		end)
+	end
+
+	-- Remove original face objects, but preserve the managed FrostedCustomFace.
+	-- Catch standard "face" names and other Decal/Texture face objects regardless
+	-- of their custom names or Roblox class.
+	local ManagedFace
+	for _, Object in ipairs(Head:GetChildren()) do
+		local ObjectName = Object.Name:lower()
+		if Object.Name == "FrostedCustomFace" and Object:IsA("Decal") then
+			ManagedFace = Object
+		elseif ObjectName == "face" or Object:IsA("Decal") or Object:IsA("Texture") then
+			Object:Destroy()
+		elseif Object.Name == "FrostedCustomFace" then
+			-- Replace a wrongly typed object using the reserved managed-face name.
+			Object:Destroy()
+		end
+	end
+
+	if not ManagedFace then
+		ManagedFace = Instance.new("Decal")
+		ManagedFace.Name = "FrostedCustomFace"
+		ManagedFace.Face = Enum.NormalId.Front
+		ManagedFace.Parent = Head
+	end
+	ManagedFace.Texture = Texture
+
+	-- Pure-black heads get a slightly enlarged, high-contrast face overlay.
+	-- The original face texture is reused; the NPC's skin color is untouched.
+	if IsPureBlackSkinned(NPC, Head) then
+		ManagedFace.Color3 = Color3.new(1, 1, 1)
+		ManagedFace.Transparency = 1
+
+		local FaceGui = Head:FindFirstChild("FrostedCustomFaceGui")
+		if not FaceGui then
+			FaceGui = Instance.new("SurfaceGui")
+			FaceGui.Name = "FrostedCustomFaceGui"
+			FaceGui.Face = Enum.NormalId.Front
+			-- Respect depth/occlusion so hats, hair, and other accessories
+			-- render in front of the face instead of being covered by it.
+			FaceGui.AlwaysOnTop = false
+			FaceGui.LightInfluence = 0
+			FaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			FaceGui.PixelsPerStud = 100
+			FaceGui.Parent = Head
+		end
+		-- Also update reused GUIs left by earlier script runs.
+		FaceGui.AlwaysOnTop = false
+
+		local FaceImage = FaceGui:FindFirstChild("FaceImage")
+		if not FaceImage then
+			FaceImage = Instance.new("ImageLabel")
+			FaceImage.Name = "FaceImage"
+			FaceImage.BackgroundTransparency = 1
+			-- Keep the overlay within the head surface so it does not extend
+			-- unnecessarily into nearby accessory geometry.
+			FaceImage.Size = UDim2.fromScale(1, 1)
+			FaceImage.Position = UDim2.fromScale(0, 0)
+			FaceImage.ScaleType = Enum.ScaleType.Stretch
+			FaceImage.Parent = FaceGui
+		end
+		local WhiteImage = GetWhiteFaceImage(Texture)
+		if WhiteImage then
+			FaceImage.Image = ""
+			FaceImage.ImageContent = Content.fromObject(WhiteImage)
+		else
+			-- Keep the original face visible if EditableImage is unavailable.
+			FaceImage.ImageContent = Content.none
+			FaceImage.Image = Texture
+			FaceImage.ImageColor3 = Color3.new(1, 1, 1)
+		end
+	else
+		ManagedFace.Transparency = 0
+		local FaceGui = Head:FindFirstChild("FrostedCustomFaceGui")
+		if FaceGui then
+			FaceGui:Destroy()
+		end
+	end
+end
+
+local function Enforce(NPC, Lock)
+	if not NPC.Parent then
+		return
+	end
+
+	if next(Lock.Colors) ~= nil then
+		local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
+		if not BodyColors then
+			BodyColors = Instance.new("BodyColors")
+			BodyColors.Parent = NPC
+		end
+
+		for PartName, Color in pairs(Lock.Colors) do
+			local Prop = BodyColorProps[PartName]
+			if not SameColor(BodyColors[Prop], Color) then
+				BodyColors[Prop] = Color
+			end
+
+			local Part = NPC:FindFirstChild(PartName)
+			if Part and Part:IsA("BasePart") and not SameColor(Part.Color, Color) then
+				Part.Color = Color
+			end
+		end
+	end
+
+	if Lock.Face then
+		local FaceTexture = State.FaceTexture
+		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+		if Humanoid then
+			if Humanoid.Health <= 0 and State.DeadFaceTexture then
+				FaceTexture = State.DeadFaceTexture
+			elseif Humanoid.Health < Humanoid.MaxHealth and State.DamagedFaceTexture
+				and (DamageUntil[NPC] or 0) > os.clock() then
+				FaceTexture = State.DamagedFaceTexture
+			end
+		end
+		if FaceTexture then
+			EnforceFace(NPC, FaceTexture)
+		end
+	end
+end
+
+-- Build the desired colors/face from State and apply (and lock) them
+local function RefreshLock(NPC)
+	ClearLock(NPC)
+
+	local Colors = {}
+	local Source = State.Current and State.Current.Model:FindFirstChildOfClass("BodyColors")
+	for PartName, Prop in pairs(BodyColorProps) do
+		if State.Skin then
+			Colors[PartName] = State.Skin
+		elseif Source then
+			Colors[PartName] = Source[Prop]
+		end
+	end
+
+	local HasFaceOverride = State.FaceTexture or State.DamagedFaceTexture or State.DeadFaceTexture
+	local Lock = { Colors = Colors, Face = HasFaceOverride, Conns = {} }
+	if next(Colors) == nil and not Lock.Face then
+		return
+	end
+
+	pcall(Enforce, NPC, Lock)
+
+	if not State.Lock then
+		return
+	end
+
+	Locks[NPC] = Lock
+
+	for PartName in pairs(Colors) do
+		local Part = NPC:FindFirstChild(PartName)
+		if Part and Part:IsA("BasePart") then
+			table.insert(Lock.Conns, Part:GetPropertyChangedSignal("Color"):Connect(function()
+				pcall(Enforce, NPC, Lock)
+			end))
+		end
+	end
+
+	table.insert(Lock.Conns, NPC.ChildAdded:Connect(function()
+		task.defer(pcall, Enforce, NPC, Lock)
+	end))
+
+	local Head = NPC:FindFirstChild("Head")
+	if Head then
+		table.insert(Lock.Conns, Head.ChildAdded:Connect(function()
+			task.defer(pcall, Enforce, NPC, Lock)
+		end))
+	end
+
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+	if Humanoid then
+		local LastHealth = Humanoid.Health
+		table.insert(Lock.Conns, Humanoid.HealthChanged:Connect(function(Health)
+			if Health < LastHealth and Health > 0 then
+				DamageTokens[NPC] = (DamageTokens[NPC] or 0) + 1
+				local Token = DamageTokens[NPC]
+				DamageUntil[NPC] = os.clock() + math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60)
+				if State.DamagedSoundId ~= "" then
+					local SoundHead = NPC:FindFirstChild("Head")
+					if SoundHead then
+						local Sound = SoundHead:FindFirstChild("FrostedDamagedSound")
+						if not Sound then
+							Sound = Instance.new("Sound")
+							Sound.Name = "FrostedDamagedSound"
+							Sound.Volume = 0.7
+							Sound.Parent = SoundHead
+						end
+						Sound.SoundId = "rbxassetid://" .. State.DamagedSoundId
+						Sound:Play()
+					end
+				end
+				task.delay(math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60), function()
+					if DamageTokens[NPC] == Token and NPC.Parent then
+						pcall(Enforce, NPC, Lock)
+					end
+				end)
+			end
+			LastHealth = Health
+			pcall(Enforce, NPC, Lock)
+		end))
+	end
+end
+
+local LockTimer = 0
+Track(RunService.Heartbeat:Connect(function(Delta)
+	LockTimer += Delta
+	if LockTimer < 0.25 then
+		return
+	end
+	LockTimer = 0
+
+	for NPC, Lock in pairs(Locks) do
+		if NPC.Parent then
+			pcall(Enforce, NPC, Lock)
+		else
+			ClearLock(NPC)
+		end
+	end
+end))
+
+local function RestoreFace(NPC)
+	local Snap = Snapshots[NPC]
+	local Head = NPC:FindFirstChild("Head")
+	if not (Snap and Head) then
+		return
+	end
+
+	local HeadMesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if HeadMesh and Snap.HeadSpecialMeshTextureId ~= nil then
+		pcall(function()
+			HeadMesh.TextureId = Snap.HeadSpecialMeshTextureId
+		end)
+	end
+
+	for _, Object in ipairs(Head:GetChildren()) do
+		if Object:IsA("Decal") and (Object.Name:lower() == "face" or Object.Name == "FrostedCustomFace") then
+			Object:Destroy()
+		end
+	end
+	for _, Face in ipairs(Snap.Faces) do
+		Face:Clone().Parent = Head
+	end
+	if Head:IsA("MeshPart") and Snap.Meshes.Head then
+		pcall(function()
+			Head.TextureID = Snap.Meshes.Head.TextureID
+		end)
+	end
+end
+
+local function ClonePart(Object)
+	local Ok, Clone = pcall(function()
+		return Object:Clone()
+	end)
+	return Ok and Clone or nil
+end
+
+-- Remember how the NPC originally looked (once per NPC)
+local function Snapshot(NPC)
+	if Snapshots[NPC] then
+		return
+	end
+
+	local Snap = {
+		Clothing = {},
+		BodyColors = nil,
+		CharacterMeshes = {},
+		Accessories = {},
+		Meshes = {},
+		HeadSpecialMeshTextureId = nil,
+		Colors = {},
+		Faces = {},
+	}
+
+	for _, ClassName in ipairs(ClothingClasses) do
+		local Object = NPC:FindFirstChildOfClass(ClassName)
+		if Object then
+			Snap.Clothing[ClassName] = ClonePart(Object)
+		end
+	end
+
+	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
+	if BodyColors then
+		Snap.BodyColors = ClonePart(BodyColors)
+	end
+
+	for _, Child in ipairs(NPC:GetChildren()) do
+		if Child:IsA("CharacterMesh") then
+			table.insert(Snap.CharacterMeshes, ClonePart(Child))
+		elseif Child:IsA("Accessory") then
+			table.insert(Snap.Accessories, ClonePart(Child))
+		elseif Child:IsA("MeshPart") then
+			Snap.Meshes[Child.Name] = { MeshId = Child.MeshId, TextureID = Child.TextureID }
+		end
+	end
+
+	for _, PartName in ipairs(ColorPartNames) do
+		local Part = NPC:FindFirstChild(PartName)
+		if Part and Part:IsA("BasePart") then
+			Snap.Colors[PartName] = Part.Color
+		end
+	end
+
+	local SnapHead = NPC:FindFirstChild("Head")
+	if SnapHead then
+		local HeadMesh = SnapHead:FindFirstChildOfClass("SpecialMesh")
+		if HeadMesh then
+			Snap.HeadSpecialMeshTextureId = HeadMesh.TextureId
+		end
+		for _, Object in ipairs(SnapHead:GetChildren()) do
+			if Object:IsA("Decal") and Object.Name:lower() == "face" then
+				table.insert(Snap.Faces, ClonePart(Object))
+			end
+		end
+	end
+
+	Snapshots[NPC] = Snap
+end
+
+local function RestoreNPC(NPC)
+	local Snap = Snapshots[NPC]
+	if not Snap then
+		return false
+	end
+
+	ClearLock(NPC) -- otherwise the lock would fight the restore
+
+	for _, ClassName in ipairs(ClothingClasses) do
+		local Old = NPC:FindFirstChildOfClass(ClassName)
+		if Old then
+			Old:Destroy()
+		end
+		if Snap.Clothing[ClassName] then
+			Snap.Clothing[ClassName]:Clone().Parent = NPC
+		end
+	end
+
+	local OldBodyColors = NPC:FindFirstChildOfClass("BodyColors")
+	if OldBodyColors then
+		OldBodyColors:Destroy()
+	end
+	if Snap.BodyColors then
+		Snap.BodyColors:Clone().Parent = NPC
+	end
+
+	for _, Child in ipairs(NPC:GetChildren()) do
+		if Child:IsA("CharacterMesh") or Child:IsA("Accessory") then
+			Child:Destroy()
+		end
+	end
+	for _, Mesh in ipairs(Snap.CharacterMeshes) do
+		Mesh:Clone().Parent = NPC
+	end
+	for _, Accessory in ipairs(Snap.Accessories) do
+		Accessory:Clone().Parent = NPC
+	end
+
+	for PartName, Data in pairs(Snap.Meshes) do
+		local Part = NPC:FindFirstChild(PartName)
+		if Part and Part:IsA("MeshPart") then
+			pcall(function()
+				Part.MeshId = Data.MeshId
+			end)
+			Part.TextureID = Data.TextureID
+		end
+	end
+
+	for PartName, Color in pairs(Snap.Colors) do
+		local Part = NPC:FindFirstChild(PartName)
+		if Part and Part:IsA("BasePart") then
+			Part.Color = Color
+		end
+	end
+
+	RestoreFace(NPC)
+	return true
+end
+
+local function SaveOriginalFace(Head)
+	local Saved = {}
+	for _, Object in ipairs(Head:GetChildren()) do
+		if Object:IsA("Decal") and Object.Name:lower() == "face" then
+			table.insert(Saved, Object:Clone())
+		end
+	end
+	return Saved
+end
+
+local function RestoreOriginalFace(Head, Saved)
+	for _, Object in ipairs(Head:GetChildren()) do
+		if Object:IsA("Decal") and (Object.Name:lower() == "face" or Object.Name == "FrostedCustomFace") then
+			Object:Destroy()
+		end
+	end
+	for _, Face in ipairs(Saved) do
+		Face.Parent = Head
+	end
+end
+
+local function ApplyBodyColors(NPC, Appearance)
+	local Source = Appearance:FindFirstChildOfClass("BodyColors")
+	if not Source then
+		return
+	end
+
+	local Old = NPC:FindFirstChildOfClass("BodyColors")
+	if Old then
+		Old:Destroy()
+	end
+
+	local New = Source:Clone()
+	New.Parent = NPC
+
+	local ColorProperties = {
+		Head = "HeadColor3",
+		Torso = "TorsoColor3",
+		["Left Arm"] = "LeftArmColor3",
+		["Right Arm"] = "RightArmColor3",
+		["Left Leg"] = "LeftLegColor3",
+		["Right Leg"] = "RightLegColor3",
+	}
+
+	for PartName, Property in pairs(ColorProperties) do
+		local Part = NPC:FindFirstChild(PartName)
+		if Part and Part:IsA("BasePart") then
+			Part.Color = New[Property]
+		end
+	end
+end
+
+local function ApplyR6CharacterMeshes(NPC, Appearance)
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+	if not Humanoid or Humanoid.RigType ~= Enum.HumanoidRigType.R6 then
+		return
+	end
+
+	for _, Object in ipairs(NPC:GetChildren()) do
+		if Object:IsA("CharacterMesh") then
+			Object:Destroy()
+		end
+	end
+
+	for _, Source in ipairs(Appearance:GetChildren()) do
+		if Source:IsA("CharacterMesh") then
+			Source:Clone().Parent = NPC
+		end
+	end
+
+	if State.GirlTorso then
+		local TorsoMesh
+		for _, Object in ipairs(NPC:GetChildren()) do
+			if Object:IsA("CharacterMesh") and Object.BodyPart == Enum.BodyPart.Torso then
+				TorsoMesh = Object
+				break
+			end
+		end
+
+		if TorsoMesh then
+			TorsoMesh.MeshId = tonumber(Config.GirlTorsoMeshId) or 0
+		else
+			TorsoMesh = Instance.new("CharacterMesh")
+			TorsoMesh.Name = "GirlTorsoMesh"
+			TorsoMesh.BodyPart = Enum.BodyPart.Torso
+			TorsoMesh.MeshId = tonumber(Config.GirlTorsoMeshId) or 0
+			TorsoMesh.Parent = NPC
+		end
+	end
+end
+
+local function ApplyR15Body(NPC, Appearance)
+	for _, Source in ipairs(Appearance:GetChildren()) do
+		if Source:IsA("MeshPart") then
+			local Target = NPC:FindFirstChild(Source.Name)
+			if Target and Target:IsA("MeshPart") then
+				Target.MeshId = Source.MeshId
+				Target.TextureID = Source.TextureID
+			end
+		end
+	end
+end
+
+local function GetNPCScale(NPC)
+	local Ok, Scale = pcall(function()
+		return NPC:GetScale()
+	end)
+	return Ok and Scale or 1
+end
+
+local function RemoveAccessoryJoints(Handle)
+	for _, Child in ipairs(Handle:GetChildren()) do
+		if Child:IsA("JointInstance") or Child:IsA("WeldConstraint") then
+			Child:Destroy()
+		end
+	end
+end
+
+local function ApplyAccessories(NPC, Appearance, NPCScale)
+	for _, Object in ipairs(NPC:GetChildren()) do
+		if Object:IsA("Accessory") then
+			Object:Destroy()
+		end
+	end
+
+	if State.NoAccessories then
+		return
+	end
+
+	for _, Source in ipairs(Appearance:GetChildren()) do
+		if not Source:IsA("Accessory") then
+			continue
+		end
+
+		local Accessory = Source:Clone()
+		local Handle = Accessory:FindFirstChild("Handle")
+
+		if not Handle or not Handle:IsA("BasePart") then
+			Accessory:Destroy()
+			continue
+		end
+
+		local AccessoryAttachment = Handle:FindFirstChildWhichIsA("Attachment")
+		if not AccessoryAttachment then
+			Accessory:Destroy()
+			continue
+		end
+
+		local TargetAttachment
+		for _, Descendant in ipairs(NPC:GetDescendants()) do
+			if Descendant:IsA("Attachment")
+				and Descendant.Name == AccessoryAttachment.Name
+				and Descendant.Parent:IsA("BasePart") then
+				TargetAttachment = Descendant
+				break
+			end
+		end
+
+		if not TargetAttachment then
+			Accessory:Destroy()
+			continue
+		end
+
+		for _, Descendant in ipairs(Accessory:GetDescendants()) do
+			if Descendant:IsA("BasePart") then
+				Descendant.Size *= NPCScale
+				Descendant.CanCollide = false
+				Descendant.CanTouch = false
+				Descendant.CanQuery = false
+				Descendant.Massless = true
+			elseif Descendant:IsA("SpecialMesh") then
+				Descendant.Scale *= NPCScale
+			elseif Descendant:IsA("Attachment") then
+				Descendant.Position *= NPCScale
+			end
+		end
+
+		Accessory.Parent = NPC
+
+		local BodyPart = TargetAttachment.Parent
+		RemoveAccessoryJoints(Handle)
+
+		Handle.CFrame = BodyPart.CFrame
+			* TargetAttachment.CFrame
+			* AccessoryAttachment.CFrame:Inverse()
+
+		local Weld = Instance.new("Weld")
+		Weld.Name = "AccessoryWeld"
+		Weld.Part0 = BodyPart
+		Weld.Part1 = Handle
+		Weld.C0 = TargetAttachment.CFrame
+		Weld.C1 = AccessoryAttachment.CFrame
+		Weld.Parent = Handle
+	end
+end
+
+
+--------------------------------------------------------------------
+-- COSMETIC ACCESSORY HANDLE OVERRIDES
+-- Only edits Handles inside Accessory instances. It deliberately does
+-- not modify Tool Handles or add/equip any gear. Existing arm welds and
+-- attachments are left intact.
+--------------------------------------------------------------------
+local HandleOriginals = setmetatable({}, { __mode = "k" })
+
+local function NormalizeAssetContent(Value)
+	Value = tostring(Value or ""):match("^%s*(.-)%s*$")
+	if Value == "" then
+		return nil
+	end
+
+	local Id = Value:match("^rbxassetid://(%d+)$")
+		or Value:match("[?&]id=(%d+)")
+		or Value:match("^%d+$")
+	if Id then
+		return "rbxassetid://" .. Id
+	end
+
+	return nil
+end
+
+local function CaptureHandleOriginal(Handle)
+	if HandleOriginals[Handle] then
+		return HandleOriginals[Handle]
+	end
+
+	local Original = {
+		IsMeshPart = Handle:IsA("MeshPart"),
+		MeshId = nil,
+		TextureID = nil,
+		SpecialMesh = Handle:FindFirstChildOfClass("SpecialMesh"),
+		SpecialMeshMeshId = nil,
+		SpecialMeshTextureId = nil,
+		GeneratedSpecialMesh = false,
+		GeneratedDecals = {},
+		OriginalDecals = {},
+	}
+
+	if Handle:IsA("MeshPart") then
+		Original.MeshId = Handle.MeshId
+		Original.TextureID = Handle.TextureID
+	end
+
+	if Original.SpecialMesh then
+		Original.SpecialMeshMeshId = Original.SpecialMesh.MeshId
+		Original.SpecialMeshTextureId = Original.SpecialMesh.TextureId
+	end
+
+	for _, Child in ipairs(Handle:GetChildren()) do
+		if Child:IsA("Decal") or Child:IsA("Texture") then
+			table.insert(Original.OriginalDecals, {
+				Object = Child,
+				Texture = Child.Texture,
+			})
+		end
+	end
+
+	HandleOriginals[Handle] = Original
+	return Original
+end
+
+local function ApplyHandleOverrides(NPC)
+	local Edited = 0
+	local MeshContent = NormalizeAssetContent(State.HandleMeshId)
+	local TextureContent = NormalizeAssetContent(State.HandleTextureId)
+
+	for _, Accessory in ipairs(NPC:GetChildren()) do
+		if not Accessory:IsA("Accessory") then
+			continue
+		end
+
+		local Handle = Accessory:FindFirstChild("Handle")
+		if not Handle or not Handle:IsA("BasePart") then
+			continue
+		end
+
+		local Original = CaptureHandleOriginal(Handle)
+
+		if Handle:IsA("MeshPart") then
+			if MeshContent then
+				pcall(function()
+					Handle.MeshId = MeshContent
+				end)
+			else
+				pcall(function()
+					Handle.MeshId = Original.MeshId
+				end)
+			end
+
+			if TextureContent then
+				pcall(function()
+					Handle.TextureID = TextureContent
+				end)
+			else
+				pcall(function()
+					Handle.TextureID = Original.TextureID
+				end)
+			end
+
+		else
+			local SpecialMesh = Handle:FindFirstChildOfClass("SpecialMesh")
+
+			if MeshContent then
+				if not SpecialMesh then
+					SpecialMesh = Instance.new("SpecialMesh")
+					SpecialMesh.Name = "NPCAvatarCosmeticMesh"
+					SpecialMesh.MeshType = Enum.MeshType.FileMesh
+					SpecialMesh.Parent = Handle
+					Original.GeneratedSpecialMesh = true
+					Original.SpecialMesh = SpecialMesh
+				end
+				pcall(function()
+					SpecialMesh.MeshType = Enum.MeshType.FileMesh
+					SpecialMesh.MeshId = MeshContent
+				end)
+			elseif Original.GeneratedSpecialMesh and SpecialMesh then
+				SpecialMesh:Destroy()
+				Original.GeneratedSpecialMesh = false
+				Original.SpecialMesh = nil
+			elseif Original.SpecialMesh and SpecialMesh then
+				pcall(function()
+					SpecialMesh.MeshId = Original.SpecialMeshMeshId
+				end)
+			end
+
+			SpecialMesh = Handle:FindFirstChildOfClass("SpecialMesh")
+			if SpecialMesh then
+				if TextureContent then
+					pcall(function()
+						SpecialMesh.TextureId = TextureContent
+					end)
+				elseif Original.SpecialMesh and not Original.GeneratedSpecialMesh then
+					pcall(function()
+						SpecialMesh.TextureId = Original.SpecialMeshTextureId
+					end)
+				end
+			elseif TextureContent then
+				-- Plain Part Handles can still receive a cosmetic surface texture.
+				for _, Face in ipairs(Enum.NormalId:GetEnumItems()) do
+					local Decal = Handle:FindFirstChild("NPCAvatarHandleTexture_" .. Face.Name)
+					if not Decal then
+						Decal = Instance.new("Decal")
+						Decal.Name = "NPCAvatarHandleTexture_" .. Face.Name
+						Decal.Face = Face
+						Decal.Parent = Handle
+						table.insert(Original.GeneratedDecals, Decal)
+					end
+					Decal.Texture = TextureContent
+				end
+			else
+				for _, Decal in ipairs(Original.GeneratedDecals) do
+					if Decal and Decal.Parent then
+						Decal:Destroy()
+					end
+				end
+				table.clear(Original.GeneratedDecals)
+			end
+		end
+
+		Edited += 1
+	end
+
+	return Edited
+end
+
+local function ApplyAppearance(NPC, Appearance)
+	if not NPC:IsA("Model") or not NPC.Parent then
+		return false
+	end
+
+	local Head = NPC:FindFirstChild("Head") or NPC:WaitForChild("Head", 2)
+	if not Head or not Head:IsA("BasePart") then
+		return false
+	end
+
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid") or NPC:WaitForChild("Humanoid", 2)
+	if not Humanoid then
+		return false
+	end
+
+	Snapshot(NPC)
+	RestoreNPC(NPC) -- always start clean so avatars never stack
+
+	local SavedFaces = SaveOriginalFace(Head)
+	local NPCScale = GetNPCScale(NPC)
+
+	ApplyBodyColors(NPC, Appearance)
+
+	for _, ClassName in ipairs(ClothingClasses) do
+		local Old = NPC:FindFirstChildOfClass(ClassName)
+		if Old then
+			Old:Destroy()
+		end
+		local New = Appearance:FindFirstChildOfClass(ClassName)
+		if New then
+			New:Clone().Parent = NPC
+		end
+	end
+
+	ApplyR6CharacterMeshes(NPC, Appearance)
+	pcall(ApplyR15Body, NPC, Appearance)
+	ApplyAccessories(NPC, Appearance, NPCScale)
+	ApplyHandleOverrides(NPC)
+
+	RestoreOriginalFace(Head, SavedFaces)
+	RefreshLock(NPC) -- applies + locks colors / skin tone / face override
+	return true
+end
+
+-- Reliable application: retry incomplete NPC spawns and cancel stale requests.
+local AvatarApplyTokens = setmetatable({}, { __mode = "k" })
+local function ApplyAppearanceReliable(NPC, Appearance, Attempts)
+	-- Avatar models returned by CreateHumanoidModelFromUserIdAsync are unparented
+	-- templates by design. Do not require Appearance.Parent to exist.
+	if not NPC or not NPC:IsA("Model") or not Appearance or not Appearance:IsA("Model") then
+		return false
+	end
+	AvatarApplyTokens[NPC] = (AvatarApplyTokens[NPC] or 0) + 1
+	local Token = AvatarApplyTokens[NPC]
+	for Attempt = 1, math.clamp(tonumber(Attempts) or 3, 1, 5) do
+		if not NPC.Parent or AvatarApplyTokens[NPC] ~= Token or not Appearance then
+			return false
+		end
+		local Ok, Applied = pcall(ApplyAppearance, NPC, Appearance)
+		if Ok and Applied then
+			return true
+		end
+		if Attempt < (Attempts or 3) then
+			task.wait(0.3)
+		end
+	end
+	return false
+end
+
+local function CountNPCs()
+	local Count = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		if NPC:IsA("Model") then
+			Count += 1
+		end
+	end
+	return Count
+end
+
+local function ApplyToAll()
+	if not State.Current then
+		return 0
+	end
+
+	local Done = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		local Result = ApplyAppearanceReliable(NPC, State.Current.Model, 3)
+		if Result then
+			Done += 1
+		end
+	end
+	return Done
+end
+
+local function RestoreAll()
+	local Done = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		local Ok, Result = pcall(RestoreNPC, NPC)
+		if Ok and Result then
+			Done += 1
+		end
+	end
+	return Done
+end
+
+--------------------------------------------------------------------
+-- USERNAME RESOLUTION
+--------------------------------------------------------------------
+local function ResolveUser(Query)
+	Query = (Query or ""):match("^%s*(.-)%s*$")
+
+	if Query == "" then
+		return nil, nil, "Type a username first"
+	end
+
+	-- Numeric input is treated as a UserId
+	if Query:match("^%d+$") then
+		local UserId = tonumber(Query)
+		local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, UserId)
+		if Ok and Name then
+			return UserId, Name
+		end
+		return nil, nil, "No user with that ID"
+	end
+
+	local Ok, UserId = pcall(Players.GetUserIdFromNameAsync, Players, Query)
+	if Ok and UserId then
+		return UserId, Query
+	end
+
+	return nil, nil, "User '" .. Query .. "' not found"
+end
+
+local function LoadAppearance(UserId)
+	-- Use Roblox's current avatar-model API first. GetCharacterAppearanceAsync
+	-- is deprecated, so keep it only as a compatibility fallback.
+	local Ok, Model = pcall(function()
+		return Players:CreateHumanoidModelFromUserIdAsync(UserId)
+	end)
+	if Ok and Model then
+		return Model
+	end
+
+	local LegacyOk, LegacyModel = pcall(function()
+		return Players:GetCharacterAppearanceAsync(UserId)
+	end)
+	if LegacyOk and LegacyModel then
+		return LegacyModel
+	end
+
+	warn("[NPC Avatar Changer] Avatar load failed for UserId " .. tostring(UserId)
+		.. " | Current API: " .. tostring(Model)
+		.. " | Legacy fallback: " .. tostring(LegacyModel))
+	return nil
+end
+
+--------------------------------------------------------------------
+-- SAVED AVATARS STORAGE
+--------------------------------------------------------------------
+local SAVE_FILE = "NPCAvatarChanger_Saved.json"
+local CanPersist = type(writefile) == "function"
+	and type(readfile) == "function"
+	and type(isfile) == "function"
+
+local SavedAvatars = {} -- { { UserId = n, Name = s, SavedAt = n }, ... }
+
+local function FindSaved(UserId)
+	for Index, Entry in ipairs(SavedAvatars) do
+		if Entry.UserId == UserId then
+			return Index, Entry
+		end
+	end
+	return nil
+end
+
+local function PersistSaved()
+	if not CanPersist then
+		return false
+	end
+	local Ok = pcall(function()
+		writefile(SAVE_FILE, HttpService:JSONEncode(SavedAvatars))
+	end)
+	return Ok
+end
+
+local function LoadSavedFromDisk()
+	if not CanPersist then
+		return
+	end
+
+	local Ok, Data = pcall(function()
+		if isfile(SAVE_FILE) then
+			return HttpService:JSONDecode(readfile(SAVE_FILE))
+		end
+	end)
+
+	if Ok and type(Data) == "table" then
+		for _, Entry in ipairs(Data) do
+			if type(Entry) == "table"
+				and type(Entry.UserId) == "number"
+				and type(Entry.Name) == "string"
+				and not FindSaved(Entry.UserId) then
+				table.insert(SavedAvatars, {
+					UserId = Entry.UserId,
+					Name = Entry.Name,
+					SavedAt = tonumber(Entry.SavedAt) or 0,
+				})
+			end
+		end
+	end
+end
+
+LoadSavedFromDisk()
+
+--------------------------------------------------------------------
+-- GUI HELPERS
+--------------------------------------------------------------------
+local Theme = {
+	Background = Color3.fromRGB(12, 13, 20),
+	Card = Color3.fromRGB(19, 20, 31),
+	CardHover = Color3.fromRGB(33, 35, 52),
+	Text = Color3.fromRGB(241, 244, 252),
+	SubText = Color3.fromRGB(150, 156, 178),
+	Accent1 = Color3.fromRGB(232, 62, 72), -- Christmas red
+	Accent2 = Color3.fromRGB(168, 24, 48), -- berry
+	Ice = Color3.fromRGB(205, 232, 255), -- snow
+	Pine = Color3.fromRGB(32, 156, 92), -- holly green
+	Gold = Color3.fromRGB(255, 200, 70),
+	GoldDeep = Color3.fromRGB(255, 140, 36),
+	Good = Color3.fromRGB(98, 220, 140),
+	Bad = Color3.fromRGB(255, 120, 110),
+	Warn = Color3.fromRGB(255, 214, 102),
+	Muted = Color3.fromRGB(98, 104, 126),
+}
+
+local function Create(Class, Props, Children)
+	local Object = Instance.new(Class)
+	local ParentValue = Props.Parent
+	for Key, Value in pairs(Props) do
+		if Key ~= "Parent" then
+			Object[Key] = Value
+		end
+	end
+	for _, Child in ipairs(Children or {}) do
+		Child.Parent = Object
+	end
+	-- frosted glass finish on every card
+	if Class == "Frame" and Theme.Card == Props.BackgroundColor3 then
+		Object.BackgroundTransparency = 0
+		local Edge = Instance.new("UIStroke")
+		Edge.Color = Theme.Ice
+		Edge.Thickness = 1
+		Edge.Transparency = 0.9
+		if not Object:FindFirstChildOfClass("UIStroke") then
+			Edge.Parent = Object
+		end
+		local Sheen = Instance.new("UIGradient")
+		Sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(222, 226, 238))
+		Sheen.Rotation = 90
+		Sheen.Parent = Object
+	end
+	Object.Parent = ParentValue
+	return Object
+end
+
+local function Tween(Object, Time, Goal, Style, Direction)
+	local T = TweenService:Create(
+		Object,
+		TweenInfo.new(Time, Style or Enum.EasingStyle.Quad, Direction or Enum.EasingDirection.Out),
+		Goal
+	)
+	T:Play()
+	return T
+end
+
+local function Corner(Radius)
+	return Create("UICorner", { CornerRadius = UDim.new(0, Radius) })
+end
+
+local function AccentGradient(Rotation)
+	return Create("UIGradient", {
+		Color = ColorSequence.new(Theme.Accent1, Theme.Accent2),
+		Rotation = Rotation or 0,
+	})
+end
+
+local function GetGuiParent()
+	if gethui then
+		local Ok, Result = pcall(gethui)
+		if Ok and Result then
+			return Result
+		end
+	end
+
+	-- PlayerGui is the most reliable parent on mobile executors (Arceus X, etc.)
+	return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+--------------------------------------------------------------------
+-- LOCAL ASSETS (icon image)
+--------------------------------------------------------------------
+local CustomAsset = getcustomasset or getsynasset
+local IconImage
+do
+	local DATA = "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAMAAAC8EZcfAAABgFBMVEUgWaVi1eYxndxhm6parNNMVFgqYtKg3Oxjp6vJ5O0UGRsmT14aNVWOqa13eXqm6u9ljp1rkZ2bq7Elap8njqsA//94+fogcHoICAhMb5uduMoMDAyb2OYRERMaN59ldKDr8vMAAP9usOVutNOY2ung8PUvbIoknacnqPI5yOQeW3eQqrOmsOR/f//w/PxRd4eFprQaVHMXbpggl8ZWfI2Nuc0BfO5jgH5ltttjzN1tyeIAN3olkc9EeOMkiaZqAABWa3SJtccAP584QD0vorgA/wBAQj5PcnxbyLb/f////wDh0qUAAAAICAkVFRVvh5AseJAzhpVRiJFvl5lPlZlxmKdneoUUaI5VaXHR+/2Lpa9TeohwpKwtaHRPl6WFmpr+/v4xh6kmJyZkdXuu9v0ZdZMRV3ar6fQWNYuW5vHs/f5TdnsoaYyR2OuGm6c1la4wR08ydHurx9QzNjYLSW4ZZnmWt8iw19kWeKsOWYmOyNOR19k4k5svWWorZtFuxtHdjXgpAAAAgHRSTlP8/P31+/7/9Q766vz/+QQRoGAWEPoBAwla+/qdnSP+EiQBDqJlXpYOFP5YnA8Cp1dVqWGYr1QL/2hTngVW/2YCZI8Q/6IB/4EOAgERAP7+/v7+/v7+/v7+/v7+/v7+/v4C/v7+/f7+/v/+/f7+/v7+/v7+/v7+/v7+/v7+/v7//X1bjO4AABd1SURBVHjazZyJX9rouscTEopsCtYuWls7tZ1Op51Oz5yZM8s59yx3XyIJWSCGJGwCIshaUbEM//r9PW8Ctj3nc68IyrwzbbWLfPt79icv5aRFnWQS361Iiz7cYr7MTjIhbCaSi+dbDOCqtCIkVDnx/Q0gcgvhSwiC9K0sJWVhBZ/95gBXAKe9fi0nZVl4JhV+e4D3pO8Tf03k5XhyNZGUHvzWAAsFmDhZSMhy/nUy8e2iA5mb3wGBtKPKMHBSMOSPfbBQKCwfsCA9fYocqKo7T+V1KSckLxW8x355yYD3pWTv6IW0srOZTMhC4vvVlfvffDFBLzwtzE/IzanfmiwPamuw9H98LycSf2Q/u8a0K+zEw+Gnc1uZmwMO31bX4XfG/0h/+NPubnF3e/eXn/70FRRcuy+tS0lNPt2W1panYIGZ+AdR+PKn7VDtgA+ItaOj/YNj/qc/ELq0bhlycu6g5q4NV6AwwMt/tRuq7R/VxAAOf0Rnv7b7lSQ9k37YXUBW5K6b+14fvS0UVqS7u8NQOBwOBbzjER4d1X75Z2bcZUXxqpQ0rPAL5Bcx1OudhiZ8gUDoaB8HiKFn0trKqrQ0wHe2bLyTEoPeVq/XC4lTwMDxvneOaj9JhXvLS9Qrr4XE48TAig8AKN65BBRr+5Oz7SWcZUXxf0nfWzjxwdbgDs6ETxSngPu/zJ1k5gDckRK2ZgAwPhDv+McjDF0SPp+fkLs237eyrBkgtLa4X3/9dYooBiYSHuD/n6U3ywFclR7kZJ9QIMApo0gSEhud/YNnhfvLAVz9PucT2hznE3qM/3RHPDioeYAH+3PXuusBPoCBcz6hAEDuzseEYqhWqx34Z026v5Q8+L2cazBCY5NjhDg+IiSsscMA55XwWoAr0goJmGMicv6ZIJIfhmqTQxIWbh0QKUZWCa+Rk3Pcx4Qe4q+hUKjO+Or1g+fzBfI1TSzIqk/YPOQ+RQQjJDzGqdOBje/fNuCqtKLSYTbmDg8PPyOEGzJAH3E+G3PXiuGkoU4Qo4fsfCbi1sUl4dpcNuauFSMJQ54QcoeHnyD66Xo4HDLCEDnh2hIAVf/kDqfnyZNLRAIEYf14+zm/PVfbfz0fFGz77wEnhMwJCRCOCO1WEveXAHh61PMANw8P/5GGv4oDcXwcQhl5tp689SiW1gR5ELY/BowdPvERGeMdDj3DcPvZkvrB1fU4huFB/BLwSSyGIGFFjxBZUzPelbwMePu1eFV6Exdk2Yr7gE8On3BUlln52wTmEwCOxdVvVgpL3M28s41EkgE+4QTD0GSv+KmaYaN/eCKKK3NKN99cjHnyXRLDp7755HDT9vg8QDRgtihyInUxa29fSMvbzbCEmGxyAvgMTZP92iejhbUHw9B2YXVFPj16UVhfFuDOyj3prvStQXwG41OpeVCZguIxeoR1I2M9R+uzxPXbvZ0122YKqh8DgvA4hF9+bRvhF3PuWecCvP9MoqLyEWBuAoiOcPt5IaltHb2Qlgb4DVL2c5EBupcK6p6JRf7gIBSSM9a2tL4kwIK0tl3jRcbn6lMFdaagiNmufnAwMNSd+R7tzLNh3a7Xa0gokHAKCAVdg/Du3OEPaGraXllWmlkB3/FxLUTlbVNgZ5MVkk2OppI7gWM21oWWMxezwY41zMfcPzi0A+G9sTi0upzNArX9Yp06ep7jzj2sQ9Yx0Gd3RL7O8OrHP827nLkuIAYnQ/RmDh6VjTs/Pye08yYaLZ+uVj8e7kr3luWDq1LCdsUhEGukFKYPNsl5+4QawY1FISkVvlgWYGH12a7tUswOqLf3FwlwSpCNRRbaws4CGpq5KskPaBS8FK0KLg794M8qhmoZQmFlmStgCfGZMASvFgssDU46LlloWcYAgNJSAaWVlYScsA3V8I8sZzKZXAatdatF6+ulAyJO5KQHiAkgGIllMkHTzGQ8wMFg+QpKSY0eyDH1jNjenvkbA1yV1oV31tS8neCnCm4lCs+kpQIWCuuJdavlA8rMBYPmxAcHodfoGG/9efG9y1dcK0g78fBngLmMD7jV29qip3nSnIizAT4jm91bu3/fe9Gnr3ufAeYoiA0DfIPewArvv3hakG6to6YGX/rP+177VFhfe/E23OqFpj44AczI9PBkgNMLhWv7+2+f3soC895LBORffv6F5+sYNn4G5evwUVwOhSeAgmdhT0ELCobC+6Fejx7NzjU2cVdMyeRzP/PsHBztH+yHX8u9I6scDw8Mz8ZmxmAamjFZMCxSLxzqDXphAL6Yp2nlrpZPpJWfRA+PDx0cHe0f7RvvW0ctM+87oWB0IjE6kVREbm1hpgNcfECAIJzHyFcBvCeRaX26A7zi/sHBsBnbDEMw67Tn2zjonXJrq3ca3kKloyfJHuDbwo0Crkpf6+OLeih0wJ6k41uI54UsF9uKZzINubc1qcUCdQmtra2B1bIGcEMCrLH7AXNIeBUFX3bVcgOtlHDBnqZj0OD5jUo2tmnIGdM0eoNWy8ND/kPNa8malQEmAZ4yBY/eSteuev8/4BfSy7SqaWq6i45Kt4endZi6XalwsRiColE2BWQ8xHKr5edq8FmHm3QVpBfyLlgcsfVCYQ1nvTDjRYarAN5Np3VN03VNVhuNXEMRRDHLZTGC5InHNAUY1ZJJTTpl8DUPDxHF+/4FkKNw76n0l48S6v015PqFAd6DgiA0DC2vaZosK11XEJocCGMZuZwpN0yzFbYymXLZB5QtAyPeZtgLEODFh+NdqL79dvv5c6C99L/uF4tTUCFAq5XP0xowrTiOopwT4GY+wwDl+CkJSB+im5Gt5nn2nBvEWTLsxa2hlz4nNwVor4Rcv0gTK+liWidAEOpq2hkpaUh4GJUzsHGjAR17PWqzmJHLGbmZPTs73+zJltVqQT7+1SskqAkfABnwL0+vNPFdDdCT0APU044Dm2NO35SDBAU/LMs9i0KkHCTEzWylcpbltvBTVq0+ZvkTOerITwDeueB3pWcLSjMFLg1CVwNg3tbdD10Hn3NPopSbNRIOnmiEW14Mk4rZs0ol+37TsscXXnb3wmX/gJ+e49PxxpUekV2p1HFpEOlkYsvWP6SdKkkazZSDQdnLLWU50zrNyxTVcrljNrPgi+a6ip52hWEIo71HONWvXr8YjhOLBASfQdd4BPApJwBUkBvLsaCWb+XJtOCyesjTppnPB4O594ggM+c4TrfbaCDH65otCOMLDPZk3GP+Yjgc8uLiAKN4CR2ILUsDYBqAFfJKy+yYFNhECBl7lolSTIDlUSzWQWZHtCsqrdcbPza63a7akFVhzNdq/PD0dKGAG3gNANnxlv7hI0ANLLKWybNmVTblQWSv38jn4ZpmLGZ6gGmM8RodfAn8pq47HkO909PTi0UCcvRCsFM+ToCVk2olC0K9UYa/aRm5pZEblk2rvBdREUrBfzejUS2NaFfSH3Sig/fq9IFKziyOT8Mg5AM7V6nPVwUEDwDzZOFK9X02yyTsmGYHxRiRwsI3Y+1FdM2ingt2ha+epD1ACv94HCkKfI4i8hdhUnCRgJzCQUPDigsf0hsMMEvIjRhYUOG8/JIx452YRo1hw2IsBKhPAC3Pf5UuAHlm4sDdBQNSx4AXRgZ5f84AVQ1iyXKjnPFSoCmXR7YWDZoWpXMCJBMbNgPMGy74PAX5C1h4oYAwscIVVaQaH/A8W0kDEGppZbZLYAo25Ibe7QTloEN8FQAyJ4R5UYOImQEGRHGxgA+kL5UmCFGPbVvQK1lmYgKUIaE8ASw3GiZaCQeq9gkGv++EPBWEgmDlqYiDT3G67QADfLVYwGaWAkUzdDfNAKsVElBrBOUGaxPKZQZopNUOoJmAlWq1UvHCJA9AimAcx2kH4IShRQPS10Y9NqANC5JqlrmkhlbGLDMnRGtT1uy0Hg0G4zpYLgH1fL6l6YbOCAEojscXyDLFu1e5Bn41QOaEaLpUw3XddPW9QiZmMaMyBT1AlGRbdzrBPIthmJjyZfoDJLQgveoSttIFIDkhH4CCf1gI4N0pYFq1ddj4pFpEFNOggvqgQT/mhNRdZ+xmB9VO0xAMJwgm5qptXcDM4iILqExBdyxCwQsC/GahgMVi0QWgzhRsorRQ0lEzBOjph4+sTtBUzWgnihk+CsBzzwnzrIikVV1tOiN3zBMgv2gF0+SC5IMKfLCiUG3Fq6qZBptDWNOFH4JRtROJoFcAIwGSKxjwQfxBCmMVCmLmgoQAfLloQJVmu7RCUYyXhYJ4xRx8kKoddf+UsTtOOupQ86Oq0ffVM99X87arezGCUuIGAqh2aBZWFmbiRJpFiGsILFFTFCs6cOFTOURxo1z2gyRjRRVl1DBH0SgErAKw4lVjPwniNJ0i3QanXvvlVZ7zXC2KVa+bEeKop5XKOXN+VFkdL0gNPx2WB4PyiOKgoTZUJXvuA7qabbuMjwzRrE4B/3yVfutKgL8DTVp1baoHaBYIMMvaALQskDDjZWpyRrlJNRrawhUAWMyyLshwmYAcarrSHBXZhXr44HfSy4UArkjfIkWwXiGvfZgAKjAdci8AMSYFfROXW01vGoAPwlerbeLDn3OZfVkumAAejxcJiBd107qQt4wpoJ+oESZo9IOTRNNifsYAEe0EiOiwNczVxNakbyOO3pMwvlgk4NekiqtrcWvasGazE0Cl00ntmTTBw8QGC3d4J45SPdnIKvhz5IFFmLdJB202KTi+EAN/kr5aEOB3Xh3WLDZ1ot/CXI5GRfMICbBD/RYtQfx0pLN8WW0zX7Vtv1EgwG7DB+QXBohEw6U/tFFRaaprp9MAZEOJ6uUPAiwFafSUM6NJumT5EoBVeKFmu36OUXwFRXG4QMAH0ndnwEEQ01gBG6PXqngNKyMcxfYAiKYGg/tngEU/H2l6cUo4UkQKYgD+fmGV5Gvu7OyMK8oaNcY0uFcClWK7zWqs7pr9PZxUKdLvBEcsyTDA7CeAMDLnRzEBjk8Z4KIU/DqKKeQsgG6BDchOVWm3i8UNUaBVg6owQHb6UY+PVUQABipeKbHJV/1KwgD5RQKuS0nZHHUwiZxtFDfOlOzJqAkVq9X0uBY+HQuumfLwUnsxR2fZEhm8wgDPsmfpD4IWRxfkG7lZJR8kwFeLAqQbKAbtywFZzaIcnAUCxWpDdaKxUat3fMyPiTBFlB3F1dkalvrV7HsCrFD85+Oa3ywAsBmgwXOBgJRpEgJ7FpJDG4Au6v17dE20Ux9FYqOcoPZT/gmiO9XpuijrqBngBhpC9Fu2QambNQs01hEgv0BAMvQ7BqnJjWAnNlLRbploCtTuKJqOpmDdVCSVijTGY1GIs3xOgO8DGwxQRxEnQOqo1a4qEODpmP/XBVUSnG92vCecyQQYW7JpuAo524+m2VCjukPWJROnGuLFcT0crvG80C5iaOID2bQ/lLCxGF0itHcEfoy5U/zz4gCJbpX1Rm8AKWcSG8i/stbKo4sxNT9IYOKR2uk4ppnLUf/YPgvwogfYamk0lKCPJb6cQKsFofjVghrWj4RcZ0qurz9gBUKmrYtleYBQkABHTpROBz8qGIA3smwmaYEQ45ZLHTVKSZsPhS00NQtbfXws5MrOqiR9TWsXtvmjZyeXgI7uqLp/nOrJyQYBssxjaZrtx7FT3eAv7HYgEL2pSxUPvvld9STaTbO9FSby8iQPpkwNEwC6LzMadaIOAHmXpMbvyucNL1c7VIxFVwycNRM3BPiF9ADjxkm3q9JTOVtwgykvTe8BkC2y8l4tOTnhxzRB56B03LJd1vcD0EnDvFxzEPriZgD/KH0NPtqPUx+t6d1SitkXkKa/DPR2WU6XF86pjJ9xCt2+TXvrLadaFAPZ3DD0w+rqjQBiRvEAf5QxKKmNDsswDPBfcqyBQC0hBQEo0nAHyI1AYAOolUrTaTbRD3JCKPTDla4Hc9ez8Aks3MCw2XByTmnPT4N7exGHNkVU6xigsuHKZjDaiUbfo0iescOh4+ccKxR6c7W3OnHXsfB5FoANjMO5huJ0UpeApRHmETK82qA1kVJsGoJA90HM4AiYUVp9nr+vbg5C2+tXfCsWdx0Ln4NPUX/EpNntOn2/k2HfRxu5H8FHP39ykm63haFtyzKDBOYmMDuxWK4Xen7lN+pcxwf9EKa34ECmyN7eFDEVVel+I5qFLm2oN9r1g7qmoT57dxrYvYFMZgvut37VSwwzA6K/Pq9iWFMz7D043c4kCZKSqWBO8QAV6rs3ioKgxvd5PlBsC65gCB7m1psZrvdfAxAWpk0I8JSuMpq005EgU1CZAJ6cICyK6fbFfph/Rc14seg+f7P+LplI7szyTsCZb79Jd6vkgMBQYV9nIuBep0GAHR+w2yXA7EaAr4XDdR9Q2J1cWpBuDlD6t7vRLnJgTlZZXY1NAM08fT9RUKENcBYZhQHCxK4gFNNCYX0F/810h4abPYi/bKv0lBXyOc1RaRIissZ0ZNoS4SVgDYAUH27RWJPezHrDh5uZ70EWDq+rjK/ZSfkK9i2Z/eCkVc8JK9nzc45MXKvX+IDrvV/ib09nvk3IzVxHvjxrbwi2rdMiAyHiAwaHqgc4jRLa35CCdQIsGrZoGLnB0cy3CWc3MUZ2AaOH7RaVZqc0abSQjAm15D3DltHag4+ZuH5M/5jPcNgbDg05PPNtQm5mC1c+kLGGQ3g915lM7CXw0uhUGk0AaTDGgMof1Pl6nXdlazAchoTB0axvwpodMJt2Xdu2aVffHk0Ag3b7EpBdA4CNaRvB13gGiAptDEOhkHfR7OYAUUcqDNBtt9uia07qnCkUixHWLdCWMkf3FMjGAMT8e1znRdvS5Pgp3ccMz2bjGQH/SIBtAqTMq0yCOKJhzIywTJ2lJTC98UBpZitnIn9Mt1D4to3hSmMXRme08cyA351V2gID5LiRv1DY6xtuuxhjgE2SEIBdVGOlKJKCBCj2BrZsseuONwp4F1nmbAoYox4mVQKgILTbCkkYoydmkFjQXZ1WrHydAQbE7a2BIVun4fCM1zFnBvQVJEKl48/re5244LZdZmMHzinYcQR6GwNTmyIEgRL4vSQ9tzXZGJyGbxjwd2cbaYpiHYCxPb+bDgLQVeij0ogExN8Ale2sSHssArx4FXj539I7WFnW4jcNmK2kBRtDZLqo9FM+oAnFVKZnyeE4pagabAkMVp4P1XmqxnelZ/d/+JtgtZKzvddzRsBVKdKJOipi0tCLTslv9PcAqHp9TWTEcdPnttmqAgUPCND9K3u8vrY+6ztRZy11jyN7pVLHlONwQmdS6PbKcdmryqnUSOHS6QngeTbA19Et1ATzES1CqVG94WZBirCSGzRlV4+mJmutYJmG9wh92IFh06ph0+SOhiYAD6zt98xS5LG3ZrxxBfe81FeKBc3gpNcqBYkv9ZDELDXJwoZt6B8YIIrd/umP+PXH0rXO7IA+YarU708ULKUY4OOIFyW0lUYYU5o5R7Grh+L9VCT18LYAUx8d3wdLJQ/wkTc3FVVdMwDIVQjwFW8FS5FI6tHtAEqPJhIS1BSQ/czjh2z8VJAHBQKsnJGNX/HlPv0NIrcH+BlhyjMwfFCizyIOdTuC7X7YqDAnVIP9UuTaTjgr4ENvEcj2baVpFE8AWRxHc7odzxPgBgDPwMcAb0nBh9PHXnsTL7zk8+zfD7Lb1KbjYDZ+PwqWPMDHtwfoBYVHNgVkee6h92nJO/1gpwPzlsCXSj26VUD23puS/3CEnUefJaHU5NnJHjgJsB+5HR+UHj4iR+sTYT81tfTDaZ3xBExNt8L4vX182u/3H13rH1y41lsnCZJh+L4YmSbhRwzwk0SJjF6irF56dDsKfqKkB/joYw9IpT7P5ADsk4q3DMhwHlJWfCj9X4AsHwWpWC8BkMXF36XJS89kT0H3mH0/8tNbBvwHaXIi3fSiQJ+i5paahatmoT6LoNSkUpeumWQWDiixya4fLJfLkyxUombs2nwLB5QeeznoMk8S46Prf72FA15Cpqa9xBx8NwP4aaKci+8GAaeQc/FJ/wsAN/N+aQDocgAAAABJRU5ErkJggg=="
+	local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	pcall(function()
+		local Out, Buffer, Bits = {}, 0, 0
+		for Char in DATA:gmatch("[%w+/]") do
+			Buffer = Buffer * 64 + Alphabet:find(Char, 1, true) - 1
+			Bits += 6
+			if Bits >= 8 then
+				Bits -= 8
+				local Byte = math.floor(Buffer / 2 ^ Bits)
+				table.insert(Out, string.char(Byte))
+				Buffer -= Byte * 2 ^ Bits
+			end
+		end
+		writefile("NPCAvatarChanger_Icon.png", table.concat(Out))
+		IconImage = CustomAsset("NPCAvatarChanger_Icon.png")
+	end)
+end
+
+SetStartupProgress(68, "Building controls and interface...")
+
+--------------------------------------------------------------------
+-- BUILD GUI
+--------------------------------------------------------------------
+local Gui = Create("ScreenGui", {
+	Name = "NPCAvatarChanger",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	IgnoreGuiInset = true,
+	DisplayOrder = 999,
+	Parent = GetGuiParent(),
+})
+
+local WIDTH, HEIGHT, TITLE_H, TAB_H = 660, 572, 46, 48
+
+-- Shrink the window to fit small phone screens
+local Camera = workspace.CurrentCamera
+local function ComputeFit()
+	local Viewport = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+	return math.clamp(math.min((Viewport.X - 16) / WIDTH, (Viewport.Y - 16) / HEIGHT), 0.4, 1)
+end
+local FitScale = ComputeFit()
+
+local Main = Create("Frame", {
+	Name = "Main",
+	Size = UDim2.fromOffset(WIDTH, HEIGHT),
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0.5, -(HEIGHT * FitScale) / 2),
+	BackgroundColor3 = Theme.Background,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Parent = Gui,
+}, {
+	Corner(16),
+	Create("UIScale", { Name = "OpenScale", Scale = 0.85 }),
+	Create("UIGradient", {
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 208, 222)),
+		Rotation = 90,
+	}),
+})
+
+-- Animated rainbow-ish accent border
+local BorderStroke = Create("UIStroke", {
+	Thickness = 2,
+	Transparency = 0.2,
+	Color = Color3.new(1, 1, 1),
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Parent = Main,
+})
+local BorderGradient = Create("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Theme.Accent1),
+		ColorSequenceKeypoint.new(0.25, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.5, Theme.Pine),
+		ColorSequenceKeypoint.new(0.75, Theme.Gold),
+		ColorSequenceKeypoint.new(1, Theme.Accent1),
+	}),
+	Parent = BorderStroke,
+})
+
+Track(RunService.Heartbeat:Connect(function(Delta)
+	if Main.Visible then
+		BorderGradient.Rotation = (BorderGradient.Rotation + Delta * 60) % 360
+	end
+end))
+
+-- Title bar
+local TitleBar = Create("Frame", {
+	Name = "TitleBar",
+	Size = UDim2.new(1, 0, 0, TITLE_H),
+	BackgroundTransparency = 1,
+	Parent = Main,
+})
+
+Create("Frame", {
+	Name = "Logo",
+	Visible = false,
+	Size = UDim2.fromOffset(28, 28),
+	Position = UDim2.fromOffset(14, 9),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	Parent = TitleBar,
+}, {
+	Corner(8),
+	AccentGradient(45),
+	Create("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 10,
+		Text = "N",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 16,
+		TextColor3 = Color3.new(1, 1, 1),
+	}),
+})
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -120, 1, -1),
+	Position = UDim2.fromOffset(22, 0),
+	BackgroundTransparency = 1,
+	Text = "Frosted NPC Avatar Changer",
+	Font = Enum.Font.GothamBold,
+	TextSize = 17,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.Text,
+	Parent = TitleBar,
+})
+
+local function TitleButton(Text, OffsetFromRight, HoverColor)
+	local Button = Create("TextButton", {
+		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.new(1, -OffsetFromRight, 0, 9),
+		BackgroundTransparency = 1,
+		Text = Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
 		TextColor3 = Theme.SubText,
-		Text = "Nothing selected",
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = AccessoriesPage,
+		AutoButtonColor = false,
+		Parent = TitleBar,
 	})
 
-	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
-	local CategoryBar = Create("Frame", {
-		Size = UDim2.new(1, -24, 0, 30),
-		Position = UDim2.fromOffset(12, 46),
+	Button.MouseEnter:Connect(function()
+		Tween(Button, 0.15, { TextColor3 = HoverColor })
+	end)
+	Button.MouseLeave:Connect(function()
+		Tween(Button, 0.15, { TextColor3 = Theme.SubText })
+	end)
+	return Button
+end
+
+Create("Frame", {
+	Size = UDim2.new(1, 0, 0, 1),
+	Position = UDim2.fromOffset(0, TITLE_H - 1),
+	BackgroundColor3 = Theme.Ice,
+	BackgroundTransparency = 0.92,
+	BorderSizePixel = 0,
+	Parent = TitleBar,
+})
+
+local CloseButton = TitleButton("\u{D7}", 42, Theme.Bad)
+local MinimizeButton = TitleButton("\u{2013}", 76, Theme.Text)
+
+-- Dragging (1:1 with the finger even when the window is scaled down)
+do
+	local Dragging, DragStart, StartPos, Factor = false, nil, nil, 1
+
+	local function OffsetFactor()
+		local Original = Main.Position
+		local Before = Main.AbsolutePosition.X
+		Main.Position = Original + UDim2.fromOffset(100, 0)
+		local After = Main.AbsolutePosition.X
+		Main.Position = Original
+		local Value = (After - Before) / 100
+		if Value > 0.05 then
+			return Value
+		end
+		return Main.OpenScale.Scale
+	end
+
+	Track(TitleBar.InputBegan:Connect(function(Input)
+		if Input.UserInputType == Enum.UserInputType.MouseButton1
+			or Input.UserInputType == Enum.UserInputType.Touch then
+			Dragging = true
+			DragStart = Input.Position
+			StartPos = Main.Position
+			Factor = OffsetFactor()
+		end
+	end))
+
+	Track(UserInputService.InputChanged:Connect(function(Input)
+		if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement
+			or Input.UserInputType == Enum.UserInputType.Touch) then
+			local Delta = (Input.Position - DragStart) / Factor
+			Main.Position = UDim2.new(
+				StartPos.X.Scale, StartPos.X.Offset + Delta.X,
+				StartPos.Y.Scale, StartPos.Y.Offset + Delta.Y
+			)
+		end
+	end))
+
+	Track(UserInputService.InputEnded:Connect(function(Input)
+		if Input.UserInputType == Enum.UserInputType.MouseButton1
+			or Input.UserInputType == Enum.UserInputType.Touch then
+			Dragging = false
+		end
+	end))
+end
+
+-- Top pill navigation + pages
+local PAGE_Y = TITLE_H + TAB_H
+
+local TabBar = Create("ScrollingFrame", {
+	Name = "TabBar",
+	Size = UDim2.new(1, -100, 0, 38),
+	Position = UDim2.fromOffset(12, TITLE_H + 5),
+	BackgroundColor3 = Theme.Card,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 0,
+	ScrollingDirection = Enum.ScrollingDirection.X,
+	CanvasSize = UDim2.new(),
+	Parent = Main,
+}, {
+	Corner(19),
+	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.9 }),
+})
+
+local TabNavPrev = Create("TextButton", {
+	Name = "TabNavPrev", Size = UDim2.fromOffset(32, 38),
+	Position = UDim2.new(1, -80, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
+	Text = "<", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
+	AutoButtonColor = true, Parent = Main,
+}, { Corner(10) })
+local TabNavNext = Create("TextButton", {
+	Name = "TabNavNext", Size = UDim2.fromOffset(32, 38),
+	Position = UDim2.new(1, -44, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
+	Text = ">", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
+	AutoButtonColor = true, Parent = Main,
+}, { Corner(10) })
+local TabNavPage = 1
+local RefreshTabNav
+
+local function MakePage(Name)
+	return Create("Frame", {
+		Name = Name,
+		Size = UDim2.new(1, 0, 1, -PAGE_Y),
+		Position = UDim2.fromOffset(0, PAGE_Y),
 		BackgroundTransparency = 1,
-		Parent = AccessoriesPage,
+		Visible = false,
+		Parent = Main,
 	})
-	local CategoryLayout = Create("UIListLayout", {
+end
+
+local Body = MakePage("Body")
+local SavedPage = MakePage("SavedPage")
+local FacesPage = MakePage("FacesPage")
+local ToolsPage = MakePage("ToolsPage")
+local PresetsPage = MakePage("PresetsPage")
+local FacePresetsPage = MakePage("FacePresetsPage")
+local UserPresetsPage = MakePage("UserPresetsPage")
+local HandlesPage = MakePage("HandlesPage")
+local ChangelogPage = MakePage("ChangelogPage")
+local FeedbackPage = MakePage("FeedbackPage")
+Body.Visible = true
+
+local CurrentTab = "Home"
+local ContentHidden = false
+local TabPages = {
+	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
+	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
+	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
+	Changelog = ChangelogPage, Feedback = FeedbackPage,
+}
+local SwitchTab
+
+local function ApplyTabVisibility()
+	TabBar.Visible = not ContentHidden
+	for Name, Page in pairs(TabPages) do
+		Page.Visible = not ContentHidden and CurrentTab == Name
+	end
+end
+
+
+do
+	local TextService = game:GetService("TextService")
+	local function TextWidth(Text)
+		local Ok, Size = pcall(function()
+			return TextService:GetTextSize(Text, 12, Enum.Font.GothamBold, Vector2.new(1000, 40))
+		end)
+		return Ok and Size.X or #Text * 7
+	end
+
+	local Items = {
+		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
+		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
+		{ "Handles", "Handles" }, { "FacePresets", "Face Presets" }, { "Size", "Size" }, { "Effects", "Effects" },
+		{ "Accessories", "Accessories" }, { "Feedback", "Send Feedback" },
+		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" },
+	}
+	local Buttons, PerPage, X = {}, 7, 4
+
+	for Index, Item in ipairs(Items) do
+		local Width = math.ceil(TextWidth(Item[2])) + 28
+		local Button = Create("TextButton", {
+			Name = Item[1], Size = UDim2.fromOffset(Width, 30),
+			Position = UDim2.fromOffset(X, 4), BackgroundTransparency = 1,
+			Text = "", AutoButtonColor = false, Parent = TabBar,
+		})
+		local Pill = Create("Frame", {
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1, Parent = Button,
+		}, { Corner(15), AccentGradient(0) })
+		local Label = Create("TextLabel", {
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = Item[2],
+			Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.SubText,
+			ZIndex = 2, Parent = Button,
+		})
+		Buttons[Item[1]] = { Pill = Pill, Label = Label, Button = Button, Width = Width, Index = Index }
+		Track(Button.MouseEnter:Connect(function()
+			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.Ice }) end
+		end))
+		Track(Button.MouseLeave:Connect(function()
+			if CurrentTab ~= Item[1] then Tween(Label, 0.15, { TextColor3 = Theme.SubText }) end
+		end))
+		Track(Button.MouseButton1Click:Connect(function() SwitchTab(Item[1]) end))
+		X += Width + 4
+	end
+
+	RefreshTabNav = function()
+		local First = (TabNavPage - 1) * PerPage + 1
+		local Last = math.min(#Items, First + PerPage - 1)
+		local VisibleX = 4
+		for Index, Item in ipairs(Items) do
+			local Data = Buttons[Item[1]]
+			Data.Button.Visible = Index >= First and Index <= Last
+			if Data.Button.Visible then
+				Data.Button.Position = UDim2.fromOffset(VisibleX, 4)
+				VisibleX += Data.Width + 4
+			end
+		end
+		TabBar.CanvasSize = UDim2.fromOffset(VisibleX + 2, 0)
+		TabBar.CanvasPosition = Vector2.zero
+		TabNavPrev.Visible = TabNavPage > 1
+		TabNavNext.Visible = Last < #Items
+	end
+
+	Track(TabNavPrev.MouseButton1Click:Connect(function()
+		TabNavPage = math.max(1, TabNavPage - 1)
+		RefreshTabNav()
+	end))
+	Track(TabNavNext.MouseButton1Click:Connect(function()
+		TabNavPage = math.min(math.ceil(#Items / PerPage), TabNavPage + 1)
+		RefreshTabNav()
+	end))
+
+	Buttons.Home.Pill.BackgroundTransparency = 0
+	Buttons.Home.Label.TextColor3 = Theme.Text
+	RefreshTabNav()
+
+	function SwitchTab(Tab)
+		CurrentTab = Tab
+		TabNavPage = math.ceil(Buttons[Tab].Index / PerPage)
+		RefreshTabNav()
+		for Name, Data in pairs(Buttons) do
+			local Active = Name == Tab
+			Tween(Data.Pill, 0.25, { BackgroundTransparency = Active and 0 or 1 })
+			Tween(Data.Label, 0.2, { TextColor3 = Active and Theme.Text or Theme.SubText })
+		end
+		ApplyTabVisibility()
+		local Page = TabPages[Tab]
+		Page.Position = UDim2.fromOffset(24, PAGE_Y)
+		Tween(Page, 0.28, { Position = UDim2.fromOffset(0, PAGE_Y) }, Enum.EasingStyle.Quint)
+	end
+end
+
+-- Hero banner (mirrors the reference "info" card: eyebrow, huge number, detail
+-- lines, a title block bottom-left and a round portrait on the right)
+local Hero = {}
+local PreviewCard = Create("Frame", {
+	Name = "HeroCard",
+	Size = UDim2.new(1, -24, 0, 156),
+	Position = UDim2.fromOffset(12, 4),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	ClipsDescendants = true,
+	Parent = Body,
+}, {
+	Corner(14),
+	Create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 26, 48)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 30, 52)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 96, 68)),
+		}),
+		Rotation = 14,
+	}),
+	Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.9 }),
+})
+
+-- dark scrim on the left so the text stays readable (like the photo banner)
+Create("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BorderSizePixel = 0,
+	Parent = PreviewCard,
+}, {
+	Create("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0.6, 0.72),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}),
+})
+
+-- string lights along the top edge
+Create("Frame", {
+	Size = UDim2.new(1, 0, 0, 1),
+	Position = UDim2.fromOffset(0, 4),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 0.5,
+	BorderSizePixel = 0,
+	Parent = PreviewCard,
+})
+do
+	local Bulbs = {}
+	local BulbColors = { Theme.Accent1, Theme.Gold, Theme.Pine, Color3.fromRGB(90, 165, 255) }
+	local Count = 22
+	for Index = 1, Count do
+		Bulbs[Index] = Create("Frame", {
+			Size = UDim2.fromOffset(7, 9),
+			Position = UDim2.new((Index - 0.5) / Count, -3, 0, 5 + (Index % 2) * 3),
+			BackgroundColor3 = BulbColors[(Index - 1) % #BulbColors + 1],
+			BorderSizePixel = 0,
+			Parent = PreviewCard,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	end
+	local Clock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not Main.Visible then
+			return
+		end
+		Clock += Delta
+		for Index, Bulb in ipairs(Bulbs) do
+			Bulb.BackgroundTransparency = 0.04 + (math.sin(Clock * 3 + Index * 1.7) + 1) * 0.2
+		end
+	end))
+end
+
+-- candy-cane stripe along the bottom edge
+do
+	local Keys, Stripes = {}, 10
+	for Index = 0, Stripes - 1 do
+		local Color = Index % 2 == 0 and Theme.Accent1 or Color3.new(1, 1, 1)
+		table.insert(Keys, ColorSequenceKeypoint.new(Index == 0 and 0 or Index / Stripes + 0.001, Color))
+		table.insert(Keys, ColorSequenceKeypoint.new(Index == Stripes - 1 and 1 or (Index + 1) / Stripes - 0.001, Color))
+	end
+	Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 4),
+		Position = UDim2.new(0, 0, 1, -4),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Parent = PreviewCard,
+	}, { Create("UIGradient", { Color = ColorSequence.new(Keys) }) })
+end
+
+local function HeroText(Props)
+	Props.BackgroundTransparency = 1
+	Props.Font = Props.Font or Enum.Font.Gotham
+	Props.TextXAlignment = Props.TextXAlignment or Enum.TextXAlignment.Left
+	Props.TextTruncate = Enum.TextTruncate.AtEnd
+	Props.TextColor3 = Props.TextColor3 or Theme.Text
+	Props.Parent = PreviewCard
+	return Create("TextLabel", Props)
+end
+
+HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 16),
+	Text = "NPCS DRESSED",
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	TextColor3 = Color3.new(1, 1, 1),
+})
+
+Hero.Count = HeroText({
+	Size = UDim2.new(1, -190, 0, 50),
+	Position = UDim2.fromOffset(16, 30),
+	Text = "x0",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 46,
+	TextColor3 = Color3.new(1, 1, 1),
+})
+Create("UIGradient", {
+	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 205, 220)),
+	Parent = Hero.Count,
+})
+
+Hero.Line = HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 82),
+	Text = "No avatar  \u{D7}  FriendlyFolder",
+	TextSize = 13,
+	TextColor3 = Color3.fromRGB(214, 218, 232),
+})
+
+local HeroNote = HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 100),
+	Text = "Ready \u{2014} type a username and press Apply",
+	Font = Enum.Font.GothamMedium,
+	TextSize = 13,
+	TextColor3 = Theme.Warn,
+})
+
+Hero.Folder = HeroText({
+	Size = UDim2.new(1, -190, 0, 22),
+	Position = UDim2.fromOffset(18, 118),
+	Text = "FriendlyFolder",
+	Font = Enum.Font.GothamBold,
+	TextSize = 20,
+	TextColor3 = Color3.new(1, 1, 1),
+})
+
+Hero.Sub = HeroText({
+	Size = UDim2.new(1, -190, 0, 14),
+	Position = UDim2.fromOffset(18, 137),
+	Text = "",
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(214, 218, 232),
+})
+
+-- portrait + caption on the right
+local Thumb
+do
+	local Ring = Create("Frame", {
+		Size = UDim2.fromOffset(88, 88),
+		Position = UDim2.new(1, -134, 0, 14),
+		BackgroundColor3 = Theme.Background,
+		Parent = PreviewCard,
+	}, {
+		Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		Create("UIStroke", { Color = Color3.fromRGB(255, 232, 170), Thickness = 3 }),
+	})
+
+	Thumb = Create("ImageLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = "",
+		ScaleType = Enum.ScaleType.Crop,
+		Parent = Ring,
+	}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+
+	Create("TextLabel", {
+		Size = UDim2.fromOffset(26, 26),
+		Position = UDim2.new(1, -22, 1, -24),
+		BackgroundColor3 = Theme.Accent1,
+		Text = "\u{1F384}",
+		TextSize = 14,
+		TextColor3 = Color3.new(1, 1, 1),
+		ZIndex = 3,
+		Parent = Ring,
+	}, {
+		Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		Create("UIStroke", { Color = Theme.Background, Thickness = 2 }),
+	})
+end
+
+local PreviewName = Create("TextLabel", {
+	Size = UDim2.fromOffset(150, 20),
+	Position = UDim2.new(1, -165, 0, 108),
+	BackgroundTransparency = 1,
+	Text = "No avatar applied",
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Color3.new(1, 1, 1),
+	Parent = PreviewCard,
+})
+
+local PreviewId = Create("TextLabel", {
+	Size = UDim2.fromOffset(150, 16),
+	Position = UDim2.new(1, -165, 0, 128),
+	BackgroundTransparency = 1,
+	Text = "Enter a username below",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Color3.fromRGB(200, 205, 222),
+	Parent = PreviewCard,
+})
+
+-- Big action button: dark ring, gold ring, gold gradient fill (as in the reference)
+local ApplyButton = Create("TextButton", {
+	Name = "ApplyButton",
+	Size = UDim2.new(1, -24, 0, 66),
+	Position = UDim2.fromOffset(12, 166),
+	BackgroundColor3 = Color3.fromRGB(8, 8, 12),
+	Text = "",
+	AutoButtonColor = false,
+	Parent = Body,
+}, {
+	Corner(20),
+	Create("UIScale", { Name = "PressScale" }),
+	Create("UIStroke", {
+		Color = Theme.Gold,
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}),
+})
+
+local ApplyInner = Create("Frame", {
+	Size = UDim2.new(1, -10, 1, -10),
+	Position = UDim2.fromOffset(5, 5),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	ClipsDescendants = true,
+	Parent = ApplyButton,
+}, {
+	Corner(15),
+	Create("UIGradient", { Color = ColorSequence.new(Theme.Gold, Theme.GoldDeep), Rotation = 0 }),
+})
+Create("Frame", {
+	Size = UDim2.fromOffset(42, 42),
+	Position = UDim2.fromOffset(12, 8),
+	BackgroundColor3 = Color3.fromRGB(176, 118, 22),
+	Parent = ApplyInner,
+}, {
+	Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	Create("UIStroke", { Color = Color3.fromRGB(255, 240, 200), Thickness = 2 }),
+	Create("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "GO",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(58, 28, 6),
+	}),
+})
+
+local ApplyTitle = Create("TextLabel", {
+	Size = UDim2.new(1, -230, 0, 24),
+	Position = UDim2.fromOffset(68, 7),
+	BackgroundTransparency = 1,
+	Text = "APPLY AVATAR",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 18,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(58, 28, 6),
+	Parent = ApplyInner,
+})
+
+local ApplySub = Create("TextLabel", {
+	Size = UDim2.new(1, -230, 0, 16),
+	Position = UDim2.fromOffset(68, 31),
+	BackgroundTransparency = 1,
+	Text = "Type a username below",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Color3.fromRGB(96, 56, 14),
+	Parent = ApplyInner,
+})
+
+local ApplyPill = Create("Frame", {
+	Size = UDim2.fromOffset(150, 32),
+	Position = UDim2.new(1, -164, 0.5, -16),
+	BackgroundColor3 = Color3.fromRGB(122, 70, 20),
+	Parent = ApplyInner,
+}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+
+local ApplyPillLabel = Create("TextLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Text = "PRESS TO APPLY",
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(255, 214, 120),
+	Parent = ApplyPill,
+})
+
+do
+	local Scale = ApplyButton.PressScale
+	local InnerGradient = ApplyInner:FindFirstChildOfClass("UIGradient")
+	Track(RunService.Heartbeat:Connect(function()
+		if Main.Visible then
+			InnerGradient.Offset = Vector2.new(math.sin(os.clock() * 1.6) * 0.3, 0)
+		end
+	end))
+	ApplyButton.MouseEnter:Connect(function()
+		Tween(ApplyPill, 0.15, { BackgroundColor3 = Color3.fromRGB(150, 88, 24) })
+	end)
+	ApplyButton.MouseLeave:Connect(function()
+		Tween(ApplyPill, 0.15, { BackgroundColor3 = Color3.fromRGB(122, 70, 20) })
+		Tween(Scale, 0.15, { Scale = 1 })
+	end)
+	ApplyButton.MouseButton1Down:Connect(function()
+		Tween(Scale, 0.08, { Scale = 0.98 })
+	end)
+	ApplyButton.MouseButton1Up:Connect(function()
+		Tween(Scale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+	ApplyButton.MouseButton1Click:Connect(function()
+		local Ripple = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(0, 0),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.45,
+			Parent = ApplyInner,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		Tween(Ripple, 0.5, { Size = UDim2.fromOffset(640, 640), BackgroundTransparency = 1 })
+		task.delay(0.55, function()
+			Ripple:Destroy()
+		end)
+	end)
+end
+
+-- Status row (accent bar, icon tile, title + tag, message, time top-right)
+local StatusRow = Create("Frame", {
+	Name = "StatusRow",
+	Size = UDim2.new(1, -24, 0, 54),
+	Position = UDim2.fromOffset(12, 238),
+	BackgroundColor3 = Theme.Card,
+	ClipsDescendants = true,
+	Parent = Body,
+}, { Corner(12) })
+
+local StatusBar = Create("Frame", {
+	Size = UDim2.new(0, 4, 1, 0),
+	BackgroundColor3 = Theme.Accent1,
+	BorderSizePixel = 0,
+	Parent = StatusRow,
+})
+
+Create("Frame", {
+	Size = UDim2.fromOffset(34, 34),
+	Position = UDim2.fromOffset(16, 10),
+	BackgroundColor3 = Theme.Background,
+	Parent = StatusRow,
+}, {
+	Corner(9),
+	Create("UIStroke", { Color = Theme.Pine, Thickness = 1.5, Transparency = 0.2 }),
+	Create("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "\u{2744}",
+		TextSize = 17,
+		TextColor3 = Theme.Ice,
+	}),
+})
+
+Create("TextLabel", {
+	Size = UDim2.fromOffset(60, 16),
+	Position = UDim2.fromOffset(62, 8),
+	BackgroundTransparency = 1,
+	Text = "AVATAR",
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = StatusRow,
+})
+
+local StatusChip = Create("Frame", {
+	Size = UDim2.fromOffset(92, 18),
+	Position = UDim2.fromOffset(116, 7),
+	BackgroundColor3 = Theme.Background,
+	Parent = StatusRow,
+}, { Corner(9) })
+
+local StatusDot = Create("Frame", {
+	Size = UDim2.fromOffset(6, 6),
+	Position = UDim2.fromOffset(8, 6),
+	BackgroundColor3 = Theme.SubText,
+	Parent = StatusChip,
+}, { Corner(3) })
+
+local StatusLabel = Create("TextLabel", {
+	Size = UDim2.new(1, -22, 1, 0),
+	Position = UDim2.fromOffset(19, 0),
+	BackgroundTransparency = 1,
+	Text = "Idle",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.Text,
+	Parent = StatusChip,
+})
+
+local ActivityLabel = Create("TextLabel", {
+	Size = UDim2.new(1, -170, 0, 20),
+	Position = UDim2.fromOffset(62, 27),
+	BackgroundTransparency = 1,
+	Text = "Idle \u{2014} enter a username and press Apply",
+	Font = Enum.Font.GothamMedium,
+	TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Theme.Text,
+	Parent = StatusRow,
+})
+
+local TimeLabel = Create("TextLabel", {
+	Size = UDim2.fromOffset(80, 16),
+	Position = UDim2.new(1, -94, 0, 9),
+	BackgroundTransparency = 1,
+	Text = os.date("%H:%M:%S"),
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextColor3 = Theme.Muted,
+	Parent = StatusRow,
+})
+
+local function StampTime()
+	TimeLabel.Text = os.date("%H:%M:%S")
+end
+
+local StatusMessages = {
+	Idle = "Ready \u{2014} type a username and press Apply",
+	Loading = "Loading avatar\u{2026}",
+	Applied = "Applied \u{2014} NPCs are wearing it",
+	Restored = "Originals restored",
+	["Not found"] = "User not found \u{2014} check the name",
+	["Load failed"] = "Couldn't load that avatar",
+}
+
+local function SetStatus(Text, Color)
+	StatusLabel.Text = Text
+	HeroNote.Text = StatusMessages[Text] or Text
+	HeroNote.TextColor3 = Color or Theme.Warn
+	Tween(StatusDot, 0.25, { BackgroundColor3 = Color or Theme.SubText })
+	Tween(StatusBar, 0.25, { BackgroundColor3 = Color or Theme.Accent1 })
+	StampTime()
+end
+
+-- Username input
+local InputFrame = Create("Frame", {
+	Size = UDim2.new(1, -354, 0, 40),
+	Position = UDim2.fromOffset(12, 322),
+	BackgroundColor3 = Theme.Card,
+	Parent = Body,
+}, { Corner(10) })
+
+InputFrame:FindFirstChildOfClass("UIStroke"):Destroy()
+local InputStroke = Create("UIStroke", {
+	Color = Theme.Accent1,
+	Thickness = 1.5,
+	Transparency = 0.8,
+	Parent = InputFrame,
+})
+
+local UsernameBox = Create("TextBox", {
+	Size = UDim2.new(1, -24, 1, 0),
+	Position = UDim2.fromOffset(12, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	PlaceholderText = "Roblox username or user ID",
+	PlaceholderColor3 = Theme.Muted,
+	ClearTextOnFocus = false,
+	Font = Enum.Font.GothamMedium,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.Text,
+	Parent = InputFrame,
+})
+
+Track(UsernameBox.Focused:Connect(function()
+	Tween(InputStroke, 0.2, { Transparency = 0 })
+end))
+Track(UsernameBox.FocusLost:Connect(function()
+	Tween(InputStroke, 0.2, { Transparency = 0.8 })
+end))
+
+-- Buttons
+local function MakeButton(Parent, Text, Position, Size, Primary)
+	local Button = Create("TextButton", {
+		Size = Size,
+		Position = Position,
+		BackgroundColor3 = Primary and Color3.new(1, 1, 1) or Theme.Card,
+		Text = Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = Primary and 14 or 12,
+		TextColor3 = Theme.Text,
+		AutoButtonColor = false,
+		Parent = Parent,
+	}, {
+		Corner(10),
+		Create("UIScale", { Name = "PressScale" }),
+	})
+
+	local Stroke = Create("UIStroke", {
+		Color = Primary and Color3.new(1, 1, 1) or Theme.Accent1,
+		Thickness = 1.5,
+		Transparency = Primary and 1 or 0.85,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = Button,
+	})
+
+	if Primary then
+		AccentGradient(0).Parent = Button
+		Stroke.Color = Theme.Ice
+	end
+
+	Button.ClipsDescendants = true
+	Button.MouseButton1Click:Connect(function()
+		local Ripple = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(0, 0),
+			BackgroundColor3 = Theme.Ice,
+			BackgroundTransparency = 0.5,
+			Parent = Button,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		Tween(Ripple, 0.45, { Size = UDim2.fromOffset(420, 420), BackgroundTransparency = 1 })
+		task.delay(0.5, function()
+			Ripple:Destroy()
+		end)
+	end)
+
+	local Scale = Button.PressScale
+
+	Button.MouseEnter:Connect(function()
+		Tween(Stroke, 0.15, { Transparency = Primary and 0.55 or 0.3 })
+		if not Primary then
+			Tween(Button, 0.15, { BackgroundColor3 = Theme.CardHover })
+		end
+	end)
+	Button.MouseLeave:Connect(function()
+		Tween(Stroke, 0.15, { Transparency = Primary and 1 or 0.85 })
+		Tween(Scale, 0.15, { Scale = 1 })
+		if not Primary then
+			Tween(Button, 0.15, { BackgroundColor3 = Theme.Card })
+		end
+	end)
+	Button.MouseButton1Down:Connect(function()
+		Tween(Scale, 0.08, { Scale = 0.96 })
+	end)
+	Button.MouseButton1Up:Connect(function()
+		Tween(Scale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+
+	return Button
+end
+
+local MyAvatarButton = MakeButton(Body, "\u{1F464}  My Avatar", UDim2.new(1, -330, 0, 322), UDim2.fromOffset(150, 40), false)
+local RestoreButton = MakeButton(Body, "\u{21BA}  Restore Originals", UDim2.new(1, -174, 0, 322), UDim2.fromOffset(162, 40), false)
+
+-- Recent chips
+Create("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.fromOffset(14, 372),
+	BackgroundTransparency = 1,
+	Text = "RECENT",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = Body,
+})
+
+local ChipRow = Create("Frame", {
+	Size = UDim2.new(1, -24, 0, 28),
+	Position = UDim2.fromOffset(12, 388),
+	BackgroundTransparency = 1,
+	Parent = Body,
+}, {
+	Create("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
 		Padding = UDim.new(0, 6),
-		Parent = CategoryBar,
-	})
-	local Grid = Create("Frame", {
-		Size = UDim2.new(1, -24, 0, 202),
-		Position = UDim2.fromOffset(12, 82),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local EmptyHistory = Create("TextLabel", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	Text = "Nothing yet \u{2014} apply someone!",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.Muted,
+	Parent = ChipRow,
+})
+
+-- Toggles
+local function MakeToggle(Text, Y, Default, Callback, ParentFrame, Side)
+	local Row = Create("Frame", {
+		Size = Side and UDim2.new(0.5, -17, 0, 34) or UDim2.new(1, -24, 0, 34),
+		Position = Side == "R" and UDim2.new(0.5, 5, 0, Y) or UDim2.fromOffset(12, Y),
+		BackgroundColor3 = Theme.Card,
+		Parent = ParentFrame or Body,
+	}, { Corner(10) })
+
+	Create("TextLabel", {
+		Size = UDim2.new(1, -70, 1, 0),
+		Position = UDim2.fromOffset(12, 0),
 		BackgroundTransparency = 1,
-		Parent = AccessoriesPage,
+		Text = Text,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextColor3 = Theme.Text,
+		Parent = Row,
+	})
+
+	local Switch = Create("TextButton", {
+		Size = UDim2.fromOffset(42, 20),
+		Position = UDim2.new(1, -54, 0.5, -10),
+		BackgroundColor3 = Theme.Background,
+		Text = "",
+		AutoButtonColor = false,
+		Parent = Row,
+	}, { Corner(10) })
+
+	local Knob = Create("Frame", {
+		Size = UDim2.fromOffset(14, 14),
+		Position = UDim2.fromOffset(3, 3),
+		BackgroundColor3 = Theme.SubText,
+		Parent = Switch,
+	}, { Corner(7) })
+
+	local Value = Default
+
+	local function Render(Animate)
+		local KnobPos = Value and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3)
+		local SwitchColor = Value and Theme.Pine or Theme.Background
+		local KnobColor = Value and Color3.new(1, 1, 1) or Theme.SubText
+
+		if Animate then
+			Tween(Knob, 0.2, { Position = KnobPos, BackgroundColor3 = KnobColor }, Enum.EasingStyle.Back)
+			Tween(Switch, 0.2, { BackgroundColor3 = SwitchColor })
+		else
+			Knob.Position = KnobPos
+			Knob.BackgroundColor3 = KnobColor
+			Switch.BackgroundColor3 = SwitchColor
+		end
+	end
+
+	Render(false)
+
+	Switch.MouseButton1Click:Connect(function()
+		Value = not Value
+		Render(true)
+		Callback(Value)
+	end)
+
+	return Row
+end
+
+-- Footer
+local FooterLabel = Create("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.new(0, 12, 1, -22),
+	BackgroundTransparency = 1,
+	Text = "",
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.Muted,
+	Parent = Body,
+})
+
+local function UpdateFooter()
+	local Total = CountNPCs()
+	FooterLabel.Text = "V5  \u{2022}  Christmas edition  \u{2744}  \u{2022}  by Gerald Broflovski"
+	Hero.Count.Text = "x" .. (State.Current and Total or 0)
+	Hero.Sub.Text = string.format("%d NPC(s)  \u{B7}  %s to hide/show", Total, Config.ToggleKey.Name)
+end
+
+-- Toast notifications
+local Toast = Create("Frame", {
+	Size = UDim2.new(1, -40, 0, 34),
+	Position = UDim2.new(0, 20, 1, 50),
+	BackgroundColor3 = Theme.Card,
+	ZIndex = 10,
+	Parent = Main,
+}, {
+	Corner(10),
+	Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5, Transparency = 0.4 }),
+})
+
+local ToastLabel = Create("TextLabel", {
+	Size = UDim2.new(1, -16, 1, 0),
+	Position = UDim2.fromOffset(8, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	Font = Enum.Font.GothamMedium,
+	TextSize = 12,
+	TextColor3 = Theme.Text,
+	ZIndex = 11,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Parent = Toast,
+})
+
+local ToastId = 0
+local function ShowToast(Text, Color)
+	ToastId += 1
+	local MyId = ToastId
+
+	ToastLabel.Text = Text
+	ToastLabel.TextColor3 = Color or Theme.Text
+	ActivityLabel.Text = Text
+	ActivityLabel.TextColor3 = Color or Theme.Text
+	StampTime()
+	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
+	if ToastStroke then
+		Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 })
+	end
+
+	Tween(Toast, 0.35, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Back)
+
+	task.delay(2.6, function()
+		if MyId == ToastId and Toast.Parent then
+			Tween(Toast, 0.3, { Position = UDim2.new(0, 20, 1, 50) })
+		end
+	end)
+end
+
+--------------------------------------------------------------------
+-- GUI ACTIONS
+--------------------------------------------------------------------
+local SetBusy
+local RebuildSaved, UpdateStar, RebuildPresets, RebuildFaces, UpdateSwatches
+
+local function UpdatePreview(UserId, Name)
+	PreviewName.Text = "@" .. Name
+	PreviewId.Text = "UserId: " .. tostring(UserId)
+	ApplySub.Text = string.format("@%s  \u{B7}  %d NPC(s)", Name, CountNPCs())
+	Hero.Line.Text = string.format("@%s  \u{D7}  FriendlyFolder", Name)
+
+	task.spawn(function()
+		local Ok, Image = pcall(Players.GetUserThumbnailAsync, Players, UserId,
+			Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		if Ok and Image and Thumb.Parent then
+			Thumb.Image = Image
+		end
+	end)
+end
+
+local RebuildHistory
+
+local function AddHistory(Name)
+	for Index, Existing in ipairs(State.History) do
+		if Existing:lower() == Name:lower() then
+			table.remove(State.History, Index)
+			break
+		end
+	end
+	table.insert(State.History, 1, Name)
+	while #State.History > Config.MaxHistory do
+		table.remove(State.History)
+	end
+	RebuildHistory()
+end
+
+local RunApply
+
+function RebuildHistory()
+	for _, Child in ipairs(ChipRow:GetChildren()) do
+		if Child:IsA("TextButton") then
+			Child:Destroy()
+		end
+	end
+
+	EmptyHistory.Visible = #State.History == 0
+
+	for Index, Name in ipairs(State.History) do
+		local Chip = Create("TextButton", {
+			Size = UDim2.fromOffset(math.clamp(#Name * 7 + 20, 50, 110), 28),
+			BackgroundColor3 = Theme.Card,
+			Text = Name,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 11,
+			TextColor3 = Theme.Text,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			AutoButtonColor = false,
+			LayoutOrder = Index,
+			Parent = ChipRow,
+		}, {
+			Corner(14),
+			Create("UIStroke", { Color = Theme.Accent2, Thickness = 1, Transparency = 0.6 }),
+		})
+
+		Chip.MouseEnter:Connect(function()
+			Tween(Chip, 0.15, { BackgroundColor3 = Theme.CardHover })
+		end)
+		Chip.MouseLeave:Connect(function()
+			Tween(Chip, 0.15, { BackgroundColor3 = Theme.Card })
+		end)
+		Chip.MouseButton1Click:Connect(function()
+			UsernameBox.Text = Name
+			RunApply(Name)
+		end)
+	end
+end
+
+function SetBusy(Busy)
+	State.Busy = Busy
+	ApplyTitle.Text = Busy and "WORKING..." or "APPLY AVATAR"
+	ApplyPillLabel.Text = Busy and "PLEASE WAIT" or "PRESS TO APPLY"
+	if Busy then
+		SetStatus("Loading", Theme.Warn)
+	end
+end
+
+function RunApply(Query, KnownUserId, KnownName)
+	if State.Busy then
+		return
+	end
+
+	SetBusy(true)
+
+	task.spawn(function()
+		local UserId, Name, Err = KnownUserId, KnownName, nil
+		if not UserId then
+			UserId, Name, Err = ResolveUser(Query)
+		end
+
+		if not UserId then
+			SetBusy(false)
+			SetStatus("Not found", Theme.Bad)
+			ShowToast("\u{2716}  " .. (Err or "Lookup failed"), Theme.Bad)
+			return
+		end
+
+		local Model = LoadAppearance(UserId)
+		if not Model then
+			SetBusy(false)
+			SetStatus("Load failed", Theme.Bad)
+			ShowToast("\u{2716}  Couldn't load that avatar", Theme.Bad)
+			return
+		end
+
+		State.Current = { UserId = UserId, Name = Name, Model = Model }
+
+		local Count = ApplyToAll()
+
+		UpdatePreview(UserId, Name)
+		AddHistory(Name)
+		UpdateFooter()
+		UpdateStar()
+		RebuildSaved()
+		RebuildPresets()
+		RebuildUserPresets()
+
+		SetBusy(false)
+		SetStatus("Applied", Theme.Good)
+		ShowToast(string.format("\u{2714}  @%s applied to %d NPC(s)", Name, Count), Theme.Good)
+	end)
+end
+
+Track(ApplyButton.MouseButton1Click:Connect(function()
+	RunApply(UsernameBox.Text)
+end))
+
+Track(UsernameBox.FocusLost:Connect(function(EnterPressed)
+	if EnterPressed then
+		RunApply(UsernameBox.Text)
+	end
+end))
+
+Track(MyAvatarButton.MouseButton1Click:Connect(function()
+	UsernameBox.Text = LocalPlayer.Name
+	RunApply(LocalPlayer.Name, LocalPlayer.UserId, LocalPlayer.Name)
+end))
+
+Track(RestoreButton.MouseButton1Click:Connect(function()
+	if State.Busy then
+		return
+	end
+
+	local Count = RestoreAll()
+	State.Current = nil
+	Hero.Line.Text = "No avatar  \u{D7}  FriendlyFolder"
+	UpdateFooter()
+	State.Skin = nil
+	State.FaceTexture = nil
+	State.FaceId = nil
+	RebuildFaces()
+	UpdateSwatches()
+
+	PreviewName.Text = "No avatar applied"
+	PreviewId.Text = "Originals restored"
+	ApplySub.Text = "Type a username below"
+	Thumb.Image = ""
+	SetStatus("Restored", Theme.Accent2)
+	UpdateStar()
+	RebuildSaved()
+	RebuildPresets()
+	RebuildUserPresets()
+	ShowToast(string.format("\u{21BA}  Restored %d NPC(s)", Count), Theme.Accent2)
+end))
+
+MakeToggle("Auto-apply to new NPCs", 424, State.AutoApply, function(Value)
+	State.AutoApply = Value
+	ShowToast(Value and "Auto-apply enabled" or "Auto-apply disabled")
+end, nil, "L")
+
+MakeToggle("Girl torso mesh (R6 only)", 424, State.GirlTorso, function(Value)
+	State.GirlTorso = Value
+	if State.Current then
+		ApplyToAll()
+	end
+	ShowToast(Value and "Girl torso mesh on" or "Girl torso mesh off")
+end, nil, "R")
+
+--------------------------------------------------------------------
+-- SAVED AVATARS UI
+--------------------------------------------------------------------
+-- Star button on the preview card (quick save / unsave)
+local StarButton = Create("TextButton", {
+	Size = UDim2.fromOffset(30, 30),
+	Position = UDim2.new(1, -40, 0, 14),
+	BackgroundColor3 = Theme.Background,
+	BackgroundTransparency = 0.25,
+	ZIndex = 4,
+	Text = "\u{2606}",
+	Font = Enum.Font.GothamBold,
+	TextSize = 20,
+	TextColor3 = Theme.SubText,
+	AutoButtonColor = false,
+	Parent = PreviewCard,
+}, { Corner(10) })
+
+Track(StarButton.MouseEnter:Connect(function()
+	Tween(StarButton, 0.15, { BackgroundColor3 = Theme.CardHover })
+end))
+Track(StarButton.MouseLeave:Connect(function()
+	Tween(StarButton, 0.15, { BackgroundColor3 = Theme.Background })
+end))
+
+function UpdateStar()
+	local Index = State.Current and FindSaved(State.Current.UserId)
+	local IsSaved = Index ~= nil and Index ~= false
+	StarButton.Text = IsSaved and "\u{2605}" or "\u{2606}"
+	Tween(StarButton, 0.2, { TextColor3 = IsSaved and Theme.Warn or Theme.SubText })
+end
+
+-- Header
+local SavedCount = Create("TextLabel", {
+	Size = UDim2.new(1, -170, 0, 14),
+	Position = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+	Text = "SAVED AVATARS  (0)",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = SavedPage,
+})
+
+local SaveCurrentButton = MakeButton(
+	SavedPage, "\u{2605}  Save Current",
+	UDim2.new(1, -142, 0, 6), UDim2.fromOffset(130, 30), true
+)
+SaveCurrentButton.TextSize = 12
+
+-- List
+local SavedList = Create("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -90),
+	Position = UDim2.fromOffset(12, 44),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = Theme.Accent1,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Parent = SavedPage,
+}, {
+	Create("UIListLayout", {
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local SavedEmpty = Create("TextLabel", {
+	Size = UDim2.new(1, -40, 0, 70),
+	Position = UDim2.fromOffset(20, 110),
+	BackgroundTransparency = 1,
+	Text = "No saved avatars yet\nApply someone, then tap \u{2605} or \u{201C}Save Current\u{201D}",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextWrapped = true,
+	TextColor3 = Theme.Muted,
+	Parent = SavedPage,
+})
+
+local ClearButton = MakeButton(
+	SavedPage, "\u{1F5D1}  Clear All",
+	UDim2.new(0, 12, 1, -40), UDim2.new(1, -24, 0, 32), false
+)
+
+local ThumbCache = {}
+local function LoadThumb(Image, UserId)
+	if ThumbCache[UserId] then
+		Image.Image = ThumbCache[UserId]
+		return
+	end
+	task.spawn(function()
+		local Ok, Result = pcall(Players.GetUserThumbnailAsync, Players, UserId,
+			Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+		if Ok and Result then
+			ThumbCache[UserId] = Result
+			if Image.Parent then
+				Image.Image = Result
+			end
+		end
+	end)
+end
+
+function RebuildSaved()
+	for _, Child in ipairs(SavedList:GetChildren()) do
+		if Child:IsA("Frame") then
+			Child:Destroy()
+		end
+	end
+
+	SavedCount.Text = string.format("SAVED AVATARS  (%d)", #SavedAvatars)
+	SavedEmpty.Visible = #SavedAvatars == 0
+
+	for Index, Entry in ipairs(SavedAvatars) do
+		local Active = State.Current ~= nil and State.Current.UserId == Entry.UserId
+
+		local Row = Create("Frame", {
+			Size = UDim2.new(1, -6, 0, 56),
+			BackgroundColor3 = Theme.Card,
+			LayoutOrder = Index,
+			Parent = SavedList,
+		}, {
+			Corner(10),
+			Create("UIStroke", {
+				Color = Theme.Accent1,
+				Thickness = 1.5,
+				Transparency = Active and 0.1 or 1,
+			}),
+		})
+
+		local Img = Create("ImageLabel", {
+			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.fromOffset(8, 8),
+			BackgroundColor3 = Theme.Background,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = Row,
+		}, { Corner(8) })
+		LoadThumb(Img, Entry.UserId)
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -182, 0, 18),
+			Position = UDim2.fromOffset(58, 10),
+			BackgroundTransparency = 1,
+			Text = "@" .. Entry.Name,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = Theme.Text,
+			Parent = Row,
+		})
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -182, 0, 14),
+			Position = UDim2.fromOffset(58, 30),
+			BackgroundTransparency = 1,
+			Text = Active and "\u{25CF} Currently applied" or ("ID " .. tostring(Entry.UserId)),
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Active and Theme.Good or Theme.SubText,
+			Parent = Row,
+		})
+
+		local ApplySavedButton = MakeButton(
+			Row, "Apply",
+			UDim2.new(1, -112, 0.5, -14), UDim2.fromOffset(60, 28), false
+		)
+		local DeleteButton = MakeButton(
+			Row, "\u{2715}",
+			UDim2.new(1, -46, 0.5, -14), UDim2.fromOffset(36, 28), false
+		)
+		DeleteButton.TextColor3 = Theme.Bad
+
+		ApplySavedButton.MouseButton1Click:Connect(function()
+			UsernameBox.Text = Entry.Name
+			RunApply(nil, Entry.UserId, Entry.Name)
+		end)
+
+		DeleteButton.MouseButton1Click:Connect(function()
+			local Found = FindSaved(Entry.UserId)
+			if Found then
+				table.remove(SavedAvatars, Found)
+			end
+			PersistSaved()
+			UpdateStar()
+			RebuildSaved()
+			ShowToast("\u{2716}  Removed @" .. Entry.Name, Theme.Bad)
+		end)
+	end
+end
+
+local function SaveCurrent(AllowRemove)
+	if not State.Current then
+		ShowToast("\u{2716}  Apply an avatar first", Theme.Bad)
+		return
+	end
+
+	local Current = State.Current
+	local Index = FindSaved(Current.UserId)
+	local Suffix = CanPersist and "" or "  (this session only)"
+
+	if Index then
+		if AllowRemove then
+			table.remove(SavedAvatars, Index)
+			PersistSaved()
+			ShowToast("\u{2606}  Unsaved @" .. Current.Name, Theme.SubText)
+		else
+			ShowToast("\u{2605}  @" .. Current.Name .. " is already saved", Theme.Warn)
+		end
+	else
+		table.insert(SavedAvatars, 1, {
+			UserId = Current.UserId,
+			Name = Current.Name,
+			SavedAt = os.time(),
+		})
+		PersistSaved()
+		ShowToast("\u{2605}  Saved @" .. Current.Name .. Suffix, Theme.Warn)
+	end
+
+	UpdateStar()
+	RebuildSaved()
+end
+
+Track(StarButton.MouseButton1Click:Connect(function()
+	SaveCurrent(true)
+end))
+
+Track(SaveCurrentButton.MouseButton1Click:Connect(function()
+	SaveCurrent(false)
+end))
+
+-- Clear all (two-click confirm)
+local ClearArmed = false
+Track(ClearButton.MouseButton1Click:Connect(function()
+	if #SavedAvatars == 0 then
+		ShowToast("Nothing to clear")
+		return
+	end
+
+	if not ClearArmed then
+		ClearArmed = true
+		ClearButton.Text = "\u{26A0}  Click again to confirm"
+		task.delay(2.5, function()
+			if ClearArmed and ClearButton.Parent then
+				ClearArmed = false
+				ClearButton.Text = "\u{1F5D1}  Clear All"
+			end
+		end)
+		return
+	end
+
+	ClearArmed = false
+	ClearButton.Text = "\u{1F5D1}  Clear All"
+	table.clear(SavedAvatars)
+	PersistSaved()
+	UpdateStar()
+	RebuildSaved()
+	ShowToast("\u{1F5D1}  Cleared all saved avatars", Theme.Bad)
+end))
+
+RebuildSaved()
+UpdateStar()
+
+if not CanPersist then
+	warn("[NPC Avatar Changer] writefile/readfile not available - saved avatars last for this session only.")
+end
+
+--------------------------------------------------------------------
+-- PRESETS UI
+--------------------------------------------------------------------
+local SoundBox
+local PresetNames = {}
+local PresetLabels = {
+	[137918450876923] = "Non-binary",
+	[83272436408100] = "Male",
+	[86083087737884] = "Woman",
+}
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+	Text = "DAMAGED SOUND PRESETS  \u{2014}  one tap to set the hit sound",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = PresetsPage,
+})
+
+local PresetList = Create("Frame", {
+	Size = UDim2.new(1, -24, 1, -50),
+	Position = UDim2.fromOffset(12, 38),
+	BackgroundTransparency = 1,
+	Parent = PresetsPage,
+}, {
+	Create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+function RebuildPresets()
+	for _, Child in ipairs(PresetList:GetChildren()) do
+		if Child:IsA("Frame") then
+			Child:Destroy()
+		end
+	end
+
+	for Index, UserId in ipairs(Config.Presets) do
+		local Name = PresetNames[UserId]
+		local Active = State.Current ~= nil and State.Current.UserId == UserId
+
+		local Row = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 96),
+			BackgroundColor3 = Theme.Card,
+			LayoutOrder = Index,
+			Parent = PresetList,
+		}, {
+			Corner(12),
+			Create("UIStroke", {
+				Color = Theme.Accent1,
+				Thickness = 1.5,
+				Transparency = Active and 0.1 or 1,
+			}),
+		})
+
+		local Img = Create("ImageLabel", {
+			Size = UDim2.fromOffset(64, 64),
+			Position = UDim2.fromOffset(12, 16),
+			BackgroundColor3 = Theme.Background,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = Row,
+		}, {
+			Corner(10),
+			Create("UIStroke", { Color = Theme.Accent2, Thickness = 1.5, Transparency = 0.5 }),
+		})
+		LoadThumb(Img, UserId)
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 20),
+			Position = UDim2.fromOffset(88, 14),
+			BackgroundTransparency = 1,
+			Text = PresetLabels[UserId] or (Name and ("@" .. Name) or ("Preset #" .. Index)),
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = Theme.Text,
+			Parent = Row,
+		})
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 14),
+			Position = UDim2.fromOffset(88, 35),
+			BackgroundTransparency = 1,
+			Text = State.DamagedSoundId == IdStr(UserId) and "\u{25CF} Selected sound" or ("Sound ID: " .. tostring(UserId)),
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Active and Theme.Good or Theme.SubText,
+			Parent = Row,
+		})
+
+		local PresetButton = MakeButton(
+			Row, "\u{2726}  Use Sound Preset",
+			UDim2.fromOffset(88, 56), UDim2.new(1, -100, 0, 28), true
+		)
+		PresetButton.TextSize = 12
+
+		PresetButton.MouseButton1Click:Connect(function()
+			local SoundId = IdStr(UserId)
+			SoundBox.Text = SoundId
+			State.DamagedSoundId = SoundId
+			RebuildPresets()
+			ShowToast((PresetLabels[UserId] or ("Preset #" .. Index)) .. " damaged sound selected", Theme.Good)
+		end)
+	end
+end
+
+-- Resolve preset usernames in the background
+for _, UserId in ipairs(Config.Presets) do
+	task.spawn(function()
+		local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, UserId)
+		if Ok and Name then
+			PresetNames[UserId] = Name
+		end
+		if PresetsPage.Parent then
+			RebuildPresets()
+		end
+	end)
+end
+
+RebuildPresets()
+
+--------------------------------------------------------------------
+
+--------------------------------------------------------------------
+-- ORIGINAL USER PRESETS UI
+--------------------------------------------------------------------
+local UserPresetNames = {}
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+	Text = "YOUR ORIGINAL USER PRESETS",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.SubText,
+	Parent = UserPresetsPage,
+})
+
+local UserPresetList = Create("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -50),
+	Position = UDim2.fromOffset(12, 38),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = Theme.Accent1,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Parent = UserPresetsPage,
+}, {
+	Create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+function RebuildUserPresets()
+	for _, Child in ipairs(UserPresetList:GetChildren()) do
+		if Child:IsA("Frame") then
+			Child:Destroy()
+		end
+	end
+
+	for Index, UserId in ipairs(Config.UserPresets) do
+		local Name = UserPresetNames[UserId]
+		local Active = State.Current ~= nil and State.Current.UserId == UserId
+
+		local Row = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 96),
+			BackgroundColor3 = Theme.Card,
+			LayoutOrder = Index,
+			Parent = UserPresetList,
+		}, {
+			Corner(12),
+			Create("UIStroke", {
+				Color = Theme.Accent1,
+				Thickness = 1.5,
+				Transparency = Active and 0.1 or 1,
+			}),
+		})
+
+		local Img = Create("ImageLabel", {
+			Size = UDim2.fromOffset(64, 64),
+			Position = UDim2.fromOffset(12, 16),
+			BackgroundColor3 = Theme.Background,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = Row,
+		}, {
+			Corner(10),
+			Create("UIStroke", { Color = Theme.Accent2, Thickness = 1.5, Transparency = 0.5 }),
+		})
+		LoadThumb(Img, UserId)
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 20),
+			Position = UDim2.fromOffset(88, 14),
+			BackgroundTransparency = 1,
+			Text = Name and ("@" .. Name) or ("User Preset #" .. Index),
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = Theme.Text,
+			Parent = Row,
+		})
+
+		Create("TextLabel", {
+			Size = UDim2.new(1, -100, 0, 14),
+			Position = UDim2.fromOffset(88, 35),
+			BackgroundTransparency = 1,
+			Text = Active and "\u{25CF} Currently applied" or ("User ID: " .. tostring(UserId)),
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Active and Theme.Good or Theme.SubText,
+			Parent = Row,
+		})
+
+		local ApplyUserPresetButton = MakeButton(
+			Row, "\u{2726}  Apply User Preset",
+			UDim2.fromOffset(88, 56), UDim2.new(1, -100, 0, 28), true
+		)
+		ApplyUserPresetButton.TextSize = 12
+
+		ApplyUserPresetButton.MouseButton1Click:Connect(function()
+			local Resolved = UserPresetNames[UserId]
+			local DisplayName = Resolved or ("User " .. tostring(UserId))
+			UsernameBox.Text = Resolved or tostring(UserId)
+			RunApply(nil, UserId, DisplayName)
+		end)
+	end
+end
+
+for _, UserId in ipairs(Config.UserPresets) do
+	task.spawn(function()
+		local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, UserId)
+		if Ok and Name then
+			UserPresetNames[UserId] = Name
+		end
+		if UserPresetsPage.Parent then
+			RebuildUserPresets()
+		end
+	end)
+end
+
+RebuildUserPresets()
+
+-- CLASSIC FACES (Roblox-made classic faces only, no accessories)
+--------------------------------------------------------------------
+local function SectionLabel(Parent, Text, Y)
+	return Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 14),
+		Position = UDim2.fromOffset(14, Y),
+		BackgroundTransparency = 1,
+		Text = Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.SubText,
+		Parent = Parent,
+	})
+end
+
+do
+	local REPO = "https://raw.githubusercontent.com/synpixel/roblox-classic-faces/main/"
+	local FACE_STORAGE_FOLDER = "HahaNoMoreNestedFaces"
+	local LIST_FILE = FACE_STORAGE_FOLDER .. "/NPCAvatarChanger_ClassicList.json"
+	local FAV_FILE = FACE_STORAGE_FOLDER .. "/NPCAvatarChanger_FaceFavs.json"
+
+	-- Keep face-giver downloads and data in the executor workspace folder.
+	-- Android uses .nomedia to stop gallery apps indexing the PNG files.
+	pcall(function()
+		if not isfolder(FACE_STORAGE_FOLDER) then
+			makefolder(FACE_STORAGE_FOLDER)
+		end
+		if type(writefile) == "function" then
+			local NoMediaFile = FACE_STORAGE_FOLDER .. "/.nomedia"
+			if not isfile(NoMediaFile) then
+				writefile(NoMediaFile, "")
+			end
+		end
+	end)
+	local PER_PAGE = 12
+
+	-- Backup list, used only if the full online list can't be downloaded
+	local BACKUP = [[
+7699174=Silly Fun;2493587489=Knights of Redcliff: Paladin;20722130=Shiny Teeth;66330265=O_o;30265169=Robot Smile
+23932048=Awkward....;14861743=:P;21311601=Sigmund;66330310=Singing;823012694=Sneaky Steve;406001308=Smug
+10907541=Mr. Chuckles;7074595=O.o;7132035=Mysterious;7074729=Glee;362051644=Cheerful Hello;15177601=>:3
+406001052=XD 2.0;376813144=Chill McCool;30394850=Awesome Face;14812981=D:;15471035=:/;116042990=I Didn't Eat That Cookie
+150182378=Awkward Eyeroll;141728790=Tired Face;20010377=Yawn;14127194=WHAAAaaa!;7131886=I Am Not Amused
+277950647=Furious George;7075142=Fang;238983378=Sly Guy Face;22828351=Wink-Blink;26619096=Sick Day;10831558=$.$
+150182501=Awkward Grin;27134344=Goofball;244160766=Just Trouble;7317793=Good Intentioned;30394438=Friendly Cyclops
+141728899=Drill Sergeant;7074991=Fearless;10770432=Retro Smiley;159199178=Classic Alien Face;7074661=Classic Goof
+7076110=Chubs;16101765=Tango;236399287=Happy Wink;10860397=Silence;10678423=Bad Dog;255827175=Serious Scar Face
+147144673=Bluffing;25321961=Friendly Grin;110288809=Daring Beard;11611321=Love;8329682=ZOMG;32873408=Starface
+10907545=I wuv u;7076076=Hmmm...;1016186364=Up To Something;7074944=Uh Oh;398675764=Nouveau George;10527010=Commando
+23219981=Nervous
+]]
+
+	local Faces, Favs, Textures = {}, {}, {}
+	local FacePresets = {}
+	local PRESET_FILE = FACE_STORAGE_FOLDER .. "/NPCAvatarChanger_FacePresets.json"
+	local Page, FavOnly, FullList = 1, false, false
+
+	local function SaveFacePresets()
+		local Out = {}
+		for _, Preset in ipairs(FacePresets) do
+			table.insert(Out, {
+				Name = Preset.Name,
+				Normal = Preset.Normal or 0,
+				Damaged = Preset.Damaged or 0,
+				Dead = Preset.Dead or 0,
+			})
+		end
+		pcall(function()
+			if type(writefile) == "function" then
+				writefile(PRESET_FILE, HttpService:JSONEncode(Out))
+			end
+		end)
+	end
+
+	local function LoadFacePresets()
+		local Ok, Data = pcall(function()
+			if isfile(PRESET_FILE) then
+				return HttpService:JSONDecode(readfile(PRESET_FILE))
+			end
+		end)
+		if Ok and type(Data) == "table" then
+			for _, Item in ipairs(Data) do
+				if type(Item) == "table" and type(Item.Name) == "string" then
+					table.insert(FacePresets, {
+						Name = Item.Name:sub(1, 24),
+						Normal = tonumber(Item.Normal) or 0,
+						Damaged = tonumber(Item.Damaged) or 0,
+						Dead = tonumber(Item.Dead) or 0,
+					})
+				end
+			end
+		end
+		if #FacePresets == 0 then
+			FacePresets[1] = { Name = "Mine", Normal = 8560971, Damaged = 7131886, Dead = 10907551 }
+			SaveFacePresets()
+		end
+	end
+	LoadFacePresets()
+
+	local function Download(Url)
+		local Ok, Result = pcall(function()
+			return game:HttpGet(Url)
+		end)
+		return Ok and Result or nil
+	end
+
+	local function ReadJson(File)
+		local Ok, Data = pcall(function()
+			if isfile(File) then
+				return HttpService:JSONDecode(readfile(File))
+			end
+		end)
+		return Ok and type(Data) == "table" and Data or nil
+	end
+
+	local function SortFaces()
+		table.sort(Faces, function(A, B)
+			return A.Name:lower() < B.Name:lower()
+		end)
+	end
+
+	for Id, Name in BACKUP:gmatch("(%d+)=([^;\n]+)") do
+		table.insert(Faces, { Id = tonumber(Id), Name = Name })
+	end
+	SortFaces()
+	for _, Id in ipairs(ReadJson(FAV_FILE) or {}) do
+		Favs[tostring(Id)] = true
+	end
+
+	-- Returns a texture for a classic face (yields)
+	local function GetTexture(Id)
+		local Key = IdStr(Id)
+		if Textures[Key] then
+			return Textures[Key]
+		end
+		local Texture
+		pcall(function()
+			if not isfolder(FACE_STORAGE_FOLDER) then
+				makefolder(FACE_STORAGE_FOLDER)
+			end
+			local NoMediaFile = FACE_STORAGE_FOLDER .. "/.nomedia"
+			if type(writefile) == "function" and not isfile(NoMediaFile) then
+				writefile(NoMediaFile, "")
+			end
+			local File = FACE_STORAGE_FOLDER .. "/" .. Key .. ".png"
+			if not isfile(File) then
+				local Data = Download(REPO .. "classic-faces/" .. Key .. ".png")
+				if Data and Data:sub(2, 4) == "PNG" then
+					writefile(File, Data)
+				end
+			end
+			if isfile(File) then
+				Texture = CustomAsset(File)
+			end
+		end)
+		if not Texture then
+			pcall(function()
+				for _, Object in ipairs(game:GetObjects("rbxassetid://" .. Key)) do
+					local Decal = Object:IsA("Decal") and Object or Object:FindFirstChildWhichIsA("Decal", true)
+					if Decal and Decal.Texture ~= "" then
+						Texture = Decal.Texture
+					end
+					Object:Destroy()
+				end
+			end)
+		end
+		Textures[Key] = Texture
+		return Texture
+	end
+
+	local function ApplyFaceToAll()
+		local Count = 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and NPC:FindFirstChild("Head") then
+				local Ok = pcall(function()
+					Snapshot(NPC)
+					RefreshLock(NPC)
+				end)
+				if Ok then Count += 1 end
+			end
+		end
+		return Count
+	end
+
+	local function ApplyFacePreset(Preset)
+		task.spawn(function()
+			local function ResolveFace(Id)
+				if not Id or Id <= 0 then return nil end
+				return GetTexture(Id)
+			end
+			local NormalValue = tonumber(Preset.Normal) or 0
+			local DamagedValue = tonumber(Preset.Damaged) or 0
+			local DeadValue = tonumber(Preset.Dead) or 0
+			local NormalId = NormalValue > 0 and NormalValue or nil
+			local DamagedId = DamagedValue > 0 and DamagedValue or nil
+			local DeadId = DeadValue > 0 and DeadValue or nil
+			local NormalTexture = ResolveFace(NormalId)
+			local DamagedTexture = ResolveFace(DamagedId)
+			local DeadTexture = ResolveFace(DeadId)
+			-- Fall back to the Roblox asset URI if the local face cache is unavailable.
+			NormalTexture = NormalTexture or (NormalId and ("rbxassetid://" .. IdStr(NormalId)))
+			DamagedTexture = DamagedTexture or (DamagedId and ("rbxassetid://" .. IdStr(DamagedId)))
+			DeadTexture = DeadTexture or (DeadId and ("rbxassetid://" .. IdStr(DeadId)))
+			if (NormalId and not NormalTexture) or (DamagedId and not DamagedTexture) or (DeadId and not DeadTexture) then
+				ShowToast("Couldn't resolve the face assets in this preset", Theme.Bad)
+				return
+			end
+			State.FaceId, State.FaceTexture = NormalId, NormalTexture
+			State.DamagedFaceId, State.DamagedFaceTexture = DamagedId, DamagedTexture
+			State.DeadFaceId, State.DeadFaceTexture = DeadId, DeadTexture
+			local Count = ApplyFaceToAll()
+			RebuildFaces()
+			ShowToast(string.format("Applied face preset: %s (%d NPCs)", Preset.Name, Count), Theme.Good)
+		end)
+	end
+
+	local ActiveFaceSlot = "Normal"
+	local function ApplyFace(Entry)
+		task.spawn(function()
+			ShowToast("Loading " .. Entry.Name .. "...")
+			local Texture = GetTexture(Entry.Id)
+			if not Texture then
+				ShowToast("Couldn't download that face. Check your connection.", Theme.Bad)
+				return
+			end
+			if ActiveFaceSlot == "Damaged" then
+				State.DamagedFaceTexture, State.DamagedFaceId = Texture, Entry.Id
+			elseif ActiveFaceSlot == "Dead" then
+				State.DeadFaceTexture, State.DeadFaceId = Texture, Entry.Id
+			else
+				State.FaceTexture, State.FaceId = Texture, Entry.Id
+			end
+			local Count = ApplyFaceToAll()
+			RebuildFaces()
+			ShowToast(string.format("%s set as %s face (%d NPCs)", Entry.Name, ActiveFaceSlot:lower(), Count), Theme.Good)
+		end)
+	end
+
+	local SearchFrame = Create("Frame", {
+		Size = UDim2.new(1, -324, 0, 36),
+		Position = UDim2.fromOffset(12, 6),
+		BackgroundColor3 = Theme.Card,
+		Parent = FacesPage,
+	}, { Corner(12) })
+
+	local Search = Create("TextBox", {
+		Size = UDim2.new(1, -20, 1, 0),
+		Position = UDim2.fromOffset(10, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		PlaceholderText = "Search classic faces",
+		PlaceholderColor3 = Theme.SubText,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text,
+		Parent = SearchFrame,
+	})
+
+	local FavButton = MakeButton(FacesPage, "Favorites", UDim2.new(1, -92, 0, 6), UDim2.fromOffset(80, 36), false)
+
+	local SlotButtons = {}
+	for Index, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Button = MakeButton(FacesPage, Slot .. " face", UDim2.fromOffset(12 + (Index - 1) * 116, 48), UDim2.fromOffset(108, 30), Slot == "Normal")
+		Button.TextSize = 10
+		SlotButtons[Slot] = Button
+		Button.MouseButton1Click:Connect(function()
+			ActiveFaceSlot = Slot
+			for Name, OtherButton in pairs(SlotButtons) do
+				OtherButton.BackgroundColor3 = Name == ActiveFaceSlot and Theme.Accent1 or Theme.Card
+			end
+			RebuildFaces()
+		end)
+	end
+
+	local Grid = Create("Frame", {
+		Size = UDim2.fromOffset(356, 274),
+		Position = UDim2.new(0.5, -178, 0, 84),
+		BackgroundTransparency = 1,
+		Parent = FacesPage,
 	}, {
 		Create("UIGridLayout", {
-			CellSize = UDim2.new(0.333, -5, 0, 64),
+			CellSize = UDim2.fromOffset(84, 100),
 			CellPadding = UDim2.fromOffset(6, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	local Status = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 22),
-		Position = UDim2.fromOffset(12, 286),
+
+	local PrevButton = MakeButton(FacesPage, "Previous", UDim2.fromOffset(12, 368), UDim2.fromOffset(86, 30), false)
+	local NextButton = MakeButton(FacesPage, "Next", UDim2.new(1, -98, 0, 368), UDim2.fromOffset(86, 30), false)
+	local PageLabel = Create("TextLabel", {
+		Size = UDim2.new(1, -208, 0, 30),
+		Position = UDim2.fromOffset(104, 368),
 		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextWrapped = true,
+		TextColor3 = Theme.SubText,
+		Text = "",
+		Parent = FacesPage,
+	})
+	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
+
+
+
+	-- FACE PRESET CREATOR: visual picker + three-slot preview
+	local PresetPanel = Create("Frame", {
+		Name = "FacePresetEditor", Size = UDim2.new(1, -24, 1, -24),
+		Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Panel or Theme.Card,
+		Visible = true, ZIndex = 20, Parent = FacePresetsPage,
+	}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5 }) })
+
+	Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 6),
+		BackgroundTransparency = 1, Text = "FACE PRESET CREATOR",
+		Font = Enum.Font.GothamBold, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
+	})
+
+	local CreatorLeft = Create("Frame", {
+		Size = UDim2.new(0, 222, 1, -42), Position = UDim2.fromOffset(10, 38),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = PresetPanel,
+	})
+	local CreatorRight = Create("Frame", {
+		Size = UDim2.new(1, -244, 1, -42), Position = UDim2.new(0, 234, 0, 38),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = PresetPanel,
+	})
+
+	local PresetNameBox = Create("TextBox", {
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Preset name",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorLeft,
+	}, { Corner(8) })
+
+	local Draft = { Name = "Mine", Normal = State.FaceId or 8560971,
+		Damaged = State.DamagedFaceId or 7131886, Dead = State.DeadFaceId or 10907551 }
+	local ActiveDraftSlot = "Normal"
+	local DraftFields = {}
+	local SlotButtons = {}
+	local PreviewImages = {}
+	local PreviewSerials = { Normal = 0, Damaged = 0, Dead = 0 }
+
+	local SlotRow = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 34),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local function RefreshDraftPreview(Slot)
+		local Image = PreviewImages[Slot]
+		if not Image then return end
+		PreviewSerials[Slot] += 1
+		local Serial = PreviewSerials[Slot]
+		local Id = tonumber(Draft[Slot]) or 0
+		Image.Image = Id > 0 and ("rbxthumb://type=Asset&id=" .. tostring(Id) .. "&w=150&h=150") or ""
+		if Id > 0 then
+			task.spawn(function()
+				local Texture = GetTexture(Id)
+				if Image.Parent and PreviewSerials[Slot] == Serial and Texture then
+					Image.Image = Texture
+				end
+			end)
+		end
+	end
+
+	local function RefreshDraftFields()
+		PresetNameBox.Text = Draft.Name or ""
+		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+			if DraftFields[Slot] then DraftFields[Slot].Text = tostring(Draft[Slot] or 0) end
+			RefreshDraftPreview(Slot)
+		end
+		for Slot, Button in pairs(SlotButtons) do
+			Button.BackgroundColor3 = Slot == ActiveDraftSlot and Theme.Accent1 or Theme.Card
+		end
+	end
+
+	local function SetDraftSlot(Slot, Id)
+		Draft[Slot] = math.max(0, math.floor(tonumber(Id) or 0))
+		if DraftFields[Slot] then DraftFields[Slot].Text = tostring(Draft[Slot]) end
+		RefreshDraftPreview(Slot)
+	end
+
+	for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Button = MakeButton(SlotRow, Slot, UDim2.new(), UDim2.new(1/3, -4, 1, 0), Slot == ActiveDraftSlot)
+		Button.Size = UDim2.new(1/3, -4, 1, 0)
+		Button.Position = UDim2.new()
+		Button.TextSize = 10
+		SlotButtons[Slot] = Button
+		Button.MouseButton1Click:Connect(function()
+			ActiveDraftSlot = Slot
+			RefreshDraftFields()
+		end)
+	end
+
+	local PreviewRow = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 88), Position = UDim2.fromOffset(0, 68),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Card = Create("Frame", {
+			Size = UDim2.new(1/3, -4, 1, 0), BackgroundColor3 = Theme.Card,
+			ZIndex = 22, Parent = PreviewRow,
+		}, { Corner(8) })
+		Create("TextLabel", {
+			Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 2),
+			BackgroundTransparency = 1, Text = Slot, Font = Enum.Font.GothamBold,
+			TextSize = 9, TextColor3 = Theme.SubText, ZIndex = 23, Parent = Card,
+		})
+		PreviewImages[Slot] = Create("ImageLabel", {
+			Size = UDim2.fromOffset(56, 56), Position = UDim2.new(0.5, -28, 0, 22),
+			BackgroundColor3 = Color3.fromRGB(245, 205, 48), Image = "",
+			ScaleType = Enum.ScaleType.Fit, ZIndex = 23, Parent = Card,
+		}, { Corner(12) })
+	end
+
+	Create("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 160),
+		BackgroundTransparency = 1, Text = "Selected slot asset ID",
+		Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text, ZIndex = 22, Parent = CreatorLeft,
+	})
+	local IdField = Create("TextBox", {
+		Size = UDim2.new(1, -58, 0, 28), Position = UDim2.fromOffset(0, 178),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "0 = empty",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorLeft,
+	}, { Corner(7) })
+	local SetIdButton = MakeButton(CreatorLeft, "Set", UDim2.new(1, -52, 0, 178), UDim2.fromOffset(52, 28), true)
+	SetIdButton.ZIndex = 23
+	local function SyncIdField()
+		IdField.Text = tostring(Draft[ActiveDraftSlot] or 0)
+	end
+	local function CommitIdField()
+		local Raw = IdField.Text:match("^%s*(.-)%s*$")
+		local Id = Raw == "" and 0 or tonumber(Raw)
+		if not Id or Id < 0 or Id % 1 ~= 0 then
+			ShowToast("Enter a valid non-negative face asset ID", Theme.Warn)
+			SyncIdField()
+			return
+		end
+		SetDraftSlot(ActiveDraftSlot, Id)
+	end
+	SetIdButton.MouseButton1Click:Connect(CommitIdField)
+	IdField.FocusLost:Connect(CommitIdField)
+
+	local ActionRow1 = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 212),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	})
+	local UseCurrent = MakeButton(ActionRow1, "Use current", UDim2.fromOffset(0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	local ClearSlot = MakeButton(ActionRow1, "Clear slot", UDim2.new(0.5, 3, 0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	UseCurrent.TextSize, ClearSlot.TextSize = 10, 10
+	local ActionRow2 = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 246),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	})
+	local SavePreset = MakeButton(ActionRow2, "Save preset", UDim2.fromOffset(0, 0), UDim2.new(0.5, -3, 1, 0), true)
+	local ApplyDraft = MakeButton(ActionRow2, "Apply draft", UDim2.new(0.5, 3, 0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	SavePreset.TextSize, ApplyDraft.TextSize = 10, 10
+
+	local SavedLabel = Create("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 281),
+		BackgroundTransparency = 1, Text = "SAVED FACE PRESETS",
+		Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.SubText, ZIndex = 22, Parent = CreatorLeft,
+	})
+	local PresetList = Create("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -305), Position = UDim2.fromOffset(0, 301),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 4,
+		CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 22, Parent = CreatorLeft,
+	}, { Corner(8), Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local FaceSearch = Create("TextBox", {
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Search faces by name...",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 11,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorRight,
+	}, { Corner(8) })
+	local FacePickerGrid = Create("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -35), Position = UDim2.fromOffset(0, 35),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 4,
+		CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 22, Parent = CreatorRight,
+	}, { Corner(8), Create("UIGridLayout", {
+		CellSize = UDim2.fromOffset(78, 88), CellPadding = UDim2.fromOffset(5, 5),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}) })
+
+	local function RebuildCreatorFaces()
+		for _, Child in ipairs(FacePickerGrid:GetChildren()) do
+			if Child:IsA("GuiObject") and not Child:IsA("UIGridLayout") then Child:Destroy() end
+		end
+		local Query = FaceSearch.Text:lower()
+		local Count = 0
+		for _, Entry in ipairs(Faces) do
+			if Entry.Name:lower():find(Query, 1, true) then
+				Count += 1
+				local Id = tonumber(Entry.Id)
+				local Tile = Create("TextButton", {
+					BackgroundColor3 = (Draft[ActiveDraftSlot] == Id) and Theme.Accent1 or Theme.Panel or Theme.CardHover,
+					Text = "", AutoButtonColor = true, LayoutOrder = Count,
+					ZIndex = 23, Parent = FacePickerGrid,
+				}, { Corner(8), Create("UIStroke", { Color = Draft[ActiveDraftSlot] == Id and Theme.Good or Theme.Ice, Transparency = Draft[ActiveDraftSlot] == Id and 0 or 0.75, Thickness = Draft[ActiveDraftSlot] == Id and 2 or 1 }) })
+				local Thumb = Create("ImageLabel", {
+					Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0.5, -27, 0, 4),
+					BackgroundColor3 = Color3.fromRGB(245, 205, 48), Image = "",
+					ScaleType = Enum.ScaleType.Fit, ZIndex = 24, Parent = Tile,
+				}, { Corner(12) })
+				Create("TextLabel", {
+					Size = UDim2.new(1, -4, 0, 24), Position = UDim2.fromOffset(2, 61),
+					BackgroundTransparency = 1, Text = Entry.Name, Font = Enum.Font.GothamMedium,
+					TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
+					TextColor3 = Theme.Text, ZIndex = 24, Parent = Tile,
+				})
+				Tile.MouseButton1Click:Connect(function()
+					SetDraftSlot(ActiveDraftSlot, Id)
+					SyncIdField()
+					RebuildCreatorFaces()
+				end)
+				task.spawn(function()
+					local Texture = GetTexture(Id)
+					if Thumb.Parent then
+						Thumb.Image = Texture or ("rbxthumb://type=Asset&id=" .. tostring(Id) .. "&w=150&h=150")
+					end
+				end)
+			end
+		end
+		if Count == 0 then
+			Create("TextLabel", {
+				Size = UDim2.new(1, -12, 0, 36), BackgroundTransparency = 1,
+				Text = "No matching faces. Try another search.", Font = Enum.Font.Gotham,
+				TextSize = 11, TextColor3 = Theme.SubText, ZIndex = 24, Parent = FacePickerGrid,
+			})
+		end
+	end
+
+	local function FillDraft(Preset)
+		Draft = { Name = Preset.Name or "", Normal = tonumber(Preset.Normal) or 0,
+			Damaged = tonumber(Preset.Damaged) or 0, Dead = tonumber(Preset.Dead) or 0 }
+		RefreshDraftFields()
+		SyncIdField()
+		RebuildCreatorFaces()
+	end
+
+	local function RebuildFacePresetList()
+		for _, Child in ipairs(PresetList:GetChildren()) do
+			if Child:IsA("GuiObject") and not Child:IsA("UIListLayout") then Child:Destroy() end
+		end
+		for Index, Preset in ipairs(FacePresets) do
+			local Row = Create("Frame", {
+				Size = UDim2.new(1, -6, 0, 30), BackgroundTransparency = 1,
+				LayoutOrder = Index, ZIndex = 23, Parent = PresetList,
+			})
+			local Load = Create("TextButton", {
+				Size = UDim2.new(1, -108, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
+				Text = Preset.Name, Font = Enum.Font.GothamMedium, TextSize = 10,
+				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
+			Load.MouseButton1Click:Connect(function() FillDraft(Preset) end)
+			local ApplySaved = Create("TextButton", {
+				Size = UDim2.fromOffset(50, 30), Position = UDim2.new(1, -104, 0, 0),
+				BackgroundColor3 = Theme.Accent1, Text = "Apply", Font = Enum.Font.GothamBold,
+				TextSize = 9, TextColor3 = Color3.new(1, 1, 1), ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
+			ApplySaved.MouseButton1Click:Connect(function()
+				ApplyFacePreset(Preset)
+			end)
+			local Delete = Create("TextButton", {
+				Size = UDim2.fromOffset(50, 30), Position = UDim2.new(1, -50, 0, 0),
+				BackgroundColor3 = Theme.CardHover, Text = "Delete", Font = Enum.Font.GothamBold,
+				TextSize = 9, TextColor3 = Theme.Bad, ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
+			Delete.MouseButton1Click:Connect(function()
+				table.remove(FacePresets, Index)
+				SaveFacePresets()
+				RebuildFacePresetList()
+				ShowToast("Preset deleted", Theme.Warn)
+			end)
+		end
+	end
+
+	UseCurrent.MouseButton1Click:Connect(function()
+		FillDraft({ Name = Draft.Name, Normal = State.FaceId or 0,
+			Damaged = State.DamagedFaceId or 0, Dead = State.DeadFaceId or 0 })
+		ShowToast("Copied current face slots", Theme.Good)
+	end)
+	ClearSlot.MouseButton1Click:Connect(function()
+		SetDraftSlot(ActiveDraftSlot, 0)
+		SyncIdField()
+		RebuildCreatorFaces()
+	end)
+	SavePreset.MouseButton1Click:Connect(function()
+		Draft.Name = PresetNameBox.Text:match("^%s*(.-)%s*$")
+		if Draft.Name == "" then
+			ShowToast("Enter a preset name first", Theme.Warn)
+			return
+		end
+		Draft.Name = Draft.Name:sub(1, 24)
+		if (Draft.Normal or 0) == 0 and (Draft.Damaged or 0) == 0 and (Draft.Dead or 0) == 0 then
+			ShowToast("Choose at least one face before saving", Theme.Warn)
+			return
+		end
+		local Replaced = false
+		for Index, Existing in ipairs(FacePresets) do
+			if Existing.Name:lower() == Draft.Name:lower() then
+				FacePresets[Index] = { Name = Draft.Name, Normal = Draft.Normal, Damaged = Draft.Damaged, Dead = Draft.Dead }
+				Replaced = true
+				break
+			end
+		end
+		if not Replaced then
+			table.insert(FacePresets, { Name = Draft.Name, Normal = Draft.Normal, Damaged = Draft.Damaged, Dead = Draft.Dead })
+		end
+		SaveFacePresets()
+		RebuildFacePresetList()
+		ShowToast((Replaced and "Updated " or "Created ") .. Draft.Name, Theme.Good)
+	end)
+	ApplyDraft.MouseButton1Click:Connect(function()
+		local Preset = { Name = PresetNameBox.Text ~= "" and PresetNameBox.Text or "Custom draft",
+			Normal = Draft.Normal or 0, Damaged = Draft.Damaged or 0, Dead = Draft.Dead or 0 }
+		ApplyFacePreset(Preset)
+	end)
+	PresetNameBox:GetPropertyChangedSignal("Text"):Connect(function() Draft.Name = PresetNameBox.Text end)
+	FaceSearch:GetPropertyChangedSignal("Text"):Connect(RebuildCreatorFaces)
+
+	RefreshDraftFields()
+	SyncIdField()
+	RebuildFacePresetList()
+	RebuildCreatorFaces()
+
+	local DurationBox = Create("TextBox", {
+		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
+		BackgroundColor3 = Theme.Card, Text = tostring(State.DamagedFaceDuration),
+		PlaceholderText = "Duration (seconds)", ClearTextOnFocus = false,
+		Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
+		Parent = FacesPage,
+	}, { Corner(8) })
+	SoundBox = Create("TextBox", {
+		Size = UDim2.new(1, -174, 0, 28), Position = UDim2.fromOffset(174, 440),
+		BackgroundColor3 = Theme.Card, Text = State.DamagedSoundId,
+		PlaceholderText = "Damaged sound ID (Roblox Creator Store)", ClearTextOnFocus = false,
+		Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
+		Parent = FacesPage,
+	}, { Corner(8) })
+	Track(DurationBox.FocusLost:Connect(function()
+		local Value = tonumber(DurationBox.Text)
+		if Value then
+			State.DamagedFaceDuration = math.clamp(Value, 0.1, 60)
+			DurationBox.Text = tostring(State.DamagedFaceDuration)
+		else
+			DurationBox.Text = tostring(State.DamagedFaceDuration)
+		end
+	end))
+	Track(SoundBox.FocusLost:Connect(function()
+		local Id = SoundBox.Text:match("%d+")
+		State.DamagedSoundId = Id or ""
+		SoundBox.Text = State.DamagedSoundId
+		ShowToast(State.DamagedSoundId ~= "" and "Damaged sound ID saved" or "Damaged sound disabled", Theme.Accent1)
+	end))
+
+	function RebuildFaces()
+		for _, Child in ipairs(Grid:GetChildren()) do
+			if Child:IsA("GuiObject") then
+				Child:Destroy()
+			end
+		end
+
+		local Query = Search.Text:lower()
+		local List = {}
+		for _, Entry in ipairs(Faces) do
+			if (not FavOnly or Favs[IdStr(Entry.Id)]) and Entry.Name:lower():find(Query, 1, true) then
+				table.insert(List, Entry)
+			end
+		end
+
+		local Pages = math.max(1, math.ceil(#List / PER_PAGE))
+		Page = math.clamp(Page, 1, Pages)
+		PageLabel.Text = string.format("Page %d of %d\n%d faces%s", Page, Pages, #List, FullList and "" or " (backup list)")
+
+		for Index = (Page - 1) * PER_PAGE + 1, math.min(Page * PER_PAGE, #List) do
+			local Entry = List[Index]
+			local Key = IdStr(Entry.Id)
+
+			local Tile = Create("TextButton", {
+				BackgroundColor3 = Theme.Card,
+				Text = "",
+				AutoButtonColor = false,
+				LayoutOrder = Index,
+				Parent = Grid,
+			}, {
+				Corner(12),
+				Create("UIScale", {}),
+				Create("UIStroke", {
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					Color = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and Theme.Good or Theme.Ice,
+					Thickness = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and 2.5 or 1,
+					Transparency = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and 0 or 0.75,
+				}),
+			})
+
+			local Picture = Create("ImageLabel", {
+				Size = UDim2.fromOffset(68, 68),
+				Position = UDim2.fromOffset(8, 6),
+				BackgroundColor3 = Color3.fromRGB(245, 205, 48),
+				ScaleType = Enum.ScaleType.Fit,
+				Image = "",
+				Parent = Tile,
+			}, { Corner(20) })
+
+			Create("TextLabel", {
+				Size = UDim2.new(1, -8, 0, 22),
+				Position = UDim2.fromOffset(4, 76),
+				BackgroundTransparency = 1,
+				Text = Entry.Name,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 10,
+				TextWrapped = true,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextColor3 = Theme.Text,
+				Parent = Tile,
+			})
+
+			local Star = Create("TextButton", {
+				Size = UDim2.fromOffset(24, 24),
+				Position = UDim2.new(1, -24, 0, 0),
+				BackgroundTransparency = 1,
+				Text = Favs[Key] and "\u{2605}" or "\u{2606}",
+				Font = Enum.Font.GothamBold,
+				TextSize = 18,
+				TextColor3 = Favs[Key] and Theme.Warn or Theme.Ice,
+				TextStrokeTransparency = 0.3,
+				ZIndex = 3,
+				Parent = Tile,
+			})
+
+			Star.MouseButton1Click:Connect(function()
+				Favs[Key] = not Favs[Key] or nil
+				local Out = {}
+				for Id in pairs(Favs) do
+					table.insert(Out, Id)
+				end
+				pcall(function()
+					writefile(FAV_FILE, HttpService:JSONEncode(Out))
+				end)
+				RebuildFaces()
+			end)
+			Tile.MouseEnter:Connect(function()
+				Tween(Tile.UIScale, 0.12, { Scale = 1.05 })
+			end)
+			Tile.MouseLeave:Connect(function()
+				Tween(Tile.UIScale, 0.12, { Scale = 1 })
+			end)
+			Tile.MouseButton1Click:Connect(function()
+				ApplyFace(Entry)
+			end)
+
+			task.spawn(function()
+				local Texture = GetTexture(Entry.Id)
+				if Picture.Parent then
+					Picture.Image = Texture or ("rbxthumb://type=Asset&id=" .. Key .. "&w=150&h=150")
+				end
+			end)
+		end
+	end
+
+	Track(Search:GetPropertyChangedSignal("Text"):Connect(function()
+		Page = 1
+		RebuildFaces()
+	end))
+	Track(FavButton.MouseButton1Click:Connect(function()
+		FavOnly = not FavOnly
+		Page = 1
+		FavButton.Text = FavOnly and "All faces" or "Favorites"
+		RebuildFaces()
+	end))
+	Track(PrevButton.MouseButton1Click:Connect(function()
+		Page -= 1
+		RebuildFaces()
+	end))
+	Track(NextButton.MouseButton1Click:Connect(function()
+		Page += 1
+		RebuildFaces()
+	end))
+	Track(ResetButton.MouseButton1Click:Connect(function()
+		State.FaceTexture, State.FaceId = nil, nil
+		State.DamagedFaceTexture, State.DamagedFaceId = nil, nil
+		State.DeadFaceTexture, State.DeadFaceId = nil, nil
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			pcall(function()
+				ClearLock(NPC)
+				RestoreFace(NPC)
+				RefreshLock(NPC)
+			end)
+		end
+		RebuildFaces()
+		ShowToast("Original faces restored", Theme.Accent1)
+	end))
+
+	-- Load the full classic face list (cached after the first run)
+	task.spawn(function()
+		local List = ReadJson(LIST_FILE)
+		if not List then
+			local Raw = Download(REPO .. "classic-faces.json")
+			local Ok, Data = pcall(function()
+				return HttpService:JSONDecode(Raw)
+			end)
+			if Ok and type(Data) == "table" then
+				List = {}
+				for _, Item in ipairs(Data) do
+					if Item.id and Item.name then
+						table.insert(List, { Id = Item.id, Name = Item.name })
+					end
+				end
+				pcall(function()
+					writefile(LIST_FILE, HttpService:JSONEncode(List))
+				end)
+			end
+		end
+		if List and #List > 0 then
+			Faces, FullList = List, true
+			SortFaces()
+			if FacesPage.Parent then
+				RebuildFaces()
+			end
+		end
+	end)
+
+	RebuildFaces()
+end
+
+--------------------------------------------------------------------
+-- COSMETIC HANDLES TAB
+--------------------------------------------------------------------
+SectionLabel(HandlesPage, "ACCESSORY HANDLE APPEARANCE", 12)
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 42),
+	Position = UDim2.fromOffset(14, 30),
+	BackgroundTransparency = 1,
+	Text = "Change the mesh and texture on existing decorative Accessory Handles. "
+		.. "Arm attachments and welds are preserved. Tool Handles are not modified.",
+	Font = Enum.Font.Gotham,
+	TextSize = 11,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextColor3 = Theme.SubText,
+	Parent = HandlesPage,
+})
+
+local function MakeHandleInput(LabelText, Placeholder, Y)
+	Create("TextLabel", {
+		Size = UDim2.new(1, -28, 0, 16),
+		Position = UDim2.fromOffset(14, Y),
+		BackgroundTransparency = 1,
+		Text = LabelText,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text,
+		Parent = HandlesPage,
+	})
+
+	local Frame = Create("Frame", {
+		Size = UDim2.new(1, -24, 0, 38),
+		Position = UDim2.fromOffset(12, Y + 18),
+		BackgroundColor3 = Theme.Card,
+		Parent = HandlesPage,
+	}, { Corner(9) })
+
+	local Stroke = Create("UIStroke", {
+		Color = Theme.Accent1,
+		Thickness = 1.2,
+		Transparency = 0.82,
+		Parent = Frame,
+	})
+
+	local Box = Create("TextBox", {
+		Size = UDim2.new(1, -20, 1, 0),
+		Position = UDim2.fromOffset(10, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		PlaceholderText = Placeholder,
+		PlaceholderColor3 = Theme.SubText,
+		ClearTextOnFocus = false,
 		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text,
+		Parent = Frame,
+	})
+
+	Track(Box.Focused:Connect(function()
+		Tween(Stroke, 0.15, { Transparency = 0.15 })
+	end))
+	Track(Box.FocusLost:Connect(function()
+		Tween(Stroke, 0.15, { Transparency = 0.82 })
+	end))
+
+	return Box
+end
+
+local HandleMeshBox = MakeHandleInput("MESH ID", "Numeric asset ID or rbxassetid://...", 86)
+local HandleTextureBox = MakeHandleInput("TEXTURE ID", "Numeric asset ID or rbxassetid://...", 154)
+
+local HandleApplyButton = MakeButton(
+	HandlesPage,
+	"Apply to NPCs",
+	UDim2.fromOffset(12, 226),
+	UDim2.new(1, -24, 0, 38),
+	true
+)
+
+local HandleResetButton = MakeButton(
+	HandlesPage,
+	"Reset Handle appearance",
+	UDim2.fromOffset(12, 272),
+	UDim2.new(1, -24, 0, 36),
+	false
+)
+
+local HandleStatus = Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 48),
+	Position = UDim2.fromOffset(14, 320),
+	BackgroundTransparency = 1,
+	Text = "Edits existing Accessory.Handle objects on NPCs in FriendlyFolder.",
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextColor3 = Theme.SubText,
+	Parent = HandlesPage,
+})
+
+Track(HandleApplyButton.MouseButton1Click:Connect(function()
+	local MeshText = HandleMeshBox.Text:match("^%s*(.-)%s*$")
+	local TextureText = HandleTextureBox.Text:match("^%s*(.-)%s*$")
+
+	if MeshText ~= "" and not NormalizeAssetContent(MeshText) then
+		ShowToast("Invalid mesh ID or Roblox asset URL", Theme.Bad)
+		return
+	end
+	if TextureText ~= "" and not NormalizeAssetContent(TextureText) then
+		ShowToast("Invalid texture ID or Roblox asset URL", Theme.Bad)
+		return
+	end
+	if MeshText == "" and TextureText == "" then
+		ShowToast("Enter a mesh ID, texture ID, or both", Theme.Warn)
+		return
+	end
+
+	State.HandleMeshId = MeshText ~= "" and MeshText or nil
+	State.HandleTextureId = TextureText ~= "" and TextureText or nil
+
+	local Count = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		if NPC:IsA("Model") then
+			local Ok, Edited = pcall(ApplyHandleOverrides, NPC)
+			if Ok then
+				Count += Edited or 0
+			end
+		end
+	end
+
+	HandleStatus.Text = string.format("Updated %d existing decorative Handle(s).", Count)
+	ShowToast(string.format("Updated %d decorative Handle(s)", Count), Theme.Accent2)
+end))
+
+Track(HandleResetButton.MouseButton1Click:Connect(function()
+	State.HandleMeshId = nil
+	State.HandleTextureId = nil
+	HandleMeshBox.Text = ""
+	HandleTextureBox.Text = ""
+
+	local Count = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		if NPC:IsA("Model") then
+			local Ok, Edited = pcall(ApplyHandleOverrides, NPC)
+			if Ok then
+				Count += Edited or 0
+			end
+		end
+	end
+
+	HandleStatus.Text = "Restored the original mesh and texture on the current decorative Handles."
+	ShowToast(string.format("Reset %d decorative Handle(s)", Count), Theme.Good)
+end))
+
+--------------------------------------------------------------------
+-- TOOLS TAB
+--------------------------------------------------------------------
+SectionLabel(ToolsPage, "OPTIONS", 12)
+
+MakeToggle("Lock appearance (anti-revert)", 30, State.Lock, function(Value)
+	State.Lock = Value
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		pcall(RefreshLock, NPC)
+	end
+	ShowToast(Value and "Lock on - colors & faces can't be reverted" or "Lock off")
+end, ToolsPage)
+
+MakeToggle("Hide accessories", 72, State.NoAccessories, function(Value)
+	State.NoAccessories = Value
+	if State.Current then
+		ApplyToAll()
+	end
+	ShowToast(Value and "Accessories hidden" or "Accessories shown")
+end, ToolsPage)
+
+SectionLabel(ToolsPage, "SKIN TONE OVERRIDE", 118)
+
+local SkinTones = {
+	false,
+	Color3.fromRGB(255, 219, 172),
+	Color3.fromRGB(241, 194, 125),
+	Color3.fromRGB(224, 172, 105),
+	Color3.fromRGB(198, 134, 66),
+	Color3.fromRGB(141, 85, 36),
+	Color3.fromRGB(92, 58, 30),
+	Color3.fromRGB(248, 217, 109),
+	Color3.fromRGB(163, 162, 165),
+}
+
+local SwatchRow = Create("Frame", {
+	Size = UDim2.new(1, -24, 0, 32),
+	Position = UDim2.fromOffset(12, 136),
+	BackgroundTransparency = 1,
+	Parent = ToolsPage,
+}, {
+	Create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local Swatches = {}
+
+function UpdateSwatches()
+	for _, Swatch in ipairs(Swatches) do
+		local Active
+		if Swatch.Color == nil then
+			Active = State.Skin == nil
+		else
+			Active = State.Skin ~= nil and State.Skin == Swatch.Color
+		end
+		Tween(Swatch.Stroke, 0.2, { Transparency = Active and 0 or 0.85 })
+	end
+end
+
+local function ApplySkin(Color)
+	State.Skin = Color
+
+	local Count = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		local Ok = pcall(function()
+			Snapshot(NPC)
+			if Color == nil and State.Current then
+				ApplyAppearanceReliable(NPC, State.Current.Model, 3)
+			else
+				if Color == nil then
+					RestoreNPC(NPC)
+				end
+				RefreshLock(NPC)
+			end
+		end)
+		if Ok then
+			Count += 1
+		end
+	end
+
+	UpdateSwatches()
+	ShowToast(Color and string.format("Skin tone applied to %d NPC(s)", Count) or "Skin tone override off")
+end
+
+for Index, Tone in ipairs(SkinTones) do
+	local Color = Tone or nil
+	local Button = Create("TextButton", {
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundColor3 = Color or Theme.Card,
+		Text = Color and "" or "Off",
+		Font = Enum.Font.GothamBold,
 		TextSize = 10,
 		TextColor3 = Theme.SubText,
-		Text = "Connecting to Roblox catalog...",
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Parent = AccessoriesPage,
+		AutoButtonColor = false,
+		LayoutOrder = Index,
+		Parent = SwatchRow,
+	}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+
+	local Stroke = Create("UIStroke", {
+		Color = Color3.new(1, 1, 1),
+		Thickness = 2,
+		Transparency = 0.85,
+		Parent = Button,
+	})
+
+	table.insert(Swatches, { Color = Color, Stroke = Stroke })
+
+	Button.MouseButton1Click:Connect(function()
+		ApplySkin(Color)
+	end)
+end
+
+UpdateSwatches()
+
+SectionLabel(ToolsPage, "ACTIONS", 180)
+
+local RandomButton = MakeButton(ToolsPage, "Random Avatar", UDim2.fromOffset(12, 198), UDim2.new(0.5, -17, 0, 36), false)
+local ReapplyButton = MakeButton(ToolsPage, "Re-apply All", UDim2.new(0.5, 5, 0, 198), UDim2.new(0.5, -17, 0, 36), false)
+local UnloadButton = MakeButton(ToolsPage, "Unload Script", UDim2.fromOffset(12, 242), UDim2.new(1, -24, 0, 36), false)
+UnloadButton.TextColor3 = Theme.Bad
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 60),
+	Position = UDim2.fromOffset(14, 292),
+	BackgroundTransparency = 1,
+	Text = "Lock re-applies your colors and face the moment the game tries to change them, "
+		.. "so NPCs don't flick back to their original look. Random Avatar copies a "
+		.. "random Roblox account.",
+	Font = Enum.Font.Gotham,
+	TextSize = 11,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextColor3 = Theme.Muted,
+	Parent = ToolsPage,
+})
+
+local Rolling = false
+Track(RandomButton.MouseButton1Click:Connect(function()
+	if State.Busy or Rolling then
+		return
+	end
+	Rolling = true
+	ShowToast("Finding a random avatar...")
+
+	task.spawn(function()
+		-- any Roblox account; math.random(1, 3e9) overflows, so use the float form
+		local Found
+		for _ = 1, 25 do
+			local UserId = math.floor(1 + math.random() * 7.5e9)
+			local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, UserId)
+			if Ok and Name then
+				Found = { UserId, Name }
+				break
+			end
+		end
+		Rolling = false
+
+		if Found then
+			UsernameBox.Text = Found[2]
+			RunApply(nil, Found[1], Found[2])
+		else
+			ShowToast("Couldn't find one, tap again", Theme.Bad)
+		end
+	end)
+end))
+
+Track(ReapplyButton.MouseButton1Click:Connect(function()
+	local Count = 0
+	if State.Current then
+		Count = ApplyToAll()
+	else
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			local Ok = pcall(function()
+				Snapshot(NPC)
+				RefreshLock(NPC)
+			end)
+			if Ok then
+				Count += 1
+			end
+		end
+	end
+	ShowToast(string.format("\u{21BA}  Re-applied to %d NPC(s)", Count), Theme.Accent2)
+end))
+
+Track(UnloadButton.MouseButton1Click:Connect(function()
+	Env.NPCAvatarChangerCleanup()
+end))
+
+-- Minimize / close / hotkey
+local Minimized = false
+Track(MinimizeButton.MouseButton1Click:Connect(function()
+	Minimized = not Minimized
+	if Minimized then
+		ContentHidden = true
+		ApplyTabVisibility()
+		Tween(Main, 0.25, { Size = UDim2.fromOffset(WIDTH, TITLE_H) }, Enum.EasingStyle.Quint)
+	else
+		Tween(Main, 0.3, { Size = UDim2.fromOffset(WIDTH, HEIGHT) }, Enum.EasingStyle.Quint)
+		task.delay(0.12, function()
+			ContentHidden = false
+			ApplyTabVisibility()
+		end)
+	end
+end))
+
+local function Unload()
+	for NPC in pairs(Locks) do
+		ClearLock(NPC)
+	end
+	for _, Connection in ipairs(Connections) do
+		pcall(function()
+			Connection:Disconnect()
+		end)
+	end
+	table.clear(Connections)
+	if Gui then
+		Gui:Destroy()
+	end
+	Env.NPCAvatarChangerCleanup = nil
+end
+
+Env.NPCAvatarChangerCleanup = Unload
+
+Track(CloseButton.MouseButton1Click:Connect(function()
+	local Closing = Tween(Main.OpenScale, 0.2, { Scale = 0.85 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	Closing.Completed:Wait()
+	Unload()
+end))
+
+Track(UserInputService.InputBegan:Connect(function(Input, Processed)
+	if Processed then
+		return
+	end
+	if Input.KeyCode == Config.ToggleKey then
+		Main.Visible = not Main.Visible
+	end
+end))
+
+--------------------------------------------------------------------
+-- NPC FOLDER WATCHERS
+--------------------------------------------------------------------
+Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
+	UpdateFooter()
+	if State.AutoApply and State.Current then
+		task.spawn(function()
+			ApplyAppearanceReliable(NPC, State.Current.Model, 3)
+		end)
+	elseif State.AutoApply and (State.Skin or State.FaceTexture or State.HandleMeshId or State.HandleTextureId) then
+		task.spawn(function()
+			NPC:WaitForChild("Head", 5)
+			pcall(function()
+				Snapshot(NPC)
+				RefreshLock(NPC)
+				ApplyHandleOverrides(NPC)
+			end)
+		end)
+	end
+end))
+
+Track(FriendlyFolder.ChildRemoved:Connect(UpdateFooter))
+
+--------------------------------------------------------------------
+-- STARTUP
+--------------------------------------------------------------------
+UpdateFooter()
+RebuildHistory()
+Tween(Main.OpenScale, 0.45, { Scale = FitScale }, Enum.EasingStyle.Back)
+
+if Camera then
+	Track(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		FitScale = ComputeFit()
+		Main.OpenScale.Scale = FitScale
+	end))
+end
+
+--------------------------------------------------------------------
+-- V5 FEATURES: Tool Changer, Size, Effects, Name Tags
+--------------------------------------------------------------------
+xpcall(function()
+	local Features = { Scale = 1, Effect = "Off", Gear = nil, EmptyHands = false,
+		Tags = false, TagText = "", TagColor = Theme.Ice, Rainbow = false }
+	local BaseScale = setmetatable({}, { __mode = "k" })
+	local ToolSwaps = setmetatable({}, { __mode = "k" }) -- NPC -> { Added, Hidden }
+
+	local function EachNPC(Callback)
+		local Count = 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") then
+				local Ok, Result = pcall(Callback, NPC)
+				if Ok and Result ~= false then
+					Count += 1
+				end
+			end
+		end
+		return Count
+	end
+
+	local function Title(Page, Text, Sub)
+		SectionLabel(Page, Text, 8)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -28, 0, 30),
+			Position = UDim2.fromOffset(14, 24),
+			BackgroundTransparency = 1,
+			Text = Sub,
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Theme.SubText,
+			Parent = Page,
+		})
+	end
+
+	local function Input(Page, Placeholder, Position, Size)
+		local Box = Create("TextBox", {
+			Size = Size,
+			Position = Position,
+			BackgroundColor3 = Theme.Card,
+			Text = "",
+			PlaceholderText = Placeholder,
+			PlaceholderColor3 = Theme.Muted,
+			ClearTextOnFocus = false,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Theme.Text,
+			Parent = Page,
+		}, {
+			Corner(10),
+			Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+		})
+		local Stroke = Create("UIStroke", {
+			Color = Theme.Accent1,
+			Thickness = 1.5,
+			Transparency = 0.85,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Parent = Box,
+		})
+		Track(Box.Focused:Connect(function()
+			Tween(Stroke, 0.15, { Transparency = 0.1 })
+		end))
+		Track(Box.FocusLost:Connect(function()
+			Tween(Stroke, 0.15, { Transparency = 0.85 })
+		end))
+		return Box
+	end
+
+	---------------- SIZE ----------------
+	-- Appearance code must run at the NPC's normal scale
+	local function AtBaseScale(NPC, Callback, ...)
+		local Base = BaseScale[NPC]
+		if not Base then
+			return Callback(NPC, ...)
+		end
+		local Now = NPC:GetScale()
+		NPC:ScaleTo(Base)
+		local Ok, Result = pcall(Callback, NPC, ...)
+		NPC:ScaleTo(Now)
+		if not Ok then
+			error(Result, 0)
+		end
+		return Result
+	end
+	local OldApply, OldRestore = ApplyAppearance, RestoreNPC
+	ApplyAppearance = function(NPC, Appearance)
+		return AtBaseScale(NPC, OldApply, Appearance)
+	end
+	RestoreNPC = function(NPC)
+		return AtBaseScale(NPC, OldRestore)
+	end
+
+	local function ResizeNPC(NPC)
+		Snapshot(NPC)
+		BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
+		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
+	end
+
+	local SizePage = TabPages.Size
+	Title(SizePage, "NPC SIZE", "Resize every friendly NPC. Only you see it.")
+	local SizeLabel = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 60),
+		Position = UDim2.fromOffset(12, 62),
+		BackgroundColor3 = Theme.Card,
+		Text = "1.0x",
+		Font = Enum.Font.FredokaOne,
+		TextSize = 34,
+		TextColor3 = Theme.Ice,
+		Parent = SizePage,
+	}, { Corner(14) })
+
+	local function SetSize(Value)
+		Features.Scale = math.clamp(math.floor(Value * 100 + 0.5) / 100, 0.3, 6)
+		SizeLabel.Text = Features.Scale .. "x"
+		local Count = EachNPC(ResizeNPC)
+		ShowToast(string.format("Size %sx on %d NPC(s)", tostring(Features.Scale), Count), Theme.Good)
+	end
+
+	local Sizes = { { "Tiny", 0.5 }, { "Small", 0.75 }, { "Normal", 1 }, { "Big", 1.5 }, { "Giant", 2.5 }, { "Titan", 4 } }
+	for Index, Item in ipairs(Sizes) do
+		local X = (Index - 1) % 2
+		local Y = math.floor((Index - 1) / 2)
+		local Button = MakeButton(SizePage, Item[1] .. "  " .. Item[2] .. "x",
+			UDim2.new(X * 0.5, X == 0 and 12 or 4, 0, 134 + Y * 48), UDim2.new(0.5, -16, 0, 40), false)
+		Track(Button.MouseButton1Click:Connect(function()
+			SetSize(Item[2])
+		end))
+	end
+	local Smaller = MakeButton(SizePage, "- 0.1", UDim2.fromOffset(12, 290), UDim2.new(0.5, -16, 0, 40), true)
+	local Larger = MakeButton(SizePage, "+ 0.1", UDim2.new(0.5, 4, 0, 290), UDim2.new(0.5, -16, 0, 40), true)
+	Track(Smaller.MouseButton1Click:Connect(function()
+		SetSize(Features.Scale - 0.1)
+	end))
+	Track(Larger.MouseButton1Click:Connect(function()
+		SetSize(Features.Scale + 0.1)
+	end))
+
+	---------------- EFFECTS ----------------
+	local function ClearEffect(NPC)
+		for _, Object in ipairs(NPC:GetDescendants()) do
+			if Object.Name == "FrostFX" then
+				Object:Destroy()
+			end
+		end
+	end
+
+	local function Emitter(Parent, Color, Speed, Rate, Gravity, Size)
+		local Effect = Instance.new("ParticleEmitter")
+		Effect.Name = "FrostFX"
+		Effect.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		Effect.Color = ColorSequence.new(Color)
+		Effect.Size = NumberSequence.new(Size, 0)
+		Effect.Speed = NumberRange.new(Speed)
+		Effect.Rate = Rate
+		Effect.Lifetime = NumberRange.new(1, 2)
+		Effect.SpreadAngle = Vector2.new(180, 180)
+		Effect.Acceleration = Vector3.new(0, Gravity, 0)
+		Effect.LightEmission = 0.8
+		Effect.Parent = Parent
+	end
+
+	local function AddEffect(NPC)
+		ClearEffect(NPC)
+		local Root = NPC:FindFirstChild("HumanoidRootPart") or NPC:FindFirstChild("Torso")
+		local Name = Features.Effect
+		if Name == "Off" or not Root then
+			return
+		end
+		if Name == "Snowfall" then
+			local Head = NPC:FindFirstChild("Head") or Root
+			Emitter(Head, Color3.new(1, 1, 1), 2, 25, -5, 0.4)
+		elseif Name == "Sparkles" then
+			Emitter(Root, Theme.Warn, 3, 20, 0, 0.6)
+		elseif Name == "Frost Aura" then
+			Emitter(Root, Theme.Accent1, 1, 40, 3, 1.2)
+		elseif Name == "Blue Fire" then
+			local Fire = Instance.new("Fire")
+			Fire.Name = "FrostFX"
+			Fire.Color = Theme.Accent1
+			Fire.SecondaryColor = Theme.Accent2
+			Fire.Parent = Root
+		else
+			local Glow = Instance.new("Highlight")
+			Glow.Name = "FrostFX"
+			Glow.FillColor = Theme.Accent1
+			Glow.FillTransparency = 0.75
+			Glow.OutlineColor = Theme.Ice
+			Glow.DepthMode = Enum.HighlightDepthMode.Occluded
+			Glow:SetAttribute("Rainbow", Name == "Rainbow Glow")
+			Glow.Parent = NPC
+		end
+	end
+
+	local EffectsPage = TabPages.Effects
+	Title(EffectsPage, "AURA EFFECTS", "Pick one aura for all friendly NPCs.")
+	local Effects = { "Snowfall", "Sparkles", "Frost Aura", "Blue Fire", "Ice Glow", "Rainbow Glow", "Off" }
+	for Index, Name in ipairs(Effects) do
+		local Button = MakeButton(EffectsPage, Name, UDim2.fromOffset(12, 62 + (Index - 1) * 48),
+			UDim2.new(1, -24, 0, 40), Name == "Off")
+		Track(Button.MouseButton1Click:Connect(function()
+			Features.Effect = Name
+			local Count = EachNPC(AddEffect)
+			ShowToast(string.format("%s on %d NPC(s)", Name, Count), Theme.Good)
+		end))
+	end
+
+	---------------- NAME TAGS ----------------
+	local OldDisplay = setmetatable({}, { __mode = "k" })
+	local TagWatchers = setmetatable({}, { __mode = "k" })
+
+	local function ClearTag(NPC)
+		local Watchers = TagWatchers[NPC]
+		if Watchers then
+			for _, Connection in ipairs(Watchers) do
+				pcall(function() Connection:Disconnect() end)
+			end
+			TagWatchers[NPC] = nil
+		end
+		for _, Object in ipairs(NPC:GetDescendants()) do
+			if Object.Name == "FrostTag" and Object:IsA("BillboardGui") then
+				Object:Destroy()
+			end
+		end
+		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+		if Humanoid and OldDisplay[Humanoid] then
+			Humanoid.DisplayDistanceType = OldDisplay[Humanoid]
+			OldDisplay[Humanoid] = nil
+		end
+	end
+
+	local function AddTag(NPC)
+		ClearTag(NPC)
+		local Head = NPC:FindFirstChild("Head")
+		if not Features.Tags then
+			return
+		end
+		if not (Head and Head:IsA("BasePart")) then
+			-- Keep a lightweight watcher alive while the NPC is between heads.
+			local Watchers = {}
+			TagWatchers[NPC] = Watchers
+			table.insert(Watchers, NPC.ChildAdded:Connect(function(Child)
+				if Child.Name == "Head" or Child:IsA("Humanoid") then
+					task.defer(AddTag, NPC)
+				end
+			end))
+			table.insert(Watchers, NPC.ChildRemoved:Connect(function(Child)
+				if Child.Name == "Head" or Child:IsA("Humanoid") then
+					task.defer(AddTag, NPC)
+				end
+			end))
+			return
+		end
+		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+		if Humanoid then
+			if OldDisplay[Humanoid] == nil then
+				OldDisplay[Humanoid] = Humanoid.DisplayDistanceType
+			end
+			Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+		local Text = Features.TagText
+		if Text == "" then
+			Text = State.Current and ("@" .. State.Current.Name) or NPC.Name
+		end
+		local Tag = Create("BillboardGui", {
+			Name = "FrostTag",
+			Adornee = Head,
+			Size = UDim2.fromOffset(180, 30),
+			StudsOffset = Vector3.new(0, Head.Size.Y * 0.5 + 0.65, 0),
+			MaxDistance = 120,
+			AlwaysOnTop = false,
+			LightInfluence = 0,
+			Parent = Head,
+		}, {
+			Create("TextLabel", {
+				Name = "TagText",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = Text,
+				Font = Enum.Font.FredokaOne,
+				TextScaled = true,
+				TextColor3 = Features.TagColor,
+				TextStrokeTransparency = 0.2,
+				TextStrokeColor3 = Color3.new(0, 0, 0),
+			}, {
+				Create("UITextSizeConstraint", { MinTextSize = 10, MaxTextSize = 18 }),
+			}),
+		})
+
+		local Watchers = {}
+		TagWatchers[NPC] = Watchers
+		local function RefreshHead()
+			if not NPC.Parent then return end
+			task.defer(function()
+				if NPC.Parent then AddTag(NPC) end
+			end)
+		end
+		table.insert(Watchers, NPC.ChildAdded:Connect(function(Child)
+			if Child.Name == "Head" or Child:IsA("Humanoid") then
+				RefreshHead()
+			end
+		end))
+		table.insert(Watchers, NPC.ChildRemoved:Connect(function(Child)
+			if Child == Head or Child == Humanoid then
+				RefreshHead()
+			end
+		end))
+		table.insert(Watchers, Head:GetPropertyChangedSignal("Size"):Connect(function()
+			if Tag.Parent == Head then
+				Tag.StudsOffset = Vector3.new(0, Head.Size.Y * 0.5 + 0.65, 0)
+			end
+		end))
+	end
+
+	local TagsPage = TabPages.Tags
+	Title(TagsPage, "NAME TAGS", "Floating names above NPCs. Leave the box empty to use the avatar's username.")
+	MakeToggle("Show name tags", 62, false, function(Value)
+		Features.Tags = Value
+		EachNPC(AddTag)
+	end, TagsPage)
+	MakeToggle("Rainbow text", 104, false, function(Value)
+		Features.Rainbow = Value
+		EachNPC(AddTag)
+	end, TagsPage)
+	local TagBox = Input(TagsPage, "Custom name", UDim2.fromOffset(12, 150), UDim2.new(1, -24, 0, 38))
+	Track(TagBox.FocusLost:Connect(function()
+		Features.TagText = TagBox.Text:sub(1, 30)
+		EachNPC(AddTag)
+	end))
+	SectionLabel(TagsPage, "TEXT COLOR", 200)
+	local Colors = { Theme.Ice, Color3.new(1, 1, 1), Theme.Accent1, Theme.Good, Theme.Warn, Theme.Bad, Color3.fromRGB(196, 140, 255), Color3.fromRGB(255, 150, 215) }
+	for Index, Color in ipairs(Colors) do
+		local Swatch = Create("TextButton", {
+			Size = UDim2.fromOffset(36, 36),
+			Position = UDim2.fromOffset(12 + (Index - 1) * 45, 218),
+			BackgroundColor3 = Color,
+			Text = "",
+			Parent = TagsPage,
+		}, { Corner(18) })
+		Track(Swatch.MouseButton1Click:Connect(function()
+			Features.TagColor = Color
+			EachNPC(AddTag)
+		end))
+	end
+
+	---------------- TOOL CHANGER ----------------
+	-- The new gear takes the EXACT CFrame (position + rotation) of the Handle it
+	-- replaces, is welded to that Handle so it follows every animation, and the
+	-- whole old weapon is hidden. A watchdog re-applies it if the game re-equips.
+	Features.CopyHandle = true
+	Features.GearRot = CFrame.new()
+	Features.GearOffset = Vector3.zero
+	Features.GearSize = 1
+
+	local GearNoticeAt = setmetatable({}, { __mode = "k" })
+	local function NotifyGear(NPC, Message, Color, Cooldown)
+		local Now = os.clock()
+		if NPC and Now - (GearNoticeAt[NPC] or 0) < (Cooldown or 4) then
+			return
+		end
+		if NPC then GearNoticeAt[NPC] = Now end
+		local Text = "Tool Changer" .. (NPC and " • " .. NPC.Name or "") .. ": " .. Message
+		task.spawn(function()
+			for Attempt = 1, 4 do
+				local Ok = pcall(function()
+					StarterGui:SetCore("SendNotification", {
+						Title = "Frosted NPC Avatar Changer",
+						Text = Text:sub(1, 240),
+						Duration = 5,
+					})
+				end)
+				if Ok then return end
+				task.wait(0.45)
+			end
+			warn("[Tool Changer] " .. Text)
+		end)
+	end
+
+	local function RestoreTools(NPC)
+		local Swap = ToolSwaps[NPC]
+		if not Swap then
+			return false
+		end
+		for _, Object in ipairs(Swap.Added) do
+			pcall(function()
+				Object:Destroy()
+			end)
+		end
+		for Object, Old in pairs(Swap.Hidden) do
+			pcall(function()
+				if type(Old) == "boolean" then
+					Object.Enabled = Old
+				else
+					Object.Transparency = Old
+				end
+			end)
+		end
+		ToolSwaps[NPC] = nil
+		return true
+	end
+
+	-- Real arm / hand parts only ("Handle" must NOT count as a hand)
+	local function IsArm(Part)
+		if not Part then
+			return false
+		end
+		local Name = Part.Name
+		return Name == "Left Arm" or Name == "Right Arm" or Name == "LeftHand" or Name == "RightHand"
+			or Name:find("^Left.*Arm$") ~= nil or Name:find("^Right.*Arm$") ~= nil
+	end
+
+	local BodyParts = {}
+	for _, Name in ipairs({
+		"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart",
+		"UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+		"RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg",
+		"LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+	}) do
+		BodyParts[Name] = true
+	end
+
+	local function HasGripAttachment(Handle)
+		for _, Child in ipairs(Handle:GetChildren()) do
+			if Child:IsA("Attachment") and Child.Name:find("Grip") then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- Handles inside Tools, jointed to an arm / hand, or accessories held in a grip
+	local function FindHandles(NPC)
+		local Found, ArmJointed = {}, {}
+		for _, Joint in ipairs(NPC:GetDescendants()) do
+			if Joint:IsA("JointInstance") or Joint:IsA("WeldConstraint") then
+				local A, B = Joint.Part0, Joint.Part1
+				if IsArm(A) and B then
+					ArmJointed[B] = true
+				end
+				if IsArm(B) and A then
+					ArmJointed[A] = true
+				end
+			end
+		end
+		for _, Object in ipairs(NPC:GetDescendants()) do
+			if Object:IsA("BasePart") and Object.Name == "Handle" and not Object:FindFirstAncestor("FrostTool") then
+				local Tool = Object:FindFirstAncestorOfClass("Tool")
+				if Tool then
+					table.insert(Found, Object)
+				elseif Object:FindFirstAncestorOfClass("Accessory") then
+					-- cosmetic accessories (hats, shoulder pads) are left alone
+					if HasGripAttachment(Object) then
+						table.insert(Found, Object)
+					end
+				elseif ArmJointed[Object] or IsArm(Object.Parent) then
+					table.insert(Found, Object)
+				end
+			end
+		end
+		return Found
+	end
+
+	-- Every part / decal of the old weapon, so none of it is left visible
+	local function OldWeapon(NPC, Handle, Tool)
+		local Set, List = {}, {}
+		local function Add(Object)
+			if not Set[Object] and not Object:FindFirstAncestor("FrostTool") then
+				Set[Object] = true
+				if Object:IsA("BasePart") or Object:IsA("Decal") or Object:IsA("ParticleEmitter")
+					or Object:IsA("Trail") or Object:IsA("Beam") or Object:IsA("Light")
+					or Object:IsA("Fire") or Object:IsA("Smoke") or Object:IsA("Sparkles") then
+					table.insert(List, Object)
+				end
+			end
+		end
+
+		if Tool then
+			for _, Object in ipairs(Tool:GetDescendants()) do
+				Add(Object)
+			end
+		else
+			local Queue, Seen = { Handle }, { [Handle] = true }
+			while #Queue > 0 do
+				local Part = table.remove(Queue)
+				Add(Part)
+				for _, Child in ipairs(Part:GetDescendants()) do
+					Add(Child)
+				end
+				local Ok, Joints = pcall(function()
+					return Part:GetJoints()
+				end)
+				for _, Joint in ipairs(Ok and Joints or {}) do
+					local Ok2, A, B = pcall(function()
+						return Joint.Part0, Joint.Part1
+					end)
+					if Ok2 then
+						local Other = A == Part and B or A
+						if Other and Other ~= Part and not Seen[Other] and Other:IsA("BasePart")
+							and Other:IsDescendantOf(NPC) and not BodyParts[Other.Name]
+							and not IsArm(Other) and #List < 80 then
+							Seen[Other] = true
+							table.insert(Queue, Other)
+						end
+					end
+				end
+			end
+		end
+		Add(Handle)
+		return List
+	end
+
+	local Templates = {}
+	local function LoadGear(Id)
+		if Templates[Id] then
+			return Templates[Id]
+		end
+		local Ok, Objects = pcall(function()
+			return game:GetObjects("rbxassetid://" .. Id)
+		end)
+		if not Ok or type(Objects) ~= "table" then
+			return nil
+		end
+		for _, Object in ipairs(Objects) do
+			local Handle = Object:FindFirstChild("Handle", true)
+			if Handle and Handle:IsA("BasePart") then
+				local Tool = Object:IsA("Tool") and Object or Object:FindFirstChildWhichIsA("Tool", true)
+				local Parts = {}
+				for _, Part in ipairs(Object:GetDescendants()) do
+					if Part:IsA("BasePart") and Part ~= Handle then
+						table.insert(Parts, { Part = Part, Offset = Handle.CFrame:ToObjectSpace(Part.CFrame) })
+					end
+				end
+				local Grip = Tool and Tool.Grip or CFrame.new()
+				-- Prefer a real grip attachment when the catalog asset provides one.
+				-- Tool.Grip remains the fallback for classic gear without attachments.
+				local GripAttachment
+				for _, Child in ipairs(Handle:GetDescendants()) do
+					if Child:IsA("Attachment") and Child.Name:lower():find("grip") then
+						if not GripAttachment or Child.Name == "RightGripAttachment"
+							or Child.Name == "GripAttachment" then
+							GripAttachment = Child
+						end
+						if Child.Name == "RightGripAttachment" then
+							break
+						end
+					end
+				end
+				if GripAttachment then
+					Grip = Handle.CFrame:ToObjectSpace(GripAttachment.WorldCFrame)
+				end
+				Templates[Id] = {
+					Handle = Handle,
+					Parts = Parts,
+					Grip = Grip,
+					GripSource = GripAttachment and "attachment" or (Tool and "tool" or "default"),
+				}
+				return Templates[Id]
+			end
+		end
+		return nil
+	end
+
+	local function Clean(Source)
+		Source.Archivable = true
+		local Part = Source:Clone()
+		for _, Child in ipairs(Part:GetDescendants()) do
+			if Child:IsA("LuaSourceContainer") or Child:IsA("JointInstance") or Child:IsA("WeldConstraint")
+				or Child:IsA("Sound") or Child:IsA("TouchTransmitter") or Child:IsA("BasePart") then
+				Child:Destroy()
+			end
+		end
+		Part.Anchored = false
+		Part.CanCollide = false
+		Part.CanTouch = false
+		Part.CanQuery = false
+		Part.Massless = true
+		return Part
+	end
+
+	-- Builds the gear at Target, scales it around its Handle, then welds every
+	-- piece to Anchor (welds are made last, once everything is in place)
+	local function Attach(Template, Anchor, Target, Parent, Scale)
+		local Model = Instance.new("Model")
+		Model.Name = "FrostTool"
+
+		local Core = Clean(Template.Handle)
+		Core.Name = "Handle"
+		-- ScaleTo scales around the PrimaryPart's pivot. Cloned gear can carry a custom
+		-- PivotOffset, which would shift the scaled gear away from the grip point.
+		pcall(function()
+			Core.PivotOffset = CFrame.new()
+		end)
+		Core.CFrame = Target
+		Core.Parent = Model
+		Model.PrimaryPart = Core
+
+		local Pieces = { Core }
+		for _, Data in ipairs(Template.Parts) do
+			local Part = Clean(Data.Part)
+			Part.CFrame = Target * Data.Offset
+			Part.Parent = Model
+			table.insert(Pieces, Part)
+		end
+
+		Model:ScaleTo(Scale)
+		-- Exact replacement-handle dimensions: preserve the original Handle's
+		-- X/Y/Z size instead of only matching its longest side.
+		if Anchor.Name == "Handle" and Anchor:IsA("BasePart") then
+			Core.Size = Anchor.Size
+		end
+		Model.Parent = Parent
+
+		for _, Part in ipairs(Pieces) do
+			local Weld = Instance.new("WeldConstraint")
+			Weld.Name = "FrostWeld"
+			Weld.Part0 = Anchor
+			Weld.Part1 = Part
+			Weld.Parent = Part
+		end
+		return Model
+	end
+
+	-- longest side of what the handle looks like
+	local function Length(Part)
+		local Size = Part.Size
+		local Mesh = Part:FindFirstChildOfClass("SpecialMesh")
+		if Mesh and Mesh.MeshType ~= Enum.MeshType.FileMesh then
+			Size *= Mesh.Scale
+		end
+		return math.max(Size.X, Size.Y, Size.Z)
+	end
+
+	local function HandleFit(Handle)
+		local Template = Templates[Features.Gear]
+		local Scale = Length(Handle) / math.max(Length(Template.Handle), 0.05)
+		return math.clamp(Scale * Features.GearSize, 0.05, 20)
+	end
+
+	-- the arm / hand that is holding this handle
+	local function HoldingArm(NPC, Handle)
+		for _, Joint in ipairs(NPC:GetDescendants()) do
+			if Joint:IsA("JointInstance") or Joint:IsA("WeldConstraint") then
+				local A, B = Joint.Part0, Joint.Part1
+				if B == Handle and IsArm(A) then
+					return A
+				elseif A == Handle and IsArm(B) then
+					return B
+				end
+			end
+		end
+		if IsArm(Handle.Parent) then
+			return Handle.Parent
+		end
+		return NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
+	end
+
+	-- Exact frame the ORIGINAL tool is held at, read from the joint between the arm and
+	-- its Handle (Weld / Motor6D: Part0.CFrame * C0 == Part1.CFrame * C1). Unlike the
+	-- standard hand frame, this also matches NPCs that hold tools with custom grips.
+	local function OriginalHold(NPC, Handle)
+		-- 1) Read the actual arm-to-handle joint. This captures custom NPC grips.
+		for _, Joint in ipairs(NPC:GetDescendants()) do
+			if Joint:IsA("JointInstance") then
+				local A, B = Joint.Part0, Joint.Part1
+				if B == Handle and IsArm(A) then
+					return Handle.CFrame * Joint.C1, "joint"
+				elseif A == Handle and IsArm(B) then
+					return Handle.CFrame * Joint.C0, "joint"
+				end
+			end
+		end
+
+		-- 2) Match named grip attachments on the hand and old Handle.
+		local Arm = HoldingArm(NPC, Handle)
+		if Arm then
+			local Candidates = { "RightGripAttachment", "LeftGripAttachment", "GripAttachment" }
+			for _, Name in ipairs(Candidates) do
+				local HandlePoint = Handle:FindFirstChild(Name, true)
+				local HandPoint = Arm:FindFirstChild(Name, true)
+				if HandlePoint and HandlePoint:IsA("Attachment")
+					and HandPoint and HandPoint:IsA("Attachment") then
+					return HandPoint.WorldCFrame, "attachment"
+				end
+			end
+		end
+		return nil, "fallback"
+	end
+
+	-- where Roblox puts the grip when a tool is equipped normally
+	local function HandFrame(Arm)
+		local Side = Arm.Name:find("Left") and "Left" or "Right"
+		local Point = Arm:FindFirstChild(Side .. "GripAttachment")
+		if Point then
+			return Arm.CFrame * Point.CFrame
+		end
+		return Arm.CFrame * CFrame.new(0, -Arm.Size.Y / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+	end
+
+	local function GripAt(Value, Scale)
+		return Value.Rotation + Value.Position * Scale
+	end
+
+	-- Preserve the source gear's exact held orientation.
+	-- Some tools are intentionally upside-down or angled because of their original
+	-- Handle / joint position; a generic up-vector correction would flip those tools.
+	-- The replacement's catalog Grip is aligned to the original grip frame instead.
+	local function CorrectGearFacing(Hold, OriginalHandle, Template)
+		return Hold, false
+	end
+
+	-- Estimate the complete catalog gear bounds before touching the ally's current tool.
+	local function TemplateBounds(Template, Scale)
+		local Min = Vector3.new(math.huge, math.huge, math.huge)
+		local Max = Vector3.new(-math.huge, -math.huge, -math.huge)
+		local Sources = { { Part = Template.Handle, Offset = CFrame.new() } }
+		for _, Data in ipairs(Template.Parts) do
+			table.insert(Sources, Data)
+		end
+		for _, Data in ipairs(Sources) do
+			local Part, Offset = Data.Part, Data.Offset
+			local Half = Part.Size * Scale * 0.5
+			for X = -1, 1, 2 do
+				for Y = -1, 1, 2 do
+					for Z = -1, 1, 2 do
+						local ScaledOffset = CFrame.new(Offset.Position * Scale) * Offset.Rotation
+						local Point = ScaledOffset:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
+						Min = Vector3.new(math.min(Min.X, Point.X), math.min(Min.Y, Point.Y), math.min(Min.Z, Point.Z))
+						Max = Vector3.new(math.max(Max.X, Point.X), math.max(Max.Y, Point.Y), math.max(Max.Z, Point.Z))
+					end
+				end
+			end
+		end
+		return (Min + Max) * 0.5, Max - Min
+	end
+
+	-- A geometry-based quality score: compares the gear's overall size and center
+	-- against the actual ally arm/hand that will hold it. This is not image recognition.
+	local function ScoreArmFit(BoundsCenterWorld, BoundsSize, Arm)
+		if not Arm or not Arm:IsA("BasePart") then
+			return 70, "arm unavailable"
+		end
+		local ArmSize = Arm.Size
+		local GearLongest = math.max(BoundsSize.X, BoundsSize.Y, BoundsSize.Z)
+		local ArmLongest = math.max(ArmSize.X, ArmSize.Y, ArmSize.Z, 0.05)
+		local SizeRatio = GearLongest / ArmLongest
+		local SizeScore = math.clamp(100 - math.max(0, SizeRatio - 3) * 12, 25, 100)
+		local LocalCenter = Arm.CFrame:PointToObjectSpace(BoundsCenterWorld)
+		local Distance = LocalCenter.Magnitude
+		local Reach = ArmSize.Magnitude * 0.75 + BoundsSize.Magnitude * 0.5
+		local PositionScore = math.clamp(100 - math.max(0, Distance - Reach) * 30, 0, 100)
+		local Score = math.floor(SizeScore * 0.65 + PositionScore * 0.35 + 0.5)
+		local Grade = Score >= 85 and "excellent" or Score >= 65 and "good"
+			or Score >= 40 and "fair" or "poor"
+		return Score, Grade
+	end
+
+	-- hides one piece of the old weapon: parts / decals go invisible, effects switch off
+	local function HideOld(Swap, Object)
+		if Swap.Hidden[Object] ~= nil then
+			return
+		end
+		pcall(function()
+			if Object:IsA("BasePart") or Object:IsA("Decal") then
+				Swap.Hidden[Object] = Object.Transparency
+				Object.Transparency = 1
+			else
+				Swap.Hidden[Object] = Object.Enabled
+				Object.Enabled = false
+			end
+		end)
+	end
+
+	local function SwapTools(NPC, Silent)
+		RestoreTools(NPC)
+		local Template = Features.Gear and Templates[Features.Gear]
+		if not Template then
+			return false
+		end
+		Snapshot(NPC)
+
+		local Swap = { Added = {}, Hidden = {}, Seen = {}, Skipped = {}, Trackers = {}, Silent = Silent == true }
+		ToolSwaps[NPC] = Swap
+
+		local NPCScale = NPC:GetScale()
+		local Pose = CFrame.new(Features.GearOffset * NPCScale) * Features.GearRot
+		local Handles = FindHandles(NPC)
+		local Failed = 0
+
+		local function RegisterReplacement(Model, Anchor, Tool, Arm, FitScore)
+			if not Model or not Model.PrimaryPart then return end
+			table.insert(Swap.Added, Model)
+			local Core = Model.PrimaryPart
+			local Parts = {}
+			local ObjectChecks = {}
+			local VisualProperties = {
+				"Material", "Color", "Transparency", "Reflectance", "CastShadow",
+				"MeshId", "TextureID", "TextureId", "Scale", "Offset", "VertexColor",
+				"Face", "Enabled", "Texture", "Brightness", "LightEmission", "LightInfluence",
+				"Rate", "Lifetime", "Speed", "Size", "RotSpeed", "ZOffset",
+				"StudsPerTileU", "StudsPerTileV", "Color3",
+			}
+			for _, Object in ipairs(Model:GetDescendants()) do
+				local Snapshot = {
+					Object = Object,
+					Parent = Object.Parent,
+					Name = Object.Name,
+					ClassName = Object.ClassName,
+					Properties = {},
+				}
+				for _, Property in ipairs(VisualProperties) do
+					local Ok, Value = pcall(function() return Object[Property] end)
+					if Ok then Snapshot.Properties[Property] = Value end
+				end
+				if Object:IsA("Attachment") then
+					Snapshot.CFrame = Object.CFrame
+				elseif Object:IsA("BasePart") then
+					local Weld
+					for _, Child in ipairs(Object:GetChildren()) do
+						if Child:IsA("WeldConstraint") and Child.Part0 == Anchor and Child.Part1 == Object then
+							Weld = Child
+							break
+						end
+					end
+					table.insert(Parts, {
+						Part = Object,
+						Size = Object.Size,
+						Relative = Core.CFrame:ToObjectSpace(Object.CFrame),
+						Weld = Weld,
+					})
+				end
+				table.insert(ObjectChecks, Snapshot)
+			end
+			Swap.Trackers[Model] = {
+				Anchor = Anchor,
+				AnchorParent = Anchor.Parent,
+				ModelParent = Model.Parent,
+				AnchorSize = Anchor.Size,
+				ExpectedPivot = Anchor.CFrame:ToObjectSpace(Model:GetPivot()),
+				Core = Core,
+				CoreSize = Core.Size,
+				Parts = Parts,
+				ObjectChecks = ObjectChecks,
+				OriginalTool = Tool,
+				Arm = Arm,
+				NPC = NPC,
+				ArmSize = Arm and Arm.Size or nil,
+				FitScore = FitScore,
+			}
+		end
+
+		for _, Handle in ipairs(Handles) do
+			Swap.Seen[Handle] = true
+			local Tool = Handle:FindFirstAncestorOfClass("Tool")
+			local Scale = HandleFit(Handle)
+
+			-- Copy mode preserves the original Handle frame; grip mode aligns the
+			-- replacement's grip point with the original joint / attachment frame.
+			local Target = Handle.CFrame
+			local Arm = HoldingArm(NPC, Handle)
+			local LocalCenter, BoundsSize = TemplateBounds(Template, Scale)
+			if not Features.CopyHandle then
+				local Hold, HoldSource = OriginalHold(NPC, Handle)
+				if not Hold then
+					if Tool then
+						Hold = Handle.CFrame * GripAt(Tool.Grip, NPCScale)
+					elseif Arm then
+						Hold = HandFrame(Arm)
+					else
+						Hold = Handle.CFrame
+					end
+					HoldSource = "fallback"
+				end
+
+				-- The original tool's joint is the preferred reference, but some NPC
+				-- rigs have stale / unusual grip offsets. Compare it with the actual
+				-- hand grip frame and use the hand-aligned candidate only when its
+				-- geometry fit is clearly better. This preserves legitimate custom grips.
+				if Arm and HoldSource ~= "fallback" then
+					local HandHold = HandFrame(Arm)
+					local OriginalCandidate = CorrectGearFacing(Hold, Handle, Template)
+					local HandCandidate = CorrectGearFacing(HandHold, Handle, Template)
+					local OriginalTarget = OriginalCandidate * GripAt(Template.Grip, Scale):Inverse() * Pose
+					local HandTarget = HandCandidate * GripAt(Template.Grip, Scale):Inverse() * Pose
+					local OriginalFit = ScoreArmFit(
+						(OriginalTarget * CFrame.new(LocalCenter * Scale)).Position,
+						BoundsSize * Scale, Arm
+					)
+					local HandFit = ScoreArmFit(
+						(HandTarget * CFrame.new(LocalCenter * Scale)).Position,
+						BoundsSize * Scale, Arm
+					)
+					if HandFit >= OriginalFit + 8 then
+						Hold = HandCandidate
+						HoldSource = "hand-alignment"
+					else
+						Hold = OriginalCandidate
+					end
+				else
+					Hold = CorrectGearFacing(Hold, Handle, Template)
+				end
+				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
+			end
+
+			local FinalTarget = Target * Pose
+			local FitScore, FitGrade = ScoreArmFit((FinalTarget * CFrame.new(LocalCenter * Scale)).Position, BoundsSize * Scale, Arm)
+			if FitScore < 25 then
+				Swap.Skipped[Handle] = true
+				Failed += 1
+				if not Silent then
+					NotifyGear(NPC, "fit check rejected gear (" .. FitGrade .. ", " .. FitScore .. "/100); original kept", Theme.Warn, 5)
+				end
+			else
+				local Ok, Model = pcall(Attach, Template, Handle, FinalTarget, Handle, Scale)
+				if Ok and Model then
+					RegisterReplacement(Model, Handle, Tool, Arm, FitScore)
+					for _, Object in ipairs(OldWeapon(NPC, Handle, Tool)) do
+						HideOld(Swap, Object)
+					end
+					if not Silent and FitScore < 55 then
+						NotifyGear(NPC, "arm fit is " .. FitGrade .. " (" .. FitScore .. "/100)", Theme.Warn, 5)
+					end
+				else
+					Failed += 1
+				end
+			end
+		end
+
+		if #Handles == 0 and Features.EmptyHands then
+			local Arm = NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
+			if Arm then
+				local Scale = math.clamp(NPCScale * Features.GearSize, 0.05, 20)
+				local Target = HandFrame(Arm) * GripAt(Template.Grip, Scale):Inverse() * Pose
+				local Ok, Model = pcall(Attach, Template, Arm, Target, NPC, Scale)
+				if Ok and Model then
+					local BoundsFrame, BoundsSize = Model:GetBoundingBox()
+					local FitScore, FitGrade = ScoreArmFit(BoundsFrame.Position, BoundsSize, Arm)
+					RegisterReplacement(Model, Arm, nil, Arm, FitScore)
+					if not Silent and FitScore < 55 then
+						NotifyGear(NPC, "empty-hand fit is " .. FitGrade .. " (" .. FitScore .. "/100)", Theme.Warn, 5)
+					end
+				else
+					Failed += 1
+				end
+			end
+		end
+
+		if Failed > 0 then
+			if not Silent and next(Swap.Skipped) == nil then
+				NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad)
+			end
+		elseif #Swap.Added > 0 then
+			-- Only notify the initial/manual apply; watchdog repairs notify separately.
+			if not Silent then NotifyGear(NPC, tostring(#Swap.Added) .. " replacement(s) applied", Theme.Good, 1.5) end
+		end
+		return #Swap.Added > 0
+	end
+
+	-- Nanobot watchdog: every 1.5 seconds, inspect each active replacement.
+	-- Healthy gear is left completely untouched; only detected faults trigger a rebuild.
+	-- A per-NPC lock prevents overlapping repair attempts if a rebuild yields or errors.
+	local WatchClock = 0
+	local Repairing = setmetatable({}, { __mode = "k" })
+	local function CheckReplacement(Model, Check)
+		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
+			return false, "replacement removed"
+		end
+		if not Check then
+			return false, "replacement tracker missing"
+		end
+		if Model.Parent ~= Check.ModelParent then
+			return false, "replacement was reparented"
+		end
+		if not Check.Anchor or not Check.Anchor.Parent
+			or not Check.Core or not Check.Core.Parent then
+			return false, "anchor or core missing"
+		end
+		if Model.PrimaryPart ~= Check.Core then
+			return false, "primary part changed"
+		end
+		if Check.Arm then
+			if not Check.Arm.Parent or not Check.Arm:IsDescendantOf(Check.NPC) then
+				return false, "ally holding arm missing"
+			end
+			if Check.ArmSize and (Check.Arm.Size - Check.ArmSize).Magnitude > 0.05 then
+				return false, "ally arm size changed"
+			end
+			-- Do not score live arm-to-gear distance here. Attack / reload animations
+			-- can move the arm away from the gear's initial hold pose temporarily.
+			-- Initial fit is checked during SwapTools; the watchdog only verifies
+			-- stable gear integrity and the continued existence/size of the arm.
+		end
+		if Check.Anchor.Parent ~= Check.AnchorParent then
+			return false, "original Handle reparented"
+		end
+		local AnchorDelta = Check.Anchor.Size - Check.AnchorSize
+		if math.abs(AnchorDelta.X) > 0.015 or math.abs(AnchorDelta.Y) > 0.015
+			or math.abs(AnchorDelta.Z) > 0.015 then
+			return false, "original Handle resized"
+		end
+		local SizeDelta = Check.Core.Size - Check.CoreSize
+		if math.abs(SizeDelta.X) > 0.015 or math.abs(SizeDelta.Y) > 0.015
+			or math.abs(SizeDelta.Z) > 0.015 then
+			return false, "replacement Handle size changed"
+		end
+		-- Never compare/reposition the replacement against the live Handle during
+		-- watchdog scans. The Handle follows ally attack/reload animation poses;
+		-- the replacement is welded to it, so the weld and structure checks below
+		-- are the reliable integrity checks without fighting the animation.
+		-- Only validate the parts we created and registered. Some NPC/gear
+		-- systems can insert extra visual BaseParts into the replacement model;
+		-- those additions are not evidence that our welded gear is broken.
+		for _, PartCheck in ipairs(Check.Parts or {}) do
+			local Part = PartCheck.Part
+			if Part and Part.Parent and Part:IsDescendantOf(Model) then
+				if Part.Anchored or Part.CanCollide or Part.CanTouch
+					or Part.CanQuery or not Part.Massless then
+					return false, "gear part physics flags changed"
+				end
+			end
+		end
+		if Check.Core.Anchored or Check.Core.CanCollide or Check.Core.CanTouch
+			or Check.Core.CanQuery or not Check.Core.Massless then
+			return false, "replacement Handle physics flags changed"
+		end
+		local ExpectedObjects = Check.ObjectChecks or {}
+		local ActualObjects = Model:GetDescendants()
+		if #ActualObjects ~= #ExpectedObjects then
+			return false, "replacement structure changed"
+		end
+		for _, ObjectCheck in ipairs(ExpectedObjects) do
+			local Object = ObjectCheck.Object
+			if not Object or not Object.Parent or not Object:IsDescendantOf(Model) then
+				return false, "replacement component removed"
+			end
+			if Object.Parent ~= ObjectCheck.Parent or Object.Name ~= ObjectCheck.Name
+				or Object.ClassName ~= ObjectCheck.ClassName then
+				return false, "replacement component reparented or renamed"
+			end
+			if ObjectCheck.CFrame and Object:IsA("Attachment") then
+				local Delta = Object.CFrame:ToObjectSpace(ObjectCheck.CFrame)
+				local _, Angle = Delta:ToAxisAngle()
+				if Delta.Position.Magnitude > 0.015 or math.abs(Angle) > math.rad(1) then
+					return false, "gear attachment shifted"
+				end
+			end
+			for Property, Expected in pairs(ObjectCheck.Properties) do
+				local Ok, Current = pcall(function() return Object[Property] end)
+				if not Ok or Current ~= Expected then
+					return false, "gear visual property changed (" .. Property .. ")"
+				end
+			end
+		end
+
+		for _, PartCheck in ipairs(Check.Parts or {}) do
+			local Part = PartCheck.Part
+			if not Part or not Part.Parent or not Part:IsDescendantOf(Model) then
+				return false, "gear piece missing"
+			end
+			local Delta = Part.Size - PartCheck.Size
+			if math.abs(Delta.X) > 0.015 or math.abs(Delta.Y) > 0.015
+				or math.abs(Delta.Z) > 0.015 then
+				return false, "gear piece resized"
+			end
+			if Part.Anchored or Part.CanCollide or Part.CanTouch or Part.CanQuery or not Part.Massless then
+				return false, "gear physics settings changed"
+			end
+			-- Avoid frozen-CFrame geometry comparisons while the ally is animated;
+			-- validate that each part and its weld still exist and remain connected.
+			local Weld = PartCheck.Weld
+			if not Weld or not Weld.Parent or not Weld.Enabled or Weld.Part0 ~= Check.Anchor or Weld.Part1 ~= Part then
+				return false, "weld missing or disconnected"
+			end
+		end
+		return true
+	end
+
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not Features.Gear then return end
+		WatchClock += Delta
+		if WatchClock < 1.5 then return end
+		WatchClock = 0
+
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if not NPC:IsA("Model") then continue end
+			local Swap = ToolSwaps[NPC]
+			local Broken, Reason = Swap == nil, "replacement state missing"
+			if Swap then
+				local CurrentHandles = FindHandles(NPC)
+				local EmptyHandArm = NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
+				local HasUnprocessedHandle = false
+				for _, Handle in ipairs(CurrentHandles) do
+					if not Swap.Skipped[Handle] then
+						HasUnprocessedHandle = true
+						break
+					end
+				end
+				if #Swap.Added == 0 and (HasUnprocessedHandle or (Features.EmptyHands and EmptyHandArm and #CurrentHandles == 0 and not next(Swap.Skipped))) then
+					Broken, Reason = true, "replacement missing"
+				end
+				-- Skipped handles stay skipped until a deliberate reapply. Do not
+				-- rerun arm-fit preflight during watchdog scans: attack / reload
+				-- animations move the arm and can temporarily change the fit score.
+				for _, Model in ipairs(Swap.Added) do
+					local Valid, Why = CheckReplacement(Model, Swap.Trackers and Swap.Trackers[Model])
+					if not Valid then
+						Broken, Reason = true, Why
+						break
+					end
+				end
+				if not Broken then
+					for Handle in pairs(Swap.Seen) do
+						if not Handle.Parent or not Handle:IsDescendantOf(NPC) then
+							Broken, Reason = true, "original Handle removed"
+							break
+						end
+					end
+				end
+				if not Broken then
+					for _, Handle in ipairs(FindHandles(NPC)) do
+						if not Swap.Seen[Handle] then
+							Broken, Reason = true, "new Handle detected"
+							break
+						end
+					end
+				end
+				if not Broken then
+					local SourceChanged = false
+					for Object, Old in pairs(Swap.Hidden) do
+						pcall(function()
+							if type(Old) == "boolean" then
+								if Object.Enabled then Object.Enabled = false; SourceChanged = true end
+							elseif Object.Transparency < 1 then
+								Object.Transparency = 1
+								SourceChanged = true
+							end
+						end)
+					end
+					if SourceChanged then
+						NotifyGear(NPC, "original gear visibility corrected", Theme.Warn, 8)
+					end
+				end
+			end
+
+			-- No fault: do not rebuild, touch the gear, or send a notification.
+			if Broken and not Repairing[NPC] then
+				Repairing[NPC] = true
+				local Repaired = false
+				local Ok, Result = pcall(function()
+					-- Rebuild only this NPC's gear; keep the normal apply toast suppressed.
+					Repaired = SwapTools(NPC, true)
+				end)
+				Repairing[NPC] = nil
+				if not Ok then
+					NotifyGear(NPC, "repair error: " .. tostring(Result):sub(1, 70), Theme.Bad, 6)
+				elseif Repaired then
+					NotifyGear(NPC, "detected " .. tostring(Reason) .. " • nanobot repair complete", Theme.Good, 4)
+				else
+					NotifyGear(NPC, tostring(Reason) .. " • repair needs attention", Theme.Bad, 6)
+				end
+			end
+		end
+	end))
+
+	-- CHANGELOG PAGE (shown on navigation page 2)
+	local ChangelogScroll = Create("ScrollingFrame", {
+		Name = "ChangelogEntries",
+		Size = UDim2.new(1, -24, 1, -16),
+		Position = UDim2.fromOffset(12, 8),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.Ice,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Parent = ChangelogPage,
+	}, {
+		Create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local function ChangelogEntry(Version, Date, Details, Order)
+		local Card = Create("Frame", {
+			Name = "Changelog_" .. Version:gsub("[^%w]", ""),
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Theme.Card,
+			BorderSizePixel = 0,
+			LayoutOrder = Order,
+			Parent = ChangelogScroll,
+		}, {
+			Corner(12),
+			Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.88 }),
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 24),
+			Position = UDim2.fromOffset(12, 8),
+			BackgroundTransparency = 1,
+			Text = Version .. "  •  " .. Date,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextColor3 = Theme.Ice,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = Card,
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 0),
+			Position = UDim2.fromOffset(12, 36),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Text = Details,
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			TextColor3 = Theme.Text,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = Card,
+		})
+		local Padding = Create("UIPadding", {
+			PaddingBottom = UDim.new(0, 10),
+			Parent = Card,
+		})
+	end
+	ChangelogEntry("Avatar Changer • Unparented Template Fix", "Latest",
+		"• Allows avatar models returned by Roblox's user-avatar model API to be used as unparented templates.\n• Removes invalid Parent checks that rejected valid loaded avatar models before applying them to NPCs.\n• Keeps NPC validation, retry handling, and stale-request cancellation.", 1)
+	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Previous",
+		"• Removes generic upside-down auto-rotation that could incorrectly flip tools whose original Handle / joint position is intentionally angled.\n• Aligns the replacement catalog Grip to the original held frame without forcing a universal upward-facing direction.\n• Preserves intentional tool orientation while retaining the existing hand-alignment comparison.", 1)
+	ChangelogEntry("Watchdog • Attack Animation Stability", "Latest",
+		"• Stops rechecking live arm-to-gear distance and skipped-handle fit scores during watchdog scans.\n• Keeps fit assessment during initial apply or deliberate reapply, while preserving structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
+	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Previous",
+		"• Compares the original tool's grip reference against the NPC's actual hand grip frame during initial placement.\n• Uses hand alignment only when its geometry fit is clearly better, preserving valid custom grip positions.\n• Applies to initial gear placement; existing copy-handle mode remains unchanged.", 1)
+	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Previous",
+		"• Records every replacement descendant and checks for missing, added, renamed, or reparented components.\n• Monitors visual properties, mesh/texture settings, attachments, and component state in addition to existing weld, size, physics, and alignment checks.\n• Any detected integrity change triggers the existing targeted nanobot rebuild; healthy gear remains untouched.", 1)
+	ChangelogEntry("Startup • Full Frosted Boot Console", "New",
+		"• Replaces the old compact card with a full-screen Frosted terminal layout, background grid, animated scan line, large branding, and redesigned progress console.", 2)
+	ChangelogEntry("Watchdog • Expanded Integrity Scan", "Previous",
+		"• Detects unexpected gear parts and changes to CanQuery, Massless, collision, touch, and anchoring flags.\n• Checks the replacement Handle's physics flags as well as every attached part.\n• Keeps the 1.5-second scan and repairs only when an integrity fault is detected.", 1)
+	ChangelogEntry("Startup • Frosted Loading Screen", "New",
+		"• Previous gradient accent, animated border, clearer build label, and smoother progress presentation.", 3)
+	ChangelogEntry("Tool Changer • Automatic Position Correction", "Previous",
+		"• Detects small and moderate replacement-gear position drift during watchdog scans.\n• Moves gear back to its saved position relative to the original Handle without rebuilding healthy gear.\n• Preserves current rotation and rebuilds only when gear is severely displaced.", 3)
+	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Previous",
+		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 4)
+	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Previous",
+		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 2)
+	ChangelogEntry("Tool Changer • Fit Assessment", "Previous",
+		"• Checks replacement gear bounds against the ally's holding arm before swapping.\n• Rechecks arm fit during watchdog scans.\n• Keeps the original gear when the preflight fit check rejects a replacement.", 2)
+	ChangelogEntry("Name Tags & Avatar Changer", "Previous",
+		"• Reattaches name tags when NPC heads are replaced and adjusts their height when head size changes.\n• Adds retry handling for incomplete NPC spawns and cancels stale appearance requests.", 3)
+
+	-- PERSONAL FEEDBACK COMPOSER
+	-- This prepares a message for the user to copy into ChatGPT; it does not
+	-- transmit anything automatically or expose a webhook / external endpoint.
+	Title(FeedbackPage, "SEND FEEDBACK", "Write what happened, prepare a clear message, then paste it into your ChatGPT conversation.")
+	local FeedbackInput = Create("TextBox", {
+		Name = "FeedbackInput",
+		Size = UDim2.new(1, -24, 0, 112),
+		Position = UDim2.fromOffset(12, 64),
+		BackgroundColor3 = Theme.Card,
+		Text = "",
+		PlaceholderText = "Describe the issue, suggestion, or change you want...",
+		PlaceholderColor3 = Theme.Muted,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		TextColor3 = Theme.Text,
+		Parent = FeedbackPage,
+	}, {
+		Corner(10),
+		Create("UIPadding", {
+			PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+		}),
+	})
+	local FormalFeedback = true
+	local FormalToggle = MakeToggle("Formal message (clear, polite format)", 184, true, function(Value)
+		FormalFeedback = Value
+	end, FeedbackPage)
+	local PrepareFeedback = MakeButton(FeedbackPage, "Prepare Feedback", UDim2.fromOffset(12, 226), UDim2.new(1, -24, 0, 36), true)
+	local FeedbackOutput = Create("TextBox", {
+		Name = "PreparedFeedback",
+		Size = UDim2.new(1, -24, 0, 126),
+		Position = UDim2.fromOffset(12, 270),
+		BackgroundColor3 = Theme.Card,
+		Text = "",
+		PlaceholderText = "Your prepared feedback will appear here.",
+		PlaceholderColor3 = Theme.Muted,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextEditable = false,
+		Font = Enum.Font.Gotham,
+		TextSize = 11,
+		TextColor3 = Theme.Text,
+		Parent = FeedbackPage,
+	}, {
+		Corner(10),
+		Create("UIPadding", {
+			PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+		}),
+	})
+	local CopyFeedback = MakeButton(FeedbackPage, "Copy Message", UDim2.fromOffset(12, 406), UDim2.new(1, -24, 0, 34), false)
+	local FeedbackHint = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 28),
+		Position = UDim2.fromOffset(12, 444),
+		BackgroundTransparency = 1,
+		Text = "Personal tool • Nothing is sent automatically. Paste the prepared message into ChatGPT.",
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.SubText,
+		Parent = FeedbackPage,
+	})
+	PrepareFeedback.MouseButton1Click:Connect(function()
+		local Message = FeedbackInput.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if Message == "" then
+			ShowToast("Write your feedback first", Theme.Warn)
+			return
+		end
+		if FormalFeedback then
+			FeedbackOutput.Text = "Hello ChatGPT,\n\nI would like to provide feedback regarding the Frosted NPC Avatar Changer.\n\nFeedback:\n" .. Message .. "\n\nPlease review the details above and help identify an appropriate solution. Thank you."
+		else
+			FeedbackOutput.Text = Message
+		end
+		ShowToast(FormalFeedback and "Formal feedback prepared" or "Feedback prepared", Theme.Good)
+	end)
+	CopyFeedback.MouseButton1Click:Connect(function()
+		if FeedbackOutput.Text == "" then
+			ShowToast("Prepare your feedback first", Theme.Warn)
+			return
+		end
+		local Copied = false
+		local Ok = pcall(function()
+			if type(setclipboard) == "function" then
+				setclipboard(FeedbackOutput.Text)
+				Copied = true
+			elseif type(toclipboard) == "function" then
+				toclipboard(FeedbackOutput.Text)
+				Copied = true
+			end
+		end)
+		if Ok and Copied then
+			ShowToast("Feedback copied • paste it into ChatGPT", Theme.Good)
+		else
+			FeedbackOutput:CaptureFocus()
+			FeedbackOutput.CursorPosition = #FeedbackOutput.Text + 1
+			FeedbackOutput.SelectionStart = 1
+			ShowToast("Select the prepared text and copy it manually", Theme.Warn, 5)
+		end
+	end)
+
+
+	local GearPage = TabPages.Gear
+	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
+	local Grid = Create("Frame", {
+		Size = UDim2.fromOffset(356, 270),
+		Position = UDim2.new(0.5, -178, 0, 46),
+		BackgroundTransparency = 1,
+		Parent = GearPage,
+	}, {
+		Create("UIGridLayout", { CellSize = UDim2.fromOffset(114, 86), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local Prev = MakeButton(GearPage, "Previous", UDim2.fromOffset(12, 322), UDim2.fromOffset(90, 30), false)
+	local Next = MakeButton(GearPage, "Next", UDim2.new(1, -102, 0, 322), UDim2.fromOffset(90, 30), false)
+	local PageText = Create("TextLabel", {
+		Size = UDim2.new(1, -212, 0, 30),
+		Position = UDim2.fromOffset(106, 322),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = Theme.SubText,
+		Text = "Loading gear list...",
+		Parent = GearPage,
+	})
+	local IdBox = Input(GearPage, "Gear ID", UDim2.fromOffset(12, 358), UDim2.fromOffset(122, 32))
+	local UseId = MakeButton(GearPage, "Use ID", UDim2.fromOffset(140, 358), UDim2.fromOffset(66, 32), true)
+	local Restore = MakeButton(GearPage, "Restore", UDim2.fromOffset(212, 358), UDim2.fromOffset(74, 32), false)
+	local PoseButton = MakeButton(GearPage, "Pose", UDim2.fromOffset(292, 358), UDim2.fromOffset(76, 32), false)
+
+	local function Reapply()
+		local Count = EachNPC(function(NPC)
+			return SwapTools(NPC, true)
+		end)
+		ShowToast("Tool Changer • applied to " .. tostring(Count) .. " NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
+		return Count
+	end
+
+	MakeToggle("Copy replaced handle position", 396, Features.CopyHandle, function(Value)
+		Features.CopyHandle = Value
+		Reapply()
+		ShowToast(Value and "Gear sits exactly on the replaced handle" or "Gear aligned to the hand grip", Theme.Good)
+	end, GearPage)
+
+	MakeToggle("Also give to empty hands", 436, Features.EmptyHands, function(Value)
+		Features.EmptyHands = Value
+		Reapply()
+	end, GearPage)
+
+	---------------- POSE PANEL ----------------
+	local PosePanel = Create("Frame", {
+		Name = "PosePanel",
+		Size = UDim2.fromOffset(356, 424),
+		Position = UDim2.new(0.5, -178, 0, 76),
+		BackgroundColor3 = Theme.Card,
+		ZIndex = 5,
+		Visible = false,
+		Parent = GearPage,
+	}, { Corner(14) })
+
+	SectionLabel(PosePanel, "POSE & SIZE", 16)
+	local PoseDone = MakeButton(PosePanel, "Done", UDim2.new(1, -86, 0, 8), UDim2.fromOffset(74, 28), true)
+	PoseDone.TextSize = 12
+
+	Create("TextLabel", {
+		Size = UDim2.new(1, -28, 0, 30),
+		Position = UDim2.fromOffset(14, 44),
+		BackgroundTransparency = 1,
+		Text = "Fine-tune how the gear sits on the replaced handle. Every tap applies instantly.",
+		Font = Enum.Font.Gotham,
+		TextSize = 11,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Theme.SubText,
+		Parent = PosePanel,
+	})
+
+	local PoseInfo = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 50),
+		Position = UDim2.fromOffset(12, 318),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.35,
+		Text = "",
+		Font = Enum.Font.Code,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextColor3 = Theme.Ice,
+		Parent = PosePanel,
+	}, {
+		Corner(8),
+		Create("UIPadding", { PaddingLeft = UDim.new(0, 10) }),
+	})
+
+	local function RefreshInfo()
+		local RX, RY, RZ = Features.GearRot:ToOrientation()
+		local Offset = Features.GearOffset
+		PoseInfo.Text = string.format(
+			"Rotation  %d / %d / %d deg\nOffset    %.2f / %.2f / %.2f studs\nSize      %d%%  -  %s",
+			math.floor(math.deg(RX) + 0.5), math.floor(math.deg(RY) + 0.5), math.floor(math.deg(RZ) + 0.5),
+			Offset.X, Offset.Y, Offset.Z,
+			math.floor(Features.GearSize * 100 + 0.5),
+			Features.CopyHandle and "copying handle" or "hand grip"
+		)
+	end
+
+	local function PoseChanged()
+		RefreshInfo()
+		Reapply()
+	end
+
+	SectionLabel(PosePanel, "ROTATE  (90 degrees per tap)", 84)
+	local RotButtons = { { "Tilt  X", 90, 0, 0 }, { "Turn  Y", 0, 90, 0 }, { "Roll  Z", 0, 0, 90 } }
+	for Index, Item in ipairs(RotButtons) do
+		local Button = MakeButton(PosePanel, Item[1], UDim2.fromOffset(12 + (Index - 1) * 113, 104), UDim2.fromOffset(106, 34), false)
+		Track(Button.MouseButton1Click:Connect(function()
+			Features.GearRot = Features.GearRot * CFrame.Angles(math.rad(Item[2]), math.rad(Item[3]), math.rad(Item[4]))
+			PoseChanged()
+		end))
+	end
+
+	SectionLabel(PosePanel, "MOVE  (0.25 stud per tap)", 150)
+	local Moves = {
+		{ "X  -", Vector3.new(-0.25, 0, 0) }, { "Y  -", Vector3.new(0, -0.25, 0) }, { "Z  -", Vector3.new(0, 0, -0.25) },
+		{ "X  +", Vector3.new(0.25, 0, 0) }, { "Y  +", Vector3.new(0, 0.25, 0) }, { "Z  +", Vector3.new(0, 0, 0.25) },
+	}
+	for Index, Item in ipairs(Moves) do
+		local Column = (Index - 1) % 3
+		local Row = math.floor((Index - 1) / 3)
+		local Button = MakeButton(PosePanel, Item[1], UDim2.fromOffset(12 + Column * 113, 170 + Row * 40), UDim2.fromOffset(106, 34), false)
+		Track(Button.MouseButton1Click:Connect(function()
+			local Offset = Features.GearOffset + Item[2]
+			Features.GearOffset = Vector3.new(
+				math.floor(Offset.X * 100 + 0.5) / 100,
+				math.floor(Offset.Y * 100 + 0.5) / 100,
+				math.floor(Offset.Z * 100 + 0.5) / 100
+			)
+			PoseChanged()
+		end))
+	end
+
+	SectionLabel(PosePanel, "SIZE", 256)
+	local SizeButtons = { { "Smaller", 0.9 }, { "Match handle", false }, { "Bigger", 1.1 } }
+	for Index, Item in ipairs(SizeButtons) do
+		local Button = MakeButton(PosePanel, Item[1], UDim2.fromOffset(12 + (Index - 1) * 113, 276), UDim2.fromOffset(106, 34), false)
+		Track(Button.MouseButton1Click:Connect(function()
+			Features.GearSize = Item[2] and math.clamp(Features.GearSize * Item[2], 0.2, 5) or 1
+			PoseChanged()
+		end))
+	end
+
+	local ResetPose = MakeButton(PosePanel, "Reset pose", UDim2.fromOffset(12, 376), UDim2.new(1, -24, 0, 36), false)
+	Track(ResetPose.MouseButton1Click:Connect(function()
+		Features.GearRot = CFrame.new()
+		Features.GearOffset = Vector3.zero
+		Features.GearSize = 1
+		PoseChanged()
+		ShowToast("Pose reset", Theme.Accent1)
+	end))
+
+	local PoseOpen = false
+	local function SetPose(Open)
+		PoseOpen = Open
+		if Open then
+			RefreshInfo()
+			PosePanel.Position = UDim2.new(0.5, -178, 0, 76)
+			PosePanel.Visible = true
+			Tween(PosePanel, 0.28, { Position = UDim2.new(0.5, -178, 0, 46) }, Enum.EasingStyle.Quint)
+		else
+			Tween(PosePanel, 0.2, { Position = UDim2.new(0.5, -178, 0, 76) }, Enum.EasingStyle.Quint)
+			task.delay(0.2, function()
+				if not PoseOpen then
+					PosePanel.Visible = false
+				end
+			end)
+		end
+	end
+	Track(PoseButton.MouseButton1Click:Connect(function()
+		SetPose(not PoseOpen)
+	end))
+	Track(PoseDone.MouseButton1Click:Connect(function()
+		SetPose(false)
+	end))
+
+	---------------- EQUIP ----------------
+	local Render
+	local function Equip(Id, Name)
+		task.spawn(function()
+			ShowToast("Loading " .. Name .. "...")
+			if not LoadGear(Id) then
+				ShowToast("That gear can't be loaded by this executor", Theme.Bad)
+				return
+			end
+			Features.Gear = Id
+			local Count = Reapply()
+			if Render then
+				Render()
+			end
+			if Count == 0 then
+				ShowToast("No tool or empty hand found. Turn on 'empty hands' below.", Theme.Warn)
+			else
+				ShowToast(string.format("%s on %d NPC(s)", Name, Count), Theme.Good)
+			end
+		end)
+	end
+
+	Track(UseId.MouseButton1Click:Connect(function()
+		local Id = IdBox.Text:match("%d+")
+		if Id then
+			Equip(Id, "Gear " .. Id)
+		else
+			ShowToast("Type a gear ID first", Theme.Warn)
+		end
+	end))
+	Track(Restore.MouseButton1Click:Connect(function()
+		Features.Gear = nil
+		EachNPC(RestoreTools)
+		if Render then
+			Render()
+		end
+		ShowToast("Original tools restored", Theme.Accent1)
+	end))
+
+	local Gears, Page = {}, 1
+	local Backup = "999864737=Big Bag of Bucks;189910805=Snow Storm Cloud;11999279=XLS Mark II Pulse Laser Pistol;21294489=Jade Katana;95354259=Forbidden Box;2588272910=Lightning Guard General Sword;86692539=RGC 2012 Gladius;103359953=Shadow Sword;160198363=Dynamically Lit Sword;34398938=Birthday Pinata;81847365=Potato Cannon;321582427=Lightning Horn;18776718=Golden Katana;101078326=Candy Cane Launcher;602146440=Pizza Sword;15397778=First Aid Kit;32356064=Rocket Launcher;33382537=Slingshot;68603324=Venomshank;16895215=Darkheart;10468915=Brigand's Sword;24346755=Frying Pan;11885154=Rolling Pin;57902859=Ice Cream"
+	local function AddGear(Id, Name)
+		table.insert(Gears, { Id = Id, Name = Name })
+	end
+
+	function Render()
+		for _, Child in ipairs(Grid:GetChildren()) do
+			if Child:IsA("GuiButton") then
+				Child:Destroy()
+			end
+		end
+		local Query, List = Search.Text:lower(), {}
+		for _, Gear in ipairs(Gears) do
+			if Gear.Name:lower():find(Query, 1, true) then
+				table.insert(List, Gear)
+			end
+		end
+		local Pages = math.max(1, math.ceil(#List / 9))
+		Page = math.clamp(Page, 1, Pages)
+		PageText.Text = string.format("Page %d/%d  (%d)", Page, Pages, #List)
+		for Index = (Page - 1) * 9 + 1, math.min(Page * 9, #List) do
+			local Gear = List[Index]
+			local Selected = Features.Gear == Gear.Id
+			local Tile = Create("TextButton", {
+				BackgroundColor3 = Selected and Theme.CardHover or Theme.Card,
+				Text = "",
+				AutoButtonColor = false,
+				LayoutOrder = Index,
+				Parent = Grid,
+			}, {
+				Corner(12),
+				Create("UIStroke", {
+					Color = Selected and Theme.Good or Theme.Ice,
+					Thickness = Selected and 2 or 1,
+					Transparency = Selected and 0 or 0.8,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				}),
+			})
+			Tile.MouseEnter:Connect(function()
+				Tween(Tile, 0.12, { BackgroundColor3 = Theme.CardHover })
+			end)
+			Tile.MouseLeave:Connect(function()
+				Tween(Tile, 0.12, { BackgroundColor3 = Selected and Theme.CardHover or Theme.Card })
+			end)
+			Create("ImageLabel", {
+				Size = UDim2.fromOffset(52, 52),
+				Position = UDim2.new(0.5, -26, 0, 3),
+				BackgroundTransparency = 1,
+				Image = "rbxthumb://type=Asset&id=" .. Gear.Id .. "&w=150&h=150",
+				Parent = Tile,
+			})
+			Create("TextLabel", {
+				Size = UDim2.new(1, -8, 0, 28),
+				Position = UDim2.fromOffset(4, 56),
+				BackgroundTransparency = 1,
+				Text = Gear.Name,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 10,
+				TextWrapped = true,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextColor3 = Theme.Text,
+				Parent = Tile,
+			})
+			Tile.MouseButton1Click:Connect(function()
+				Equip(Gear.Id, Gear.Name)
+			end)
+		end
+	end
+
+	Track(Search:GetPropertyChangedSignal("Text"):Connect(function()
+		Page = 1
+		Render()
+	end))
+	Track(Prev.MouseButton1Click:Connect(function()
+		Page -= 1
+		Render()
+	end))
+	Track(Next.MouseButton1Click:Connect(function()
+		Page += 1
+		Render()
+	end))
+
+	task.spawn(function()
+		pcall(function()
+			local Raw = game:HttpGet("https://raw.githubusercontent.com/DigitalityScripts/roblox-scripts/main/Catalog%20Gears%20List")
+			for Key, Id in Raw:gmatch("([^\n]-)%s*=%s*{%s*ID%s*=%s*(%d+)") do
+				local Name = Key:match("%[%s*\"(.*)\"%s*%]") or Key:match("%[%s*'(.*)'%s*%]") or Key:match("^%s*(.-)%s*$")
+				AddGear(Id, Name)
+			end
+		end)
+		if #Gears == 0 then
+			for Id, Name in Backup:gmatch("(%d+)=([^;]+)") do
+				AddGear(Id, Name)
+			end
+		end
+		table.sort(Gears, function(A, B)
+			return A.Name:lower() < B.Name:lower()
+		end)
+		if GearPage.Parent then
+			Render()
+		end
+	end)
+
+	---------------- SHARED ----------------
+	local function ClearExtras(IncludeTags)
+		Features.Effect, Features.Gear, Features.Scale = "Off", nil, 1
+		SizeLabel.Text = "1x"
+		if Render then
+			pcall(Render)
+		end
+		EachNPC(function(NPC)
+			RestoreTools(NPC)
+			ClearEffect(NPC)
+			if IncludeTags then
+				ClearTag(NPC)
+			end
+			if BaseScale[NPC] then
+				NPC:ScaleTo(BaseScale[NPC])
+			end
+		end)
+	end
+
+	local OldRestoreAll, OldUnload = RestoreAll, Unload
+	RestoreAll = function()
+		ClearExtras()
+		return OldRestoreAll()
+	end
+	Unload = function()
+		pcall(ClearExtras, true)
+		OldUnload()
+	end
+	Env.NPCAvatarChangerCleanup = Unload
+
+	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
+		task.wait(1.5)
+		if not NPC.Parent then
+			return
+		end
+		if Features.Scale ~= 1 then
+			pcall(ResizeNPC, NPC)
+		end
+		pcall(AddEffect, NPC)
+		pcall(AddTag, NPC)
+		pcall(SwapTools, NPC)
+	end))
+
+	Track(RunService.Heartbeat:Connect(function()
+		if not (Features.Rainbow or Features.Effect == "Rainbow Glow") then
+			return
+		end
+		local Color = Color3.fromHSV((os.clock() * 0.2) % 1, 0.65, 1)
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			local Glow = NPC:FindFirstChild("FrostFX")
+			if Glow and Glow:IsA("Highlight") and Glow:GetAttribute("Rainbow") then
+				Glow.FillColor, Glow.OutlineColor = Color, Color
+			end
+			local Head = NPC:FindFirstChild("Head")
+			local Tag = Head and Head:FindFirstChild("FrostTag")
+			local Label = Tag and Tag:FindFirstChildOfClass("TextLabel")
+			if Label and Features.Rainbow then
+				Label.TextColor3 = Color
+			end
+		end
+	end))
+-- Cosmetic accessories page. The catalog request is restricted to Roblox hair
+-- accessories (asset type 41); unrelated accessory types are never displayed.
+do
+	local AccessoriesPage = TabPages.Accessories
+	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, shoulder, and front cosmetics. EnemyFolder is excluded.")
+
+	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
+	local CategoryBar = Create("Frame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, Parent = AccessoriesPage})
+	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
+	local Grid = Create("Frame", {
+		Size = UDim2.new(1, -24, 0, 202), Position = UDim2.fromOffset(12, 82),
+		BackgroundTransparency = 1, Parent = AccessoriesPage,
+	}, { Create("UIGridLayout", { CellSize = UDim2.new(0.333, -5, 0, 64), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local Status = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 286), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
+		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
 	local Previous = MakeButton(AccessoriesPage, "‹  Previous", UDim2.fromOffset(12, 312), UDim2.fromOffset(104, 32), false)
 	local Next = MakeButton(AccessoriesPage, "Next  ›", UDim2.new(1, -116, 0, 312), UDim2.fromOffset(104, 32), false)
 	local EquipButton = MakeButton(AccessoriesPage, "EQUIP ON ELIGIBLE NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
 	local SelectedLabel = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 20),
-		Position = UDim2.fromOffset(12, 394),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 10,
-		TextColor3 = Theme.SubText,
-		Text = "Choose an item to preview its name here",
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Parent = AccessoriesPage,
+		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
+		Text = "Choose an item to preview its name here", TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
-
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local ActiveCategory = "All"
 	local CategoryButtons = {}
-	local CategoryNames = { "All", "Hair", "Neck", "Front" }
-	for _, Name in ipairs(CategoryNames) do
+	for _, Name in ipairs({ "All", "Hair", "Neck", "Front" }) do
 		local Button = Create("TextButton", {
 			Size = UDim2.fromOffset(Name == "All" and 48 or 66, 28),
 			BackgroundColor3 = Name == "All" and Theme.CardHover or Theme.Card,
-			Text = Name,
-			Font = Enum.Font.GothamBold,
-			TextSize = 10,
-			TextColor3 = Theme.Text,
-			AutoButtonColor = false,
-			Parent = CategoryBar,
+			Text = Name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Theme.Text,
+			AutoButtonColor = false, Parent = CategoryBar,
 		}, { Corner(8), Create("UIStroke", { Color = Theme.Ice, Transparency = Name == "All" and 0.35 or 0.82, Thickness = 1 }) })
 		CategoryButtons[Name] = Button
 	end
@@ -113,14 +6456,11 @@
 			if Child:IsA("GuiButton") then Child:Destroy() end
 		end
 	end
-
 	local function RenderAccessories()
 		ClearTiles()
-		local Query = SearchBox.Text:lower()
-		local Filtered = {}
+		local Query, Filtered = SearchBox.Text:lower(), {}
 		for _, Item in ipairs(CatalogItems) do
-			local MatchesCategory = ActiveCategory == "All" or Item.Category == ActiveCategory
-			if MatchesCategory and Item.Name:lower():find(Query, 1, true) then
+			if (ActiveCategory == "All" or Item.Category == ActiveCategory) and Item.Name:lower():find(Query, 1, true) then
 				table.insert(Filtered, Item)
 			end
 		end
@@ -131,40 +6471,21 @@
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
 			local Tile = Create("TextButton", {
-				BackgroundColor3 = IsSelected and Theme.CardHover or Theme.Card,
-				Text = "",
-				AutoButtonColor = false,
-				LayoutOrder = Index,
-				Parent = Grid,
-			}, {
-				Corner(10),
-				Create("UIStroke", {
-					Color = IsSelected and Theme.Good or Theme.Ice,
-					Thickness = IsSelected and 2 or 1,
-					Transparency = IsSelected and 0.05 or 0.78,
-				}),
-			})
+				BackgroundColor3 = IsSelected and Theme.CardHover or Theme.Card, Text = "", AutoButtonColor = false,
+				LayoutOrder = Index, Parent = Grid,
+			}, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or Theme.Ice, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.78 }) })
 			Create("ImageLabel", {
-				Size = UDim2.fromOffset(50, 50),
-				Position = UDim2.fromOffset(6, 7),
-				BackgroundColor3 = Theme.CardHover,
-				BackgroundTransparency = 0.15,
+				Size = UDim2.fromOffset(50, 50), Position = UDim2.fromOffset(6, 7),
+				BackgroundColor3 = Theme.CardHover, BackgroundTransparency = 0.15,
 				Image = "rbxthumb://type=Asset&id=" .. tostring(Item.Id) .. "&w=150&h=150",
-				ScaleType = Enum.ScaleType.Fit,
-				Parent = Tile,
+				ScaleType = Enum.ScaleType.Fit, Parent = Tile,
 			}, { Corner(8) })
 			Create("TextLabel", {
-				Size = UDim2.new(1, -64, 1, -10),
-				Position = UDim2.fromOffset(60, 5),
-				BackgroundTransparency = 1,
-				Font = Enum.Font.GothamMedium,
-				TextSize = 10,
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Center,
-				Text = Item.Name,
-				TextColor3 = Theme.Text,
-				Parent = Tile,
+				Size = UDim2.new(1, -64, 1, -10), Position = UDim2.fromOffset(60, 5),
+				BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10,
+				TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Center, Text = Item.Name,
+				TextColor3 = Theme.Text, Parent = Tile,
 			})
 			Track(Tile.MouseButton1Click:Connect(function()
 				SelectedAccessory = Item
@@ -172,15 +6493,11 @@
 				RenderAccessories()
 			end))
 		end
-		if #Filtered == 0 then
-			Status.Text = #CatalogItems == 0 and "No catalog items loaded yet" or "No matches — try another search"
-		end
+		if #Filtered == 0 then Status.Text = #CatalogItems == 0 and "No catalog items loaded yet" or "No matches — try another search" end
 	end
-
 	for Name, Button in pairs(CategoryButtons) do
 		Track(Button.MouseButton1Click:Connect(function()
-			ActiveCategory = Name
-			CurrentPage = 1
+			ActiveCategory, CurrentPage = Name, 1
 			for OtherName, OtherButton in pairs(CategoryButtons) do
 				local Active = OtherName == Name
 				OtherButton.BackgroundColor3 = Active and Theme.CardHover or Theme.Card
@@ -211,14 +6528,9 @@
 			if Ok and type(Result) == "table" then
 				LoadedAny = true
 				for _, Item in ipairs(Result) do
-					local ItemId = tonumber(Item.Id or Item.id)
-					local ItemName = Item.Name or Item.name
+					local ItemId, ItemName = tonumber(Item.Id or Item.id), Item.Name or Item.name
 					if ItemId and type(ItemName) == "string" then
-						table.insert(CatalogItems, {
-							Id = ItemId,
-							Name = ItemName,
-							Category = Category.Name,
-						})
+						table.insert(CatalogItems, { Id = ItemId, Name = ItemName, Category = Category.Name })
 					end
 				end
 			else
@@ -231,14 +6543,10 @@
 			warn("[Frosted NPC Avatar Changer] Catalog search failed: " .. Status.Text)
 			return
 		end
-		table.sort(CatalogItems, function(A, B)
-			return A.Name:lower() < B.Name:lower()
-		end)
+		table.sort(CatalogItems, function(A, B) return A.Name:lower() < B.Name:lower() end)
 		CurrentPage = 1
 		RenderAccessories()
-		if #Errors > 0 then
-			Status.Text = string.format("%d cosmetics loaded • Some categories unavailable", #CatalogItems)
-		end
+		if #Errors > 0 then Status.Text = string.format("%d cosmetics loaded • Some categories unavailable", #CatalogItems) end
 	end
 
 	local function IsUnderEnemyFolder(Object)
