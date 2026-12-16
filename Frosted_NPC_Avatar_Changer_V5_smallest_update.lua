@@ -4782,6 +4782,9 @@ xpcall(function()
 	local function ResizeNPC(NPC)
 		Snapshot(NPC)
 		BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
+		-- Store the NPC's unmodified model scale so cosmetic accessories can
+		-- use the size-slider multiplier rather than the model's absolute scale.
+		pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
 		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
 	end
 
@@ -7105,18 +7108,19 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						continue
 					end
 					local Clone = SourceAccessory:Clone()
-					-- Scale the accessory by the ally Model's current ScaleTo factor.
-					-- Set Handle as PrimaryPart so scaling is anchored to the accessory's
-					-- actual attachment point instead of an arbitrary model pivot.
-					local ScaleOk, AllyScale = pcall(function() return NPC:GetScale() end)
+					-- Match the size slider's multiplier, not the NPC's absolute
+					-- GetScale() value (which may already include its original scale).
+					local ScaleOk, CurrentScale = pcall(function() return NPC:GetScale() end)
+					local BaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale")) or CurrentScale
+					local AccessoryScale = ScaleOk and BaseScale > 0 and CurrentScale / BaseScale or 1
 					local ScaleHandle = Clone:FindFirstChild("Handle")
-					if ScaleOk and AllyScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
-						and math.abs(AllyScale - 1) > 0.001 then
+					if ScaleOk and AccessoryScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
+						and math.abs(AccessoryScale - 1) > 0.001 then
 						local ScaleModel = Instance.new("Model")
 						ScaleModel.Name = "FrostedAccessoryScale"
 						ScaleModel.PrimaryPart = ScaleHandle
 						Clone.Parent = ScaleModel
-						local Resized = pcall(function() ScaleModel:ScaleTo(AllyScale) end)
+						local Resized = pcall(function() ScaleModel:ScaleTo(AccessoryScale) end)
 						Clone.Parent = nil
 						ScaleModel:Destroy()
 						if not Resized then
