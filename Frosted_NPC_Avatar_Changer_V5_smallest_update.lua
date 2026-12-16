@@ -139,19 +139,42 @@ local function ClearLock(NPC)
 	end
 end
 
-local function IsPureBlackSkinned(NPC, Head)
-	-- Detect a genuinely black head using both the visible part and BodyColors.
-	-- A tiny tolerance handles color values that are effectively RGB(0, 0, 0).
+local function IsPureBlackSkinned(NPC)
+	-- Check the visible body parts, including R6 and R15 parts.
+	-- Accessories and the root part are excluded from the skin check.
 	local function IsBlack(Color)
 		return Color and Color.R <= 0.02 and Color.G <= 0.02 and Color.B <= 0.02
 	end
 
-	if Head and Head:IsA("BasePart") and IsBlack(Head.Color) then
-		return true
+	local BodyPartCount = 0
+	for _, Part in ipairs(NPC:GetChildren()) do
+		if Part:IsA("BasePart") and Part.Name ~= "HumanoidRootPart" then
+			BodyPartCount += 1
+			if not IsBlack(Part.Color) then
+				return false
+			end
+		end
 	end
 
+	if BodyPartCount == 0 then
+		return false
+	end
+
+	-- Also verify all six classic BodyColors channels when BodyColors exists.
 	local BodyColors = NPC:FindFirstChildOfClass("BodyColors")
-	return BodyColors ~= nil and IsBlack(BodyColors.HeadColor3)
+	if BodyColors then
+		for _, Property in ipairs({
+			"HeadColor3", "TorsoColor3",
+			"LeftArmColor3", "RightArmColor3",
+			"LeftLegColor3", "RightLegColor3",
+		}) do
+			if not IsBlack(BodyColors[Property]) then
+				return false
+			end
+		end
+	end
+
+	return true
 end
 
 local function EnforceFace(NPC, Texture)
@@ -199,7 +222,7 @@ local function EnforceFace(NPC, Texture)
 	ManagedFace.Texture = Texture
 
 	-- Keep custom faces clearly visible on NPCs with pure-black skin.
-	if IsPureBlackSkinned(NPC, Head) then
+	if IsPureBlackSkinned(NPC) then
 		ManagedFace.Color3 = Color3.new(1, 1, 1)
 	end
 end
