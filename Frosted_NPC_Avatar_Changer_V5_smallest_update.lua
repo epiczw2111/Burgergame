@@ -37,7 +37,8 @@ local function CreateStartupLoader()
 	local Card = Instance.new("Frame")
 	Card.AnchorPoint = Vector2.new(0.5, 0.5)
 	Card.Position = UDim2.fromScale(0.5, 0.5)
-	Card.Size = UDim2.new(0.86, 0, 0, 190)
+	Card.ClipsDescendants = true
+	Card.Size = UDim2.new(0.88, 0, 0, 220)
 	Card.BackgroundColor3 = Color3.fromRGB(16, 22, 34)
 	Card.BorderSizePixel = 0
 	Card.Parent = Backdrop
@@ -46,11 +47,23 @@ local function CreateStartupLoader()
 	Stroke.Color = Color3.fromRGB(93, 190, 220)
 	Stroke.Transparency = 0.45
 	Stroke.Parent = Card
+	local StrokeGradient = Instance.new("UIGradient")
+	StrokeGradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(83, 160, 255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(105, 235, 235)), ColorSequenceKeypoint.new(1, Color3.fromRGB(130, 115, 255)) })
+	StrokeGradient.Parent = Stroke
+
+	local Accent = Instance.new("Frame")
+	Accent.Size = UDim2.new(1, 0, 0, 3)
+	Accent.BackgroundColor3 = Color3.fromRGB(100, 220, 245)
+	Accent.BorderSizePixel = 0
+	Accent.Parent = Card
+	local AccentGradient = Instance.new("UIGradient")
+	AccentGradient.Color = StrokeGradient.Color
+	AccentGradient.Parent = Accent
 
 	local Title = Instance.new("TextLabel")
 	Title.BackgroundTransparency = 1
-	Title.Position = UDim2.fromOffset(20, 18)
-	Title.Size = UDim2.new(1, -40, 0, 30)
+	Title.Position = UDim2.fromOffset(20, 20)
+	Title.Size = UDim2.new(1, -40, 0, 28)
 	Title.Font = Enum.Font.GothamBold
 	Title.Text = "FROSTED  //  NPC AVATAR CHANGER"
 	Title.TextColor3 = Color3.fromRGB(230, 245, 255)
@@ -58,9 +71,20 @@ local function CreateStartupLoader()
 	Title.TextXAlignment = Enum.TextXAlignment.Left
 	Title.Parent = Card
 
+	local Subtitle = Instance.new("TextLabel")
+	Subtitle.BackgroundTransparency = 1
+	Subtitle.Position = UDim2.fromOffset(20, 48)
+	Subtitle.Size = UDim2.new(1, -40, 0, 18)
+	Subtitle.Font = Enum.Font.Code
+	Subtitle.Text = "SYSTEM INITIALIZATION  /  BUILD 05"
+	Subtitle.TextColor3 = Color3.fromRGB(95, 175, 205)
+	Subtitle.TextSize = 10
+	Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+	Subtitle.Parent = Card
+
 	LoaderStatus = Instance.new("TextLabel")
 	LoaderStatus.BackgroundTransparency = 1
-	LoaderStatus.Position = UDim2.fromOffset(20, 62)
+	LoaderStatus.Position = UDim2.fromOffset(20, 82)
 	LoaderStatus.Size = UDim2.new(1, -40, 0, 24)
 	LoaderStatus.Font = Enum.Font.Gotham
 	LoaderStatus.Text = "Waiting for game environment..."
@@ -70,8 +94,8 @@ local function CreateStartupLoader()
 	LoaderStatus.Parent = Card
 
 	local Track = Instance.new("Frame")
-	Track.Position = UDim2.fromOffset(20, 108)
-	Track.Size = UDim2.new(1, -40, 0, 8)
+	Track.Position = UDim2.fromOffset(20, 128)
+	Track.Size = UDim2.new(1, -40, 0, 9)
 	Track.BackgroundColor3 = Color3.fromRGB(35, 46, 62)
 	Track.BorderSizePixel = 0
 	Track.Parent = Card
@@ -82,10 +106,13 @@ local function CreateStartupLoader()
 	LoaderBar.BorderSizePixel = 0
 	LoaderBar.Parent = Track
 	Instance.new("UICorner", LoaderBar).CornerRadius = UDim.new(1, 0)
+	local BarGradient = Instance.new("UIGradient")
+	BarGradient.Color = StrokeGradient.Color
+	BarGradient.Parent = LoaderBar
 
 	LoaderPercent = Instance.new("TextLabel")
 	LoaderPercent.BackgroundTransparency = 1
-	LoaderPercent.Position = UDim2.fromOffset(20, 128)
+	LoaderPercent.Position = UDim2.fromOffset(20, 150)
 	LoaderPercent.Size = UDim2.new(1, -40, 0, 20)
 	LoaderPercent.Font = Enum.Font.GothamMedium
 	LoaderPercent.Text = "5%  •  INITIALIZING"
@@ -96,7 +123,7 @@ local function CreateStartupLoader()
 
 	LoaderError = Instance.new("TextLabel")
 	LoaderError.BackgroundTransparency = 1
-	LoaderError.Position = UDim2.fromOffset(20, 155)
+	LoaderError.Position = UDim2.fromOffset(20, 180)
 	LoaderError.Size = UDim2.new(1, -110, 0, 24)
 	LoaderError.Font = Enum.Font.Code
 	LoaderError.Text = ""
@@ -108,7 +135,7 @@ local function CreateStartupLoader()
 	LoaderError.Parent = Card
 
 	LoaderDismiss = Instance.new("TextButton")
-	LoaderDismiss.Position = UDim2.new(1, -90, 1, -40)
+	LoaderDismiss.Position = UDim2.new(1, -90, 1, -38)
 	LoaderDismiss.Size = UDim2.fromOffset(70, 26)
 	LoaderDismiss.BackgroundColor3 = Color3.fromRGB(55, 70, 88)
 	LoaderDismiss.Text = "Dismiss"
@@ -118,6 +145,9 @@ local function CreateStartupLoader()
 	LoaderDismiss.Visible = false
 	LoaderDismiss.Parent = Card
 	Instance.new("UICorner", LoaderDismiss).CornerRadius = UDim.new(0, 7)
+	local CornerPulse = TweenService:Create(Stroke, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.18 })
+	CornerPulse:Play()
+
 	LoaderDismiss.MouseButton1Click:Connect(function()
 		LoaderDismissed = true
 		if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
@@ -5090,6 +5120,24 @@ xpcall(function()
 		if math.abs(AngleError) > math.rad(4) then
 			return false, "rotation / flip detected"
 		end
+		local ExpectedPartCount = #(Check.Parts or {}) + 1
+		local ActualPartCount = 0
+		for _, Descendant in ipairs(Model:GetDescendants()) do
+			if Descendant:IsA("BasePart") then
+				ActualPartCount += 1
+				if Descendant.Anchored or Descendant.CanCollide or Descendant.CanTouch
+					or Descendant.CanQuery or not Descendant.Massless then
+					return false, "gear part physics flags changed"
+				end
+			end
+		end
+		if ActualPartCount ~= ExpectedPartCount then
+			return false, "unexpected gear part added or removed"
+		end
+		if Check.Core.Anchored or Check.Core.CanCollide or Check.Core.CanTouch
+			or Check.Core.CanQuery or not Check.Core.Massless then
+			return false, "replacement Handle physics flags changed"
+		end
 		for _, PartCheck in ipairs(Check.Parts or {}) do
 			local Part = PartCheck.Part
 			if not Part or not Part.Parent or not Part:IsDescendantOf(Model) then
@@ -5100,7 +5148,7 @@ xpcall(function()
 				or math.abs(Delta.Z) > 0.015 then
 				return false, "gear piece resized"
 			end
-			if Part.Anchored or Part.CanCollide or Part.CanTouch then
+			if Part.Anchored or Part.CanCollide or Part.CanTouch or Part.CanQuery or not Part.Massless then
 				return false, "gear physics settings changed"
 			end
 			local PartRelative = Check.Core.CFrame:ToObjectSpace(Part.CFrame)
@@ -5279,10 +5327,14 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Tool Changer • Automatic Position Correction", "Latest",
-		"• Detects small and moderate replacement-gear position drift during watchdog scans.\n• Moves gear back to its saved position relative to the original Handle without rebuilding healthy gear.\n• Preserves current rotation and rebuilds only when gear is severely displaced.", 1)
+	ChangelogEntry("Watchdog • Expanded Integrity Scan", "Latest",
+		"• Detects unexpected gear parts and changes to CanQuery, Massless, collision, touch, and anchoring flags.\n• Checks the replacement Handle's physics flags as well as every attached part.\n• Keeps the 1.5-second scan and repairs only when an integrity fault is detected.", 1)
+	ChangelogEntry("Startup • Frosted Loading Screen", "New",
+		"• Redesigned the startup panel with a gradient accent, animated border, clearer build label, and smoother progress presentation.", 2)
+	ChangelogEntry("Tool Changer • Automatic Position Correction", "Previous",
+		"• Detects small and moderate replacement-gear position drift during watchdog scans.\n• Moves gear back to its saved position relative to the original Handle without rebuilding healthy gear.\n• Preserves current rotation and rebuilds only when gear is severely displaced.", 3)
 	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Previous",
-		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 2)
+		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 4)
 	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Previous",
 		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 2)
 	ChangelogEntry("Tool Changer • Fit Assessment", "Previous",
