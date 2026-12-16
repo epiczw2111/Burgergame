@@ -6441,6 +6441,8 @@ do
 	local Next = MakeButton(AccessoriesPage, "›", UDim2.fromOffset(196, 312), UDim2.fromOffset(38, 32), false)
 	local Last = MakeButton(AccessoriesPage, "»", UDim2.fromOffset(238, 312), UDim2.fromOffset(38, 32), false)
 	local ThemeButton = MakeButton(AccessoriesPage, "THEME: FROST", UDim2.fromOffset(286, 312), UDim2.fromOffset(112, 32), false)
+	local LayoutButton = MakeButton(AccessoriesPage, "LAYOUT: SPLIT", UDim2.fromOffset(520, 312), UDim2.fromOffset(124, 32), false)
+	local SplitLayout = true
 	local BrowserThemes = {
 		{ Name = "FROST", Card = Color3.fromRGB(19, 28, 43), Hover = Color3.fromRGB(35, 55, 76), Accent = Color3.fromRGB(105, 205, 245), Text = Color3.fromRGB(235, 246, 255) },
 		{ Name = "CRIMSON", Card = Color3.fromRGB(39, 19, 28), Hover = Color3.fromRGB(67, 29, 43), Accent = Color3.fromRGB(255, 100, 125), Text = Color3.fromRGB(255, 238, 242) },
@@ -6493,6 +6495,8 @@ do
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
 			local Tile = Create("TextButton", { BackgroundColor3 = IsSelected and BrowserTheme.Hover or BrowserTheme.Card, BackgroundTransparency = 0.08, Text = "", AutoButtonColor = false, LayoutOrder = Index, Parent = Grid }, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or BrowserTheme.Accent, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.7 }) })
+			Tile.BackgroundTransparency = 1
+			Tween(Tile, 0.18, { BackgroundTransparency = 0.08 })
 			Tile.MouseEnter:Connect(function() Tween(Tile, 0.12, { BackgroundTransparency = 0 }) end)
 			Tile.MouseLeave:Connect(function() Tween(Tile, 0.16, { BackgroundTransparency = 0.08 }) end)
 			Create("ImageLabel", {
@@ -6939,6 +6943,13 @@ do
 		ThemeButton.TextColor3 = BrowserTheme.Accent
 		RenderAccessories()
 		if UpdateLivePreview then task.spawn(UpdateLivePreview) end
+	end))
+	Track(LayoutButton.MouseButton1Click:Connect(function()
+		SplitLayout = not SplitLayout
+		PreviewPanel.Visible = SplitLayout
+		Grid.Size = SplitLayout and UDim2.new(0.64, -18, 0, 202) or UDim2.new(1, -24, 0, 202)
+		LayoutButton.Text = SplitLayout and "LAYOUT: SPLIT" or "LAYOUT: FULL"
+		RenderAccessories()
 	end))
 	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.fromOffset(410, 312), UDim2.fromOffset(104, 32), false)
 	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
