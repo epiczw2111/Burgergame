@@ -6712,8 +6712,9 @@ do
 					if AddOk and Clone.Parent == NPC then
 						task.wait()
 						if Handle and Handle.Parent == Clone then
-							for _, Joint in ipairs(Handle:GetChildren()) do
-								if Joint:IsA("Weld") or Joint:IsA("WeldConstraint") or Joint:IsA("Motor6D") then
+							for _, Joint in ipairs(NPC:GetDescendants()) do
+								if (Joint:IsA("Weld") or Joint:IsA("WeldConstraint") or Joint:IsA("Motor6D"))
+									and (Joint.Part0 == Handle or Joint.Part1 == Handle) then
 									Attached = true
 									break
 								end
@@ -6725,9 +6726,16 @@ do
 					if not Attached and Handle and Handle:IsA("BasePart") then
 						for _, HandleAttachment in ipairs(Handle:GetChildren()) do
 							if HandleAttachment:IsA("Attachment") then
-								local BodyAttachment = NPC:FindFirstChild(HandleAttachment.Name, true)
-							if BodyAttachment and BodyAttachment:IsA("Attachment")
-								and BodyAttachment.Parent and BodyAttachment.Parent:IsA("BasePart") then
+								local BodyAttachment
+							for _, Candidate in ipairs(NPC:GetDescendants()) do
+								if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
+									and not Candidate:IsDescendantOf(Clone)
+									and Candidate.Parent and Candidate.Parent:IsA("BasePart") then
+									BodyAttachment = Candidate
+									break
+								end
+							end
+							if BodyAttachment then
 									Clone.Parent = NPC
 									Handle.CFrame = BodyAttachment.Parent.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
 									local Weld = Instance.new("Weld")
