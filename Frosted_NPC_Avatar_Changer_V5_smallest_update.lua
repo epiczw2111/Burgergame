@@ -4343,7 +4343,23 @@ xpcall(function()
 	local function AddTag(NPC)
 		ClearTag(NPC)
 		local Head = NPC:FindFirstChild("Head")
-		if not (Features.Tags and Head and Head:IsA("BasePart")) then
+		if not Features.Tags then
+			return
+		end
+		if not (Head and Head:IsA("BasePart")) then
+			-- Keep a lightweight watcher alive while the NPC is between heads.
+			local Watchers = {}
+			TagWatchers[NPC] = Watchers
+			table.insert(Watchers, NPC.ChildAdded:Connect(function(Child)
+				if Child.Name == "Head" or Child:IsA("Humanoid") then
+					task.defer(AddTag, NPC)
+				end
+			end))
+			table.insert(Watchers, NPC.ChildRemoved:Connect(function(Child)
+				if Child.Name == "Head" or Child:IsA("Humanoid") then
+					task.defer(AddTag, NPC)
+				end
+			end))
 			return
 		end
 		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
