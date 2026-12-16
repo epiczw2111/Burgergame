@@ -3677,10 +3677,27 @@ do
 	})
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
 
-	local PresetPlus = MakeButton(FacesPage, "FACE PRESETS  +", UDim2.new(1, -300, 0, 6), UDim2.fromOffset(196, 36), true)
-	PresetPlus.TextSize = 16
-	PresetPlus.TextScaled = true
-	PresetPlus.ZIndex = 5
+	local PresetPlus = Create("TextButton", {
+		Name = "FacePresetsButton",
+		Size = UDim2.fromOffset(196, 36),
+		Position = UDim2.new(1, -300, 0, 6),
+		BackgroundColor3 = Theme.Accent1,
+		BorderSizePixel = 0,
+		Text = "FACE PRESETS  +",
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextScaled = false,
+		TextWrapped = true,
+		AutoButtonColor = true,
+		Active = true,
+		Visible = true,
+		ZIndex = 15,
+		Parent = FacesPage,
+	}, {
+		Corner(10),
+		Create("UIStroke", { Color = Theme.Ice, Thickness = 1.5, Transparency = 0.1 }),
+	})
 	local PresetPanel = Create("Frame", {
 		Name = "FacePresetPanel", Size = UDim2.fromOffset(292, 254),
 		Position = UDim2.new(0.5, -146, 0.5, -127),
