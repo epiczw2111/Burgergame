@@ -4813,7 +4813,7 @@ xpcall(function()
 		end)
 	end
 
-	local function SwapTools(NPC)
+	local function SwapTools(NPC, Silent)
 		RestoreTools(NPC)
 		local Template = Features.Gear and Templates[Features.Gear]
 		if not Template then
@@ -4821,7 +4821,7 @@ xpcall(function()
 		end
 		Snapshot(NPC)
 
-		local Swap = { Added = {}, Hidden = {}, Seen = {}, Trackers = {} }
+		local Swap = { Added = {}, Hidden = {}, Seen = {}, Trackers = {}, Silent = Silent == true }
 		ToolSwaps[NPC] = Swap
 
 		local NPCScale = NPC:GetScale()
@@ -4854,6 +4854,7 @@ xpcall(function()
 			Swap.Trackers[Model] = {
 				Anchor = Anchor,
 				AnchorParent = Anchor.Parent,
+				AnchorSize = Anchor.Size,
 				ExpectedPivot = Anchor.CFrame:ToObjectSpace(Model:GetPivot()),
 				Core = Core,
 				CoreSize = Core.Size,
@@ -4912,10 +4913,10 @@ xpcall(function()
 		end
 
 		if Failed > 0 then
-			NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad)
+			if not Silent then NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad) end
 		elseif #Swap.Added > 0 then
 			-- Only notify the initial/manual apply; watchdog repairs notify separately.
-			if not Swap.Silent then NotifyGear(NPC, tostring(#Swap.Added) .. " replacement(s) applied", Theme.Good, 1.5) end
+			if not Silent then NotifyGear(NPC, tostring(#Swap.Added) .. " replacement(s) applied", Theme.Good, 1.5) end
 		end
 		return #Swap.Added > 0
 	end
@@ -4927,12 +4928,23 @@ xpcall(function()
 		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
 			return false, "replacement removed"
 		end
+		if Model.Parent ~= Check.Anchor then
+			return false, "replacement detached from Handle"
+		end
 		if not Check or not Check.Anchor or not Check.Anchor.Parent
 			or not Check.Core or not Check.Core.Parent then
 			return false, "anchor or core missing"
 		end
 		if Model.PrimaryPart ~= Check.Core then
 			return false, "primary part changed"
+		end
+		if Check.Anchor.Parent ~= Check.AnchorParent then
+			return false, "original Handle reparented"
+		end
+		local AnchorDelta = Check.Anchor.Size - Check.AnchorSize
+		if math.abs(AnchorDelta.X) > 0.015 or math.abs(AnchorDelta.Y) > 0.015
+			or math.abs(AnchorDelta.Z) > 0.015 then
+			return false, "original Handle resized"
 		end
 		local SizeDelta = Check.Core.Size - Check.CoreSize
 		if math.abs(SizeDelta.X) > 0.015 or math.abs(SizeDelta.Y) > 0.015
@@ -4962,8 +4974,15 @@ xpcall(function()
 			if Part.Anchored or Part.CanCollide or Part.CanTouch then
 				return false, "gear physics settings changed"
 			end
+			local PartRelative = Check.Core.CFrame:ToObjectSpace(Part.CFrame)
+			local RelativeDelta = (PartRelative.Position - PartCheck.Relative.Position).Magnitude
+			local RelativeRotation = PartCheck.Relative:ToObjectSpace(PartRelative)
+			local _, RelativeAngle = RelativeRotation:ToAxisAngle()
+			if RelativeDelta > 0.04 or math.abs(RelativeAngle) > math.rad(3) then
+				return false, "gear geometry shifted"
+			end
 			local Weld = PartCheck.Weld
-			if not Weld or not Weld.Parent or Weld.Part0 ~= Check.Anchor or Weld.Part1 ~= Part then
+			if not Weld or not Weld.Parent or not Weld.Enabled or Weld.Part0 ~= Check.Anchor or Weld.Part1 ~= Part then
 				return false, "weld missing or disconnected"
 			end
 		end
@@ -4981,7 +5000,9 @@ xpcall(function()
 			local Swap = ToolSwaps[NPC]
 			local Broken, Reason = Swap == nil, "replacement state missing"
 			if Swap then
-				if #Swap.Added == 0 and (#FindHandles(NPC) > 0 or Features.EmptyHands) then
+				local CurrentHandles = FindHandles(NPC)
+				local EmptyHandArm = NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
+				if #Swap.Added == 0 and (#CurrentHandles > 0 or (Features.EmptyHands and EmptyHandArm)) then
 					Broken, Reason = true, "replacement missing"
 				end
 				for _, Model in ipairs(Swap.Added) do
@@ -5029,9 +5050,7 @@ xpcall(function()
 				local Repaired = false
 				local Ok, Result = pcall(function()
 					-- Avoid a success toast from the internal rebuild; report one repair result.
-					local Previous = ToolSwaps[NPC]
-					if Previous then Previous.Silent = true end
-					Repaired = SwapTools(NPC)
+					Repaired = SwapTools(NPC, true)
 				end)
 				if not Ok then
 					NotifyGear(NPC, "repair error: " .. tostring(Result):sub(1, 70), Theme.Bad, 6)
@@ -5073,9 +5092,7 @@ xpcall(function()
 
 	local function Reapply()
 		local Count = EachNPC(function(NPC)
-			local Swap = ToolSwaps[NPC]
-			if Swap then Swap.Silent = true end
-			return SwapTools(NPC)
+			return SwapTools(NPC, true)
 		end)
 		ShowToast("Tool Changer • applied to " .. tostring(Count) .. " NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
 		return Count
