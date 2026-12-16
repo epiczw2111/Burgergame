@@ -4955,18 +4955,11 @@ xpcall(function()
 		return Value.Rotation + Value.Position * Scale
 	end
 
-	-- Compare the replacement's grip-relative up direction with the original gear.
-	-- If the catalog model is strongly upside-down relative to the original held pose,
-	-- rotate it around the grip's local X axis while keeping the grip point aligned.
+	-- Preserve the source gear's exact held orientation.
+	-- Some tools are intentionally upside-down or angled because of their original
+	-- Handle / joint position; a generic up-vector correction would flip those tools.
+	-- The replacement's catalog Grip is aligned to the original grip frame instead.
 	local function CorrectGearFacing(Hold, OriginalHandle, Template)
-		if not Hold or not OriginalHandle or not Template or not Template.Grip then
-			return Hold, false
-		end
-		local OriginalUp = Hold:VectorToObjectSpace(OriginalHandle.CFrame.UpVector)
-		local ReplacementUp = Template.Grip:VectorToObjectSpace(Vector3.yAxis)
-		if OriginalUp:Dot(ReplacementUp) < -0.5 then
-			return Hold * CFrame.Angles(math.pi, 0, 0), true
-		end
 		return Hold, false
 	end
 
@@ -5517,7 +5510,9 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Watchdog • Attack Animation Stability", "Latest",
+	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Latest",
+		"• Removes generic upside-down auto-rotation that could incorrectly flip tools whose original Handle / joint position is intentionally angled.\n• Aligns the replacement catalog Grip to the original held frame without forcing a universal upward-facing direction.\n• Preserves intentional tool orientation while retaining the existing hand-alignment comparison.", 1)
+	ChangelogEntry("Watchdog • Attack Animation Stability", "Previous",
 		"• Stops rechecking live arm-to-gear distance during combat animations, which can temporarily move the arm away from its resting hold pose.\n• Keeps initial fit validation and all structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
 	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Previous",
 		"• Compares the original tool's grip reference against the NPC's actual hand grip frame during initial placement.\n• Uses hand alignment only when its geometry fit is clearly better, preserving valid custom grip positions.\n• Applies to initial gear placement; existing copy-handle mode remains unchanged.", 1)
