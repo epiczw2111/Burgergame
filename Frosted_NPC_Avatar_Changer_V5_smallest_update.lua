@@ -4779,13 +4779,48 @@ xpcall(function()
 		return AtBaseScale(NPC, OldRestore)
 	end
 
+	-- Scale catalog accessories independently because Model:ScaleTo may not
+	-- resize accessory parts that were added after the model's first scale operation.
+	local function ScaleCatalogAccessory(Accessory, Factor)
+		local Handle = Accessory:FindFirstChild("Handle")
+		if not Handle or not Handle:IsA("BasePart") or Factor <= 0 then return false end
+		local Origin = Handle.CFrame
+		local Ok = pcall(function()
+			for _, Part in ipairs(Accessory:GetDescendants()) do
+				if Part:IsA("BasePart") then
+					local Relative = Origin:ToObjectSpace(Part.CFrame)
+					Part.Size = Part.Size * Factor
+					Part.CFrame = Origin * CFrame.new(Relative.Position * Factor) * (Relative - Relative.Position)
+					for _, Child in ipairs(Part:GetChildren()) do
+						if Child:IsA("Attachment") then
+							Child.CFrame = CFrame.new(Child.Position * Factor) * (Child.CFrame - Child.Position)
+						elseif Child:IsA("SpecialMesh") then
+							Child.Scale = Child.Scale * Factor
+							Child.Offset = Child.Offset * Factor
+						end
+					end
+				end
+			end
+			local Point = Accessory.AttachmentPoint
+			Accessory.AttachmentPoint = CFrame.new(Point.Position * Factor) * (Point - Point.Position)
+		end)
+		return Ok
+	end
+
 	local function ResizeNPC(NPC)
 		Snapshot(NPC)
 		BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
-		-- Store the NPC's unmodified model scale so cosmetic accessories can
-		-- use the size-slider multiplier rather than the model's absolute scale.
 		pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
 		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
+		for _, Accessory in ipairs(NPC:GetChildren()) do
+			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
+				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
+				local Ratio = Features.Scale / PreviousScale
+				if math.abs(Ratio - 1) > 0.001 and ScaleCatalogAccessory(Accessory, Ratio) then
+					Accessory:SetAttribute("FrostedAccessoryScale", Features.Scale)
+				end
+			end
+		end
 	end
 
 	local SizePage = TabPages.Size
@@ -7108,61 +7143,16 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						continue
 					end
 					local Clone = SourceAccessory:Clone()
-					-- Match each accessory to the ally's actual body height, not just
-					-- the NPC model scale value (custom ally rigs can have different proportions).
-					-- Measure body parts only so existing accessories cannot distort the result.
-					local BodyPartNames = {
-						Head = true, Torso = true, UpperTorso = true, LowerTorso = true,
-						["Left Arm"] = true, ["Right Arm"] = true,
-						["Left Leg"] = true, ["Right Leg"] = true,
-						LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
-						RightUpperArm = true, RightLowerArm = true, RightHand = true,
-						LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
-						RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
-					}
-					local MinY, MaxY
-					for _, BodyPart in ipairs(NPC:GetDescendants()) do
-						if BodyPart:IsA("BasePart") and BodyPartNames[BodyPart.Name]
-							and not BodyPart:FindFirstAncestorOfClass("Accessory") then
-							local HalfHeight = BodyPart.Size.Y * 0.5
-							MinY = math.min(MinY or math.huge, BodyPart.Position.Y - HalfHeight)
-							MaxY = math.max(MaxY or -math.huge, BodyPart.Position.Y + HalfHeight)
-						end
-					end
-					local BodyHeight = MinY and MaxY and (MaxY - MinY) or 0
-					local ScaleOk, CurrentScale = pcall(function() return NPC:GetScale() end)
-					local OriginalScale = tonumber(NPC:GetAttribute("FrostedBaseScale")) or CurrentScale
-					local SliderScale = ScaleOk and OriginalScale > 0 and CurrentScale / OriginalScale or 1
-					local AccessoryScale = BodyHeight > 0 and (BodyHeight / 5) or SliderScale
-					AccessoryScale = math.clamp(AccessoryScale, 0.25, 5)
-					local ScaleHandle = Clone:FindFirstChild("Handle")
-					if ScaleOk and AccessoryScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
-						and math.abs(AccessoryScale - 1) > 0.001 then
-						local ScaleOrigin = ScaleHandle.CFrame
-						local ScaleOk2 = pcall(function()
-							for _, Part in ipairs(Clone:GetDescendants()) do
-								if Part:IsA("BasePart") then
-									local Relative = ScaleOrigin:ToObjectSpace(Part.CFrame)
-								Part.Size = Part.Size * AccessoryScale
-								Part.CFrame = ScaleOrigin * CFrame.new(Relative.Position * AccessoryScale) * (Relative - Relative.Position)
-								for _, Child in ipairs(Part:GetChildren()) do
-									if Child:IsA("Attachment") then
-										Child.CFrame = CFrame.new(Child.Position * AccessoryScale) * (Child.CFrame - Child.Position)
-									elseif Child:IsA("SpecialMesh") then
-										Child.Scale = Child.Scale * AccessoryScale
-										Child.Offset = Child.Offset * AccessoryScale
-									end
-								end
-							end
-						end
-							local Point = Clone.AttachmentPoint
-						Clone.AttachmentPoint = CFrame.new(Point.Position * AccessoryScale) * (Point - Point.Position)
-						end)
-						if not ScaleOk2 then
+					-- Apply the current size-slider multiplier and remember it so
+					-- later ally resizing can scale this accessory again.
+					local AccessoryScale = math.clamp(Features.Scale, 0.25, 6)
+					if math.abs(AccessoryScale - 1) > 0.001 then
+						if not ScaleCatalogAccessory(Clone, AccessoryScale) then
 							Clone:Destroy()
 							continue
 						end
 					end
+					Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
 					Clone:SetAttribute("FrostedCatalogAccessory", true)
 					Clone:SetAttribute("FrostedCatalogAssetId", AccessoryToEquip.Id)
 					Clone:SetAttribute("FrostedCatalogCategory", AccessoryToEquip.Category or "Accessory")
