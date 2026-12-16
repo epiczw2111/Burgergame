@@ -251,7 +251,9 @@ local function EnforceFace(NPC, Texture)
 			FaceGui = Instance.new("SurfaceGui")
 			FaceGui.Name = "FrostedCustomFaceGui"
 			FaceGui.Face = Enum.NormalId.Front
-			FaceGui.AlwaysOnTop = true
+			-- Respect depth/occlusion so hats, hair, and other accessories
+			-- render in front of the face instead of being covered by it.
+			FaceGui.AlwaysOnTop = false
 			FaceGui.LightInfluence = 0
 			FaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			FaceGui.PixelsPerStud = 100
