@@ -7218,6 +7218,25 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		end
 	end))
 
+	-- FriendlyFolder is the actual summon destination. Watch direct child spawns
+	-- as well, then wait for the Humanoid/rig to finish being assembled before
+	-- applying every remembered accessory to that newly summoned NPC.
+	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
+		if not NPC:IsA("Model") then return end
+		task.spawn(function()
+			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+				or NPC:WaitForChild("Humanoid", 10)
+			if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder
+				or IsUnderEnemyFolder(NPC) then
+				return
+			end
+			HookPersistentAccessoryNPC(NPC)
+			for _, Selection in pairs(PersistentAccessorySelections) do
+				EquipSelectedAccessory(Selection)
+			end
+		end)
+	end))
+
 	RefreshPresetList = function()
 		for _, Child in ipairs(PresetList:GetChildren()) do
 			if Child:IsA("GuiButton") then Child:Destroy() end
