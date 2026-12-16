@@ -6411,11 +6411,6 @@ xpcall(function()
 			end
 		end
 	end))
-end, function(Err)
-	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. debug.traceback(tostring(Err), 2))
-end)
-
-
 -- Cosmetic accessories page. The catalog request is restricted to Roblox hair
 -- accessories (asset type 41); unrelated accessory types are never displayed.
 do
@@ -6661,6 +6656,11 @@ do
 	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
 	task.spawn(FetchHairCatalog)
 end
+
+
+end, function(Err)
+	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. debug.traceback(tostring(Err), 2))
+end)
 
 
 -- Frost effects: falling snow + shimmering primary buttons
