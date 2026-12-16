@@ -7037,6 +7037,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	local PersistentAccessorySelections = {}
 	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
 	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
+	local HookPersistentAccessoryNPC
 
 	local function EquipSelectedAccessory(AccessoryToEquip)
 		if type(AccessoryToEquip) == "table" and AccessoryToEquip[1] ~= nil then
@@ -7192,7 +7193,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 
 	-- Keep catalog cosmetics on eligible NPCs if the game removes them during
 	-- an appearance refresh. This is client-side persistence while this script runs.
-	local function HookPersistentAccessoryNPC(NPC)
+	HookPersistentAccessoryNPC = function(NPC)
 		if PersistentAccessoryHooks[NPC] or not NPC:IsA("Model")
 			or IsUnderEnemyFolder(NPC) or not NPC:FindFirstChildOfClass("Humanoid") then
 			return
