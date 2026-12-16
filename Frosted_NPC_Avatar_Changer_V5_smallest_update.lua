@@ -6520,52 +6520,31 @@ do
 		end
 	end
 
-	local function GetCatalogBody(Url)
-		local Env = (getgenv and getgenv()) or _G
-		local Request = Env.request or Env.http_request or request
-		if type(Request) == "function" then
-			local Ok, Response = pcall(Request, {
-				Url = Url,
-				Method = "GET",
-				Headers = { ["Accept"] = "application/json", ["User-Agent"] = "Mozilla/5.0" },
-			})
-			if Ok and type(Response) == "table" then
-				local Code = tonumber(Response.StatusCode or Response.Status or 0)
-				local Body = Response.Body or Response.body
-				if (Code == 0 or (Code >= 200 and Code < 300)) and type(Body) == "string" then
-					return Body
-				end
-			end
-		end
-		return game:HttpGet(Url)
-	end
-
 	local function FetchHairCatalog()
-		Status.Text = "Fetching cosmetic accessories..."
+		Status.Text = "Searching Roblox cosmetic catalog..."
+		local AvatarEditorService = game:GetService("AvatarEditorService")
 		local Categories = {
-			{ Name = "Hair", AssetType = 41 },
-			{ Name = "Neck", AssetType = 43 },
-			{ Name = "Shoulder", AssetType = 44 },
-			{ Name = "Front", AssetType = 45 },
+			{ Name = "Hair", AssetType = Enum.AvatarAssetType.HairAccessory },
+			{ Name = "Neck", AssetType = Enum.AvatarAssetType.NeckAccessory },
+			{ Name = "Shoulder", AssetType = Enum.AvatarAssetType.ShoulderAccessory },
+			{ Name = "Front", AssetType = Enum.AvatarAssetType.FrontAccessory },
 		}
-		local LoadedAny = false
+		local LoadedAny, LastError = false, nil
 		table.clear(CatalogItems)
 		for _, Category in ipairs(Categories) do
 			local Ok, Result = pcall(function()
-				local Url = string.format(
-					"https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=30&sortType=0&sortAggregation=5",
-					Category.AssetType
-				)
-				return HttpService:JSONDecode(GetCatalogBody(Url))
+				local Params = CatalogSearchParams.new()
+				Params.AssetTypes = { Category.AssetType }
+				Params.Limit = 30
+				local Pages = AvatarEditorService:SearchCatalogAsync(Params)
+				return Pages:GetCurrentPage()
 			end)
-			if Ok and type(Result) == "table" and type(Result.data) == "table" then
+			if Ok and type(Result) == "table" then
 				LoadedAny = true
-				for _, Item in ipairs(Result.data) do
-					local ItemId = tonumber(Item.id or Item.Id)
-					local ItemName = Item.name or Item.Name
-					local ItemAssetType = tonumber(Item.assetType or Item.assetTypeId or Item.AssetType)
-					if ItemId and type(ItemName) == "string"
-						and (not ItemAssetType or ItemAssetType == Category.AssetType) then
+				for _, Item in ipairs(Result) do
+					local ItemId = tonumber(Item.Id or Item.id)
+					local ItemName = Item.Name or Item.name
+					if ItemId and type(ItemName) == "string" then
 						-- Keep shoulder results to clearly non-weapon cosmetics.
 						local SafeShoulder = true
 						if Category.Name == "Shoulder" then
@@ -6585,10 +6564,12 @@ do
 						end
 					end
 				end
+			else
+				LastError = tostring(Result)
 			end
 		end
 		if not LoadedAny then
-			Status.Text = "Catalog unavailable. Roblox catalog search did not return data."
+			Status.Text = "Catalog search failed: " .. tostring(LastError or "AvatarEditorService returned no data")
 			return
 		end
 		table.sort(CatalogItems, function(A, B)
