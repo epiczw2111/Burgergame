@@ -3612,7 +3612,7 @@ do
 	end
 
 	local SearchFrame = Create("Frame", {
-		Size = UDim2.new(1, -220, 0, 36),
+		Size = UDim2.new(1, -324, 0, 36),
 		Position = UDim2.fromOffset(12, 6),
 		BackgroundColor3 = Theme.Card,
 		Parent = FacesPage,
@@ -3677,8 +3677,9 @@ do
 	})
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
 
-	local PresetPlus = MakeButton(FacesPage, "Face Presets +", UDim2.new(1, -202, 0, 6), UDim2.fromOffset(110, 36), true)
-	PresetPlus.TextSize = 10
+	local PresetPlus = MakeButton(FacesPage, "FACE PRESETS  +", UDim2.new(1, -300, 0, 6), UDim2.fromOffset(196, 36), true)
+	PresetPlus.TextSize = 16
+	PresetPlus.TextScaled = true
 	PresetPlus.ZIndex = 5
 	local PresetPanel = Create("Frame", {
 		Name = "FacePresetPanel", Size = UDim2.fromOffset(292, 254),
