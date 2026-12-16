@@ -6615,6 +6615,45 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local AccessoryPresets = {}
+	local AccessoryPresetFile = "FrostedAccessoryPresets_" .. tostring(LocalPlayer.UserId) .. ".json"
+
+	-- Presets are stored in the executor's local file storage, separated by Roblox user.
+	-- This survives script re-execution on the same device/executor; it is not cloud-synced.
+	local function SaveAccessoryPresets()
+		if type(writefile) ~= "function" then return false end
+		local Ok = pcall(function()
+			writefile(AccessoryPresetFile, HttpService:JSONEncode(AccessoryPresets))
+		end)
+		return Ok
+	end
+
+	local function LoadAccessoryPresets()
+		if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+		local Exists = false
+		pcall(function() Exists = isfile(AccessoryPresetFile) end)
+		if not Exists then return end
+		local Ok, Saved = pcall(function()
+			return HttpService:JSONDecode(readfile(AccessoryPresetFile))
+		end)
+		if not Ok or type(Saved) ~= "table" then return end
+		for _, Preset in ipairs(Saved) do
+			if type(Preset) == "table" and type(Preset.Name) == "string"
+				and type(Preset.Accessory) == "table"
+				and tonumber(Preset.Accessory.Id)
+				and type(Preset.Accessory.Name) == "string" then
+				table.insert(AccessoryPresets, {
+					Name = Preset.Name:sub(1, 60),
+					Accessory = {
+						Id = tonumber(Preset.Accessory.Id),
+						Name = Preset.Accessory.Name:sub(1, 120),
+						Category = type(Preset.Accessory.Category) == "string" and Preset.Accessory.Category or "Accessory",
+					},
+				})
+			end
+		end
+	end
+
+	LoadAccessoryPresets()
 	local SelectedPresetIndex
 	local PresetPanel = Create("Frame", {
 		Name = "AccessoryPresetsPanel",
@@ -7150,10 +7189,15 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			Id = SelectedAccessory.Id, Name = SelectedAccessory.Name, Category = SelectedAccessory.Category,
 		} })
 		SelectedPresetIndex = #AccessoryPresets
+		local Persisted = SaveAccessoryPresets()
 		PresetNameBox.Text = ""
 		RefreshPresetList()
 		PresetHint.Text = "Saved preset: " .. Name
-		ShowToast("Accessory preset saved for this session", Theme.Good)
+		if Persisted then
+			ShowToast("Preset saved on this device", Theme.Good)
+		else
+			ShowToast("Preset saved for this session; file storage unavailable", Theme.Warn)
+		end
 	end))
 	Track(ApplyPresetButton.MouseButton1Click:Connect(function()
 		local Preset = SelectedPresetIndex and AccessoryPresets[SelectedPresetIndex]
