@@ -1862,7 +1862,7 @@ local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
-	Changelog = ChangelogPage, Feedback = FeedbackPage,
+	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,
 }
 local SwitchTab
 
@@ -1879,7 +1879,8 @@ do
 		{ "Faces", "◉  FACES" }, { "Saved", "▣  SAVED" }, { "Gear", "✣  TOOL CHANGER" },
 		{ "Handles", "⬡  HANDLES" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Feedback", "✉  FEEDBACK" },
-		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" }, { "Changelog", "≡  CHANGELOG" },
+		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" },
+		{ "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Changelog", "≡  CHANGELOG" },
 	}
 	local Buttons = {}
 	for Index, Item in ipairs(Items) do
@@ -7284,6 +7285,308 @@ end
 end, function(Err)
 	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. debug.traceback(tostring(Err), 2))
 end)
+
+
+-- FriendlyFolder Animation Scanner / Animation Transfer
+do
+	xpcall(function()
+		local Page = TabPages.AnimationScanner
+		SectionLabel(Page, "ANIMATION SCANNER", 8)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -28, 0, 34), Position = UDim2.fromOffset(14, 24),
+			BackgroundTransparency = 1,
+			Text = "Capture animations playing on FriendlyFolder allies, then apply one to another ally.",
+			Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.SubText, Parent = Page,
+		})
+
+		local TimerBox = Create("TextBox", {
+			Size = UDim2.fromOffset(58, 32), Position = UDim2.fromOffset(12, 66),
+			BackgroundColor3 = Theme.Card, Text = "10", PlaceholderText = "Secs",
+			TextColor3 = Theme.Text, PlaceholderColor3 = Theme.Muted,
+			Font = Enum.Font.GothamMedium, TextSize = 12, ClearTextOnFocus = false, Parent = Page,
+		}, { Corner(8), Create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6) }) })
+		local ScanButton = MakeButton(Page, "START SCAN", UDim2.fromOffset(78, 66), UDim2.fromOffset(112, 32), true)
+		local StopButton = MakeButton(Page, "STOP", UDim2.fromOffset(196, 66), UDim2.fromOffset(66, 32), false)
+		local TargetButton = MakeButton(Page, "TARGET: SELECT ALLY", UDim2.fromOffset(270, 66), UDim2.new(1, -282, 0, 32), false)
+		local GrabLabel = Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 104),
+			BackgroundTransparency = 1, Text = "GRABBED: none",
+			Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.Ice,
+			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Page,
+		})
+		local ApplyButton = MakeButton(Page, "APPLY TO SELECTED ALLY", UDim2.fromOffset(12, 130), UDim2.new(0.58, -16, 0, 34), true)
+		local StopOverrideButton = MakeButton(Page, "STOP OVERRIDE", UDim2.new(0.58, 4, 0, 130), UDim2.new(0.42, -16, 0, 34), false)
+		local Status = Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 168),
+			BackgroundTransparency = 1, Text = "Idle • scans only FriendlyFolder NPCs",
+			Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
+			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Page,
+		})
+		local ResultsList = Create("ScrollingFrame", {
+			Size = UDim2.new(1, -24, 1, -202), Position = UDim2.fromOffset(12, 192),
+			BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.12,
+			BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Theme.Ice,
+			CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = Page,
+		}, { Corner(10) })
+		Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = ResultsList })
+		Create("UIPadding", {
+			PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7),
+			PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), Parent = ResultsList,
+		})
+
+		local Results, SourceOrder = {}, {}
+		local ScanConnections, HookedAnimators = {}, setmetatable({}, { __mode = "k" })
+		local Scanning, CancelScan = false, false
+		local SelectedAnimation, SelectedTarget
+		local ActiveTracks, ActiveAnimations = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+
+		local function GetFriendlyModels()
+			local Found = {}
+			for _, Model in ipairs(FriendlyFolder:GetChildren()) do
+				if Model:IsA("Model") and Model:FindFirstChildOfClass("Humanoid") then
+					table.insert(Found, Model)
+				end
+			end
+			table.sort(Found, function(A, B) return A.Name:lower() < B.Name:lower() end)
+			return Found
+		end
+
+		local function RefreshTargetLabel()
+			local Models = GetFriendlyModels()
+			if #Models == 0 then
+				SelectedTarget = nil
+				TargetButton.Text = "TARGET: NO ALLIES"
+				return
+			end
+			local FoundIndex = table.find(Models, SelectedTarget)
+			if not FoundIndex then
+				SelectedTarget = Models[1]
+				FoundIndex = 1
+			end
+			TargetButton.Text = "TARGET: " .. SelectedTarget.Name
+		end
+
+		local function FindFriendlyNPC(Animator)
+			local Node = Animator and Animator.Parent
+			while Node and Node ~= FriendlyFolder do
+				if Node:IsA("Model") and Node.Parent == FriendlyFolder
+					and Node:FindFirstChildOfClass("Humanoid") then
+					return Node
+				end
+				Node = Node.Parent
+			end
+			return nil
+		end
+
+		local function RecordTrack(Animator, AnimationTrack)
+			if not AnimationTrack or not AnimationTrack.Animation then return end
+			local NPC = FindFriendlyNPC(Animator)
+			if not NPC then return end
+			local AnimationId = AnimationTrack.Animation.AnimationId
+			if type(AnimationId) ~= "string" or AnimationId == "" then return end
+			local Entry = Results[NPC]
+			if not Entry then
+				Entry = { Name = NPC.Name, Items = {}, Seen = {} }
+				Results[NPC] = Entry
+				table.insert(SourceOrder, NPC)
+			end
+			if Entry.Seen[AnimationId] then return end
+			Entry.Seen[AnimationId] = true
+			table.insert(Entry.Items, {
+				Id = AnimationId,
+				Name = AnimationTrack.Animation.Name ~= "" and AnimationTrack.Animation.Name or "Unnamed animation",
+				Priority = AnimationTrack.Priority,
+				Looped = AnimationTrack.Looped,
+			})
+		end
+
+		local function StopScanHooks()
+			for _, Connection in ipairs(ScanConnections) do
+				pcall(function() Connection:Disconnect() end)
+			end
+			table.clear(ScanConnections)
+			table.clear(HookedAnimators)
+		end
+
+		local function HookAnimator(Animator)
+			if not Animator:IsA("Animator") or HookedAnimators[Animator] then return end
+			HookedAnimators[Animator] = true
+			for _, PlayingTrack in ipairs(Animator:GetPlayingAnimationTracks()) do
+				RecordTrack(Animator, PlayingTrack)
+			end
+			table.insert(ScanConnections, Animator.AnimationPlayed:Connect(function(PlayingTrack)
+				RecordTrack(Animator, PlayingTrack)
+			end))
+		end
+
+		local function ClearResults()
+			for _, Child in ipairs(ResultsList:GetChildren()) do
+				if Child:IsA("GuiObject") then Child:Destroy() end
+			end
+		end
+
+		local function RenderResults()
+			ClearResults()
+			local Order = 0
+			if #SourceOrder == 0 then
+				Create("TextLabel", {
+					Size = UDim2.new(1, -8, 0, 32), BackgroundTransparency = 1,
+					Text = "No animations detected. Trigger an ally's animation while scanning.",
+					Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+					TextColor3 = Theme.SubText, LayoutOrder = 1, Parent = ResultsList,
+				})
+				return
+			end
+			for _, NPC in ipairs(SourceOrder) do
+				local Entry = Results[NPC]
+				if Entry and NPC.Parent == FriendlyFolder then
+					Order += 1
+					Create("TextLabel", {
+						Size = UDim2.new(1, -8, 0, 24), BackgroundTransparency = 1,
+						Text = "  " .. Entry.Name .. "  •  " .. #Entry.Items .. " animation(s)",
+						Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Theme.Ice,
+						TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = Order, Parent = ResultsList,
+					})
+					for _, Item in ipairs(Entry.Items) do
+						Order += 1
+						local Row = Create("Frame", {
+							Size = UDim2.new(1, -8, 0, 34), BackgroundColor3 = Theme.Background,
+							BackgroundTransparency = 0.18, LayoutOrder = Order, Parent = ResultsList,
+						}, { Corner(7) })
+						Create("TextLabel", {
+							Size = UDim2.new(1, -104, 1, 0), Position = UDim2.fromOffset(8, 0),
+							BackgroundTransparency = 1, Text = Item.Name .. "  •  " .. Item.Id,
+							Font = Enum.Font.Code, TextSize = 9, TextColor3 = Theme.Text,
+							TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+							Parent = Row,
+						})
+						local GrabButton = MakeButton(Row, "GRAB", UDim2.new(1, -72, 0, 4), UDim2.fromOffset(64, 26), false)
+						local CapturedItem = Item
+						local CapturedNPC = NPC
+						Track(GrabButton.MouseButton1Click:Connect(function()
+							SelectedAnimation = {
+								Id = CapturedItem.Id, Name = CapturedItem.Name,
+								Priority = CapturedItem.Priority, Looped = CapturedItem.Looped,
+								Source = CapturedNPC.Name,
+							}
+							GrabLabel.Text = "GRABBED: " .. SelectedAnimation.Name .. "  •  from " .. SelectedAnimation.Source
+							Status.Text = "Animation captured. Select an ally and apply it."
+						end))
+					end
+				end
+			end
+		end
+
+		Track(ScanButton.MouseButton1Click:Connect(function()
+			if Scanning then return end
+			local Duration = math.clamp(tonumber(TimerBox.Text) or 10, 1, 60)
+			TimerBox.Text = tostring(Duration)
+			Scanning, CancelScan = true, false
+			StopScanHooks()
+			table.clear(Results)
+			table.clear(SourceOrder)
+			ClearResults()
+			for _, Object in ipairs(FriendlyFolder:GetDescendants()) do
+				if Object:IsA("Animator") then HookAnimator(Object) end
+			end
+			table.insert(ScanConnections, FriendlyFolder.DescendantAdded:Connect(function(Object)
+				if Object:IsA("Animator") then HookAnimator(Object) end
+			end))
+			ScanButton.Text = "SCANNING..."
+			Status.Text = "Scanning FriendlyFolder • trigger animations now"
+			local Started = os.clock()
+			while os.clock() - Started < Duration and not CancelScan and Page.Parent do
+				Status.Text = ("Scanning FriendlyFolder • %ds left • %d NPC(s)"):format(
+					math.max(0, math.ceil(Duration - (os.clock() - Started))), #SourceOrder)
+				task.wait(0.1)
+			end
+			StopScanHooks()
+			Scanning = false
+			ScanButton.Text = "START SCAN"
+			Status.Text = ("Scan complete • %d FriendlyFolder NPC(s) captured"):format(#SourceOrder)
+			RenderResults()
+		end))
+
+		Track(StopButton.MouseButton1Click:Connect(function()
+			if Scanning then CancelScan = true end
+		end))
+		Track(TargetButton.MouseButton1Click:Connect(function()
+			local Models = GetFriendlyModels()
+			if #Models == 0 then
+				RefreshTargetLabel()
+				Status.Text = "No eligible ally Models found in FriendlyFolder."
+				return
+			end
+			local Index = table.find(Models, SelectedTarget) or 0
+			SelectedTarget = Models[Index % #Models + 1]
+			RefreshTargetLabel()
+		end))
+
+		Track(ApplyButton.MouseButton1Click:Connect(function()
+			if not SelectedAnimation then
+				Status.Text = "Grab an animation from the scan results first."
+				return
+			end
+			if not SelectedTarget or SelectedTarget.Parent ~= FriendlyFolder then RefreshTargetLabel() end
+			local NPC = SelectedTarget
+			local Humanoid = NPC and NPC:FindFirstChildOfClass("Humanoid")
+			if not Humanoid then
+				Status.Text = "Selected ally has no Humanoid."
+				return
+			end
+			local Animator = Humanoid:FindFirstChildOfClass("Animator")
+			if not Animator then
+				Animator = Instance.new("Animator")
+				Animator.Parent = Humanoid
+			end
+			local Animation = Instance.new("Animation")
+			Animation.Name = "FrostedCapturedAnimation"
+			Animation.AnimationId = SelectedAnimation.Id
+			local Ok, NewTrack = pcall(function()
+				for _, ExistingTrack in ipairs(Animator:GetPlayingAnimationTracks()) do
+					ExistingTrack:Stop(0.12)
+				end
+				local LoadedTrack = Animator:LoadAnimation(Animation)
+				LoadedTrack.Priority = SelectedAnimation.Priority or Enum.AnimationPriority.Action
+				LoadedTrack.Looped = SelectedAnimation.Looped == true
+				LoadedTrack:Play(0.12)
+				return LoadedTrack
+			end)
+			if not Ok or not NewTrack then
+				Animation:Destroy()
+				Status.Text = "Could not load animation. Check asset permissions / rig compatibility."
+				return
+			end
+			if ActiveAnimations[NPC] then pcall(function() ActiveAnimations[NPC]:Destroy() end) end
+			ActiveTracks[NPC] = NewTrack
+			ActiveAnimations[NPC] = Animation
+			Status.Text = "Applied " .. SelectedAnimation.Name .. " to " .. NPC.Name .. " (client-side view)."
+		end))
+
+		Track(StopOverrideButton.MouseButton1Click:Connect(function()
+			local NPC = SelectedTarget
+			if not NPC then Status.Text = "Choose an ally first." return end
+			if ActiveTracks[NPC] then pcall(function() ActiveTracks[NPC]:Stop(0.15) end) end
+			if ActiveAnimations[NPC] then pcall(function() ActiveAnimations[NPC]:Destroy() end) end
+			ActiveTracks[NPC], ActiveAnimations[NPC] = nil, nil
+			Status.Text = "Stopped the scanner override for " .. NPC.Name .. ". The NPC controller may resume its normal animations."
+		end))
+
+		RefreshTargetLabel()
+		Track(FriendlyFolder.ChildAdded:Connect(RefreshTargetLabel))
+		Track(FriendlyFolder.ChildRemoved:Connect(RefreshTargetLabel))
+		Track(Page.AncestryChanged:Connect(function(_, Parent)
+			if not Parent then
+				CancelScan = true
+				StopScanHooks()
+			end
+		end))
+	end, function(Err)
+		warn("[Frosted NPC Avatar Changer] Animation Scanner failed to start:\n" .. debug.traceback(tostring(Err), 2))
+	end)
+end
 
 
 -- Frost effects: falling snow + shimmering primary buttons
