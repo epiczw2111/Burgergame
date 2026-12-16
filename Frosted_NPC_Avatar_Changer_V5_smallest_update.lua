@@ -1040,11 +1040,11 @@ LoadSavedFromDisk()
 -- GUI HELPERS
 --------------------------------------------------------------------
 local Theme = {
-	Background = Color3.fromRGB(10, 13, 24),
-	Card = Color3.fromRGB(19, 24, 41),
-	CardHover = Color3.fromRGB(34, 42, 68),
-	Text = Color3.fromRGB(244, 247, 255),
-	SubText = Color3.fromRGB(154, 168, 198),
+	Background = Color3.fromRGB(12, 13, 20),
+	Card = Color3.fromRGB(19, 20, 31),
+	CardHover = Color3.fromRGB(33, 35, 52),
+	Text = Color3.fromRGB(241, 244, 252),
+	SubText = Color3.fromRGB(150, 156, 178),
 	Accent1 = Color3.fromRGB(232, 62, 72), -- Christmas red
 	Accent2 = Color3.fromRGB(168, 24, 48), -- berry
 	Ice = Color3.fromRGB(205, 232, 255), -- snow
@@ -1054,7 +1054,7 @@ local Theme = {
 	Good = Color3.fromRGB(98, 220, 140),
 	Bad = Color3.fromRGB(255, 120, 110),
 	Warn = Color3.fromRGB(255, 214, 102),
-	Muted = Color3.fromRGB(104, 116, 146),
+	Muted = Color3.fromRGB(98, 104, 126),
 }
 
 local function Create(Class, Props, Children)
@@ -1070,16 +1070,16 @@ local function Create(Class, Props, Children)
 	end
 	-- frosted glass finish on every card
 	if Class == "Frame" and Theme.Card == Props.BackgroundColor3 then
-		Object.BackgroundTransparency = 0.12
+		Object.BackgroundTransparency = 0
 		local Edge = Instance.new("UIStroke")
 		Edge.Color = Theme.Ice
 		Edge.Thickness = 1
-		Edge.Transparency = 0.78
+		Edge.Transparency = 0.9
 		if not Object:FindFirstChildOfClass("UIStroke") then
 			Edge.Parent = Object
 		end
 		local Sheen = Instance.new("UIGradient")
-		Sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 200, 225))
+		Sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(222, 226, 238))
 		Sheen.Rotation = 90
 		Sheen.Parent = Object
 	end
@@ -1157,7 +1157,7 @@ local Gui = Create("ScreenGui", {
 	Parent = GetGuiParent(),
 })
 
-local WIDTH, HEIGHT, TITLE_H, TAB_H = 480, 572, 46, 46
+local WIDTH, HEIGHT, TITLE_H, TAB_H = 660, 572, 46, 48
 
 -- Shrink the window to fit small phone screens
 local Camera = workspace.CurrentCamera
@@ -1180,14 +1180,15 @@ local Main = Create("Frame", {
 	Corner(16),
 	Create("UIScale", { Name = "OpenScale", Scale = 0.85 }),
 	Create("UIGradient", {
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 130, 170)),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 208, 222)),
 		Rotation = 90,
 	}),
 })
 
 -- Animated rainbow-ish accent border
 local BorderStroke = Create("UIStroke", {
-	Thickness = 3,
+	Thickness = 2,
+	Transparency = 0.2,
 	Color = Color3.new(1, 1, 1),
 	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	Parent = Main,
@@ -1219,6 +1220,7 @@ local TitleBar = Create("Frame", {
 
 Create("Frame", {
 	Name = "Logo",
+	Visible = false,
 	Size = UDim2.fromOffset(28, 28),
 	Position = UDim2.fromOffset(14, 9),
 	BackgroundColor3 = Color3.new(1, 1, 1),
@@ -1237,58 +1239,35 @@ Create("Frame", {
 })
 
 Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 20),
-	Position = UDim2.fromOffset(50, 6),
+	Size = UDim2.new(1, -120, 1, -1),
+	Position = UDim2.fromOffset(22, 0),
 	BackgroundTransparency = 1,
 	Text = "Frosted NPC Avatar Changer",
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	TextSize = 17,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Theme.Ice,
+	TextColor3 = Theme.Text,
 	Parent = TitleBar,
 })
-
-Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 14),
-	Position = UDim2.fromOffset(50, 25),
-	BackgroundTransparency = 1,
-	Text = "V5  \u{2022}  Christmas edition  \u{2744}",
-	Font = Enum.Font.Gotham,
-	TextSize = 11,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Theme.SubText,
-	Parent = TitleBar,
-})
-
-if IconImage then
-	TitleBar.Logo:FindFirstChildOfClass("TextLabel").Visible = false
-	Create("ImageLabel", {
-		Size = UDim2.fromScale(1.3, 1.3),
-		Position = UDim2.fromScale(-0.15, -0.15),
-		BackgroundTransparency = 1,
-		Image = IconImage,
-		Parent = TitleBar.Logo,
-	})
-end
 
 local function TitleButton(Text, OffsetFromRight, HoverColor)
 	local Button = Create("TextButton", {
 		Size = UDim2.fromOffset(28, 28),
 		Position = UDim2.new(1, -OffsetFromRight, 0, 9),
-		BackgroundColor3 = Theme.Card,
+		BackgroundTransparency = 1,
 		Text = Text,
 		Font = Enum.Font.GothamBold,
-		TextSize = 16,
-		TextColor3 = Theme.Text,
+		TextSize = 20,
+		TextColor3 = Theme.SubText,
 		AutoButtonColor = false,
 		Parent = TitleBar,
-	}, { Corner(8) })
+	})
 
 	Button.MouseEnter:Connect(function()
-		Tween(Button, 0.15, { BackgroundColor3 = HoverColor })
+		Tween(Button, 0.15, { TextColor3 = HoverColor })
 	end)
 	Button.MouseLeave:Connect(function()
-		Tween(Button, 0.15, { BackgroundColor3 = Theme.Card })
+		Tween(Button, 0.15, { TextColor3 = Theme.SubText })
 	end)
 	return Button
 end
@@ -1297,13 +1276,13 @@ Create("Frame", {
 	Size = UDim2.new(1, 0, 0, 1),
 	Position = UDim2.fromOffset(0, TITLE_H - 1),
 	BackgroundColor3 = Theme.Ice,
-	BackgroundTransparency = 0.88,
+	BackgroundTransparency = 0.92,
 	BorderSizePixel = 0,
 	Parent = TitleBar,
 })
 
-local CloseButton = TitleButton("\u{D7}", 40, Theme.Bad)
-local MinimizeButton = TitleButton("\u{2013}", 74, Theme.CardHover)
+local CloseButton = TitleButton("\u{D7}", 42, Theme.Bad)
+local MinimizeButton = TitleButton("\u{2013}", 76, Theme.Text)
 
 -- Dragging (1:1 with the finger even when the window is scaled down)
 do
@@ -1356,8 +1335,8 @@ local PAGE_Y = TITLE_H + TAB_H
 
 local TabBar = Create("ScrollingFrame", {
 	Name = "TabBar",
-	Size = UDim2.new(1, -100, 0, 36),
-	Position = UDim2.fromOffset(12, TITLE_H + 4),
+	Size = UDim2.new(1, -100, 0, 38),
+	Position = UDim2.fromOffset(12, TITLE_H + 5),
 	BackgroundColor3 = Theme.Card,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 0,
@@ -1365,19 +1344,19 @@ local TabBar = Create("ScrollingFrame", {
 	CanvasSize = UDim2.new(),
 	Parent = Main,
 }, {
-	Corner(18),
-	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.85 }),
+	Corner(19),
+	Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.9 }),
 })
 
 local TabNavPrev = Create("TextButton", {
-	Name = "TabNavPrev", Size = UDim2.fromOffset(32, 36),
-	Position = UDim2.new(1, -80, 0, TITLE_H + 4), BackgroundColor3 = Theme.Card,
+	Name = "TabNavPrev", Size = UDim2.fromOffset(32, 38),
+	Position = UDim2.new(1, -80, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
 	Text = "<", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
 	AutoButtonColor = true, Parent = Main,
 }, { Corner(10) })
 local TabNavNext = Create("TextButton", {
-	Name = "TabNavNext", Size = UDim2.fromOffset(32, 36),
-	Position = UDim2.new(1, -44, 0, TITLE_H + 4), BackgroundColor3 = Theme.Card,
+	Name = "TabNavNext", Size = UDim2.fromOffset(32, 38),
+	Position = UDim2.new(1, -44, 0, TITLE_H + 5), BackgroundColor3 = Theme.Card,
 	Text = ">", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Theme.Ice,
 	AutoButtonColor = true, Parent = Main,
 }, { Corner(10) })
@@ -1441,14 +1420,14 @@ do
 	for Index, Item in ipairs(Items) do
 		local Width = math.ceil(TextWidth(Item[2])) + 28
 		local Button = Create("TextButton", {
-			Name = Item[1], Size = UDim2.fromOffset(Width, 28),
+			Name = Item[1], Size = UDim2.fromOffset(Width, 30),
 			Position = UDim2.fromOffset(X, 4), BackgroundTransparency = 1,
 			Text = "", AutoButtonColor = false, Parent = TabBar,
 		})
 		local Pill = Create("Frame", {
 			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 1, Parent = Button,
-		}, { Corner(14), AccentGradient(0) })
+		}, { Corner(15), AccentGradient(0) })
 		local Label = Create("TextLabel", {
 			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = Item[2],
 			Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.SubText,
@@ -1512,10 +1491,12 @@ do
 	end
 end
 
--- Hero banner (who the NPCs are wearing right now)
+-- Hero banner (mirrors the reference "info" card: eyebrow, huge number, detail
+-- lines, a title block bottom-left and a round portrait on the right)
+local Hero = {}
 local PreviewCard = Create("Frame", {
 	Name = "HeroCard",
-	Size = UDim2.new(1, -24, 0, 124),
+	Size = UDim2.new(1, -24, 0, 156),
 	Position = UDim2.fromOffset(12, 4),
 	BackgroundColor3 = Color3.new(1, 1, 1),
 	ClipsDescendants = true,
@@ -1524,14 +1505,31 @@ local PreviewCard = Create("Frame", {
 	Corner(14),
 	Create("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(128, 22, 42)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(38, 22, 46)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 78, 58)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 26, 48)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 30, 52)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 96, 68)),
 		}),
-		Rotation = 20,
+		Rotation = 14,
 	}),
-	Create("UIStroke", { Color = Theme.Gold, Thickness = 1, Transparency = 0.7 }),
+	Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.9 }),
 })
+
+-- dark scrim on the left so the text stays readable (like the photo banner)
+Create("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BorderSizePixel = 0,
+	Parent = PreviewCard,
+}, {
+	Create("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0.6, 0.72),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}),
+})
+
 -- string lights along the top edge
 Create("Frame", {
 	Size = UDim2.new(1, 0, 0, 1),
@@ -1544,7 +1542,7 @@ Create("Frame", {
 do
 	local Bulbs = {}
 	local BulbColors = { Theme.Accent1, Theme.Gold, Theme.Pine, Color3.fromRGB(90, 165, 255) }
-	local Count = 18
+	local Count = 22
 	for Index = 1, Count do
 		Bulbs[Index] = Create("Frame", {
 			Size = UDim2.fromOffset(7, 9),
@@ -1568,82 +1566,98 @@ end
 
 -- candy-cane stripe along the bottom edge
 do
-	local Keys, Stripes = {}, 9
+	local Keys, Stripes = {}, 11
 	for Index = 0, Stripes - 1 do
 		local Color = Index % 2 == 0 and Theme.Accent1 or Color3.new(1, 1, 1)
 		table.insert(Keys, ColorSequenceKeypoint.new(Index == 0 and 0 or Index / Stripes + 0.001, Color))
 		table.insert(Keys, ColorSequenceKeypoint.new(Index == Stripes - 1 and 1 or (Index + 1) / Stripes - 0.001, Color))
 	end
 	Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 5),
-		Position = UDim2.new(0, 0, 1, -5),
+		Size = UDim2.new(1, 0, 0, 4),
+		Position = UDim2.new(0, 0, 1, -4),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		Parent = PreviewCard,
 	}, { Create("UIGradient", { Color = ColorSequence.new(Keys) }) })
 end
 
-Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 14),
-	Position = UDim2.fromOffset(16, 20),
-	BackgroundTransparency = 1,
-	Text = "NOW WEARING",
+local function HeroText(Props)
+	Props.BackgroundTransparency = 1
+	Props.Font = Props.Font or Enum.Font.Gotham
+	Props.TextXAlignment = Props.TextXAlignment or Enum.TextXAlignment.Left
+	Props.TextTruncate = Enum.TextTruncate.AtEnd
+	Props.TextColor3 = Props.TextColor3 or Theme.Text
+	Props.Parent = PreviewCard
+	return Create("TextLabel", Props)
+end
+
+HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 16),
+	Text = "NPCS DRESSED",
 	Font = Enum.Font.GothamBold,
-	TextSize = 11,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Theme.Gold,
-	Parent = PreviewCard,
-})
-
-local PreviewName = Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 38),
-	Position = UDim2.fromOffset(16, 34),
-	BackgroundTransparency = 1,
-	Text = "No avatar applied",
-	Font = Enum.Font.GothamBlack,
-	TextSize = 28,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextSize = 13,
 	TextColor3 = Color3.new(1, 1, 1),
-	Parent = PreviewCard,
 })
 
-local PreviewId = Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 14),
-	Position = UDim2.fromOffset(16, 74),
-	BackgroundTransparency = 1,
-	Text = "Enter a username below",
-	Font = Enum.Font.Gotham,
-	TextSize = 12,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
-	TextColor3 = Theme.Ice,
-	Parent = PreviewCard,
+Hero.Count = HeroText({
+	Size = UDim2.new(1, -190, 0, 50),
+	Position = UDim2.fromOffset(16, 30),
+	Text = "x0",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 46,
+	TextColor3 = Color3.new(1, 1, 1),
+})
+Create("UIGradient", {
+	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 205, 220)),
+	Parent = Hero.Count,
 })
 
-local HeroNote = Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 14),
-	Position = UDim2.fromOffset(16, 93),
-	BackgroundTransparency = 1,
-	Text = "\u{2744}  Merry Christmas!",
+Hero.Line = HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 82),
+	Text = "No avatar  \u{D7}  FriendlyFolder",
+	TextSize = 13,
+	TextColor3 = Color3.fromRGB(214, 218, 232),
+})
+
+local HeroNote = HeroText({
+	Size = UDim2.new(1, -190, 0, 16),
+	Position = UDim2.fromOffset(18, 100),
+	Text = "Ready \u{2014} type a username and press Apply",
 	Font = Enum.Font.GothamMedium,
-	TextSize = 11,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextSize = 13,
 	TextColor3 = Theme.Warn,
-	Parent = PreviewCard,
 })
 
+Hero.Folder = HeroText({
+	Size = UDim2.new(1, -190, 0, 22),
+	Position = UDim2.fromOffset(18, 118),
+	Text = "FriendlyFolder",
+	Font = Enum.Font.GothamBold,
+	TextSize = 20,
+	TextColor3 = Color3.new(1, 1, 1),
+})
+
+Hero.Sub = HeroText({
+	Size = UDim2.new(1, -190, 0, 14),
+	Position = UDim2.fromOffset(18, 137),
+	Text = "",
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(214, 218, 232),
+})
+
+-- portrait + caption on the right
 local Thumb
 do
 	local Ring = Create("Frame", {
-		Size = UDim2.fromOffset(80, 80),
-		Position = UDim2.new(1, -102, 0, 28),
+		Size = UDim2.fromOffset(88, 88),
+		Position = UDim2.new(1, -134, 0, 14),
 		BackgroundColor3 = Theme.Background,
 		Parent = PreviewCard,
 	}, {
 		Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		Create("UIStroke", { Color = Theme.Gold, Thickness = 3 }),
+		Create("UIStroke", { Color = Color3.fromRGB(255, 232, 170), Thickness = 3 }),
 	})
 
 	Thumb = Create("ImageLabel", {
@@ -1656,7 +1670,7 @@ do
 
 	Create("TextLabel", {
 		Size = UDim2.fromOffset(26, 26),
-		Position = UDim2.new(1, -20, 1, -22),
+		Position = UDim2.new(1, -22, 1, -24),
 		BackgroundColor3 = Theme.Accent1,
 		Text = "\u{1F384}",
 		TextSize = 14,
@@ -1669,32 +1683,64 @@ do
 	})
 end
 
--- Big action button
+local PreviewName = Create("TextLabel", {
+	Size = UDim2.fromOffset(150, 20),
+	Position = UDim2.new(1, -165, 0, 108),
+	BackgroundTransparency = 1,
+	Text = "No avatar applied",
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Color3.new(1, 1, 1),
+	Parent = PreviewCard,
+})
+
+local PreviewId = Create("TextLabel", {
+	Size = UDim2.fromOffset(150, 16),
+	Position = UDim2.new(1, -165, 0, 128),
+	BackgroundTransparency = 1,
+	Text = "Enter a username below",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextColor3 = Color3.fromRGB(200, 205, 222),
+	Parent = PreviewCard,
+})
+
+-- Big action button: dark ring, gold ring, gold gradient fill (as in the reference)
 local ApplyButton = Create("TextButton", {
 	Name = "ApplyButton",
-	Size = UDim2.new(1, -24, 0, 60),
-	Position = UDim2.fromOffset(12, 134),
-	BackgroundColor3 = Color3.new(1, 1, 1),
+	Size = UDim2.new(1, -24, 0, 66),
+	Position = UDim2.fromOffset(12, 166),
+	BackgroundColor3 = Color3.fromRGB(8, 8, 12),
 	Text = "",
 	AutoButtonColor = false,
-	ClipsDescendants = true,
 	Parent = Body,
 }, {
-	Corner(16),
+	Corner(20),
 	Create("UIScale", { Name = "PressScale" }),
-	Create("UIGradient", { Color = ColorSequence.new(Theme.Gold, Theme.GoldDeep), Rotation = 0 }),
 	Create("UIStroke", {
-		Color = Color3.fromRGB(255, 226, 140),
-		Thickness = 2.5,
+		Color = Theme.Gold,
+		Thickness = 3,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}),
 })
 
+local ApplyInner = Create("Frame", {
+	Size = UDim2.new(1, -10, 1, -10),
+	Position = UDim2.fromOffset(5, 5),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	ClipsDescendants = true,
+	Parent = ApplyButton,
+}, {
+	Corner(15),
+	Create("UIGradient", { Color = ColorSequence.new(Theme.Gold, Theme.GoldDeep), Rotation = 0 }),
+})
 Create("Frame", {
 	Size = UDim2.fromOffset(42, 42),
-	Position = UDim2.fromOffset(14, 9),
+	Position = UDim2.fromOffset(12, 8),
 	BackgroundColor3 = Color3.fromRGB(176, 118, 22),
-	Parent = ApplyButton,
+	Parent = ApplyInner,
 }, {
 	Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	Create("UIStroke", { Color = Color3.fromRGB(255, 240, 200), Thickness = 2 }),
@@ -1709,20 +1755,20 @@ Create("Frame", {
 })
 
 local ApplyTitle = Create("TextLabel", {
-	Size = UDim2.new(1, -240, 0, 24),
-	Position = UDim2.fromOffset(68, 9),
+	Size = UDim2.new(1, -230, 0, 24),
+	Position = UDim2.fromOffset(68, 7),
 	BackgroundTransparency = 1,
 	Text = "APPLY AVATAR",
 	Font = Enum.Font.GothamBlack,
 	TextSize = 18,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Color3.fromRGB(58, 28, 6),
-	Parent = ApplyButton,
+	Parent = ApplyInner,
 })
 
 local ApplySub = Create("TextLabel", {
-	Size = UDim2.new(1, -240, 0, 16),
-	Position = UDim2.fromOffset(68, 34),
+	Size = UDim2.new(1, -230, 0, 16),
+	Position = UDim2.fromOffset(68, 31),
 	BackgroundTransparency = 1,
 	Text = "Type a username below",
 	Font = Enum.Font.Gotham,
@@ -1730,14 +1776,14 @@ local ApplySub = Create("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	TextColor3 = Color3.fromRGB(96, 56, 14),
-	Parent = ApplyButton,
+	Parent = ApplyInner,
 })
 
 local ApplyPill = Create("Frame", {
-	Size = UDim2.fromOffset(142, 32),
-	Position = UDim2.new(1, -156, 0.5, -16),
+	Size = UDim2.fromOffset(150, 32),
+	Position = UDim2.new(1, -164, 0.5, -16),
 	BackgroundColor3 = Color3.fromRGB(122, 70, 20),
-	Parent = ApplyButton,
+	Parent = ApplyInner,
 }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 
 local ApplyPillLabel = Create("TextLabel", {
@@ -1752,6 +1798,12 @@ local ApplyPillLabel = Create("TextLabel", {
 
 do
 	local Scale = ApplyButton.PressScale
+	local InnerGradient = ApplyInner:FindFirstChildOfClass("UIGradient")
+	Track(RunService.Heartbeat:Connect(function()
+		if Main.Visible then
+			InnerGradient.Offset = Vector2.new(math.sin(os.clock() * 1.6) * 0.3, 0)
+		end
+	end))
 	ApplyButton.MouseEnter:Connect(function()
 		Tween(ApplyPill, 0.15, { BackgroundColor3 = Color3.fromRGB(150, 88, 24) })
 	end)
@@ -1760,7 +1812,7 @@ do
 		Tween(Scale, 0.15, { Scale = 1 })
 	end)
 	ApplyButton.MouseButton1Down:Connect(function()
-		Tween(Scale, 0.08, { Scale = 0.97 })
+		Tween(Scale, 0.08, { Scale = 0.98 })
 	end)
 	ApplyButton.MouseButton1Up:Connect(function()
 		Tween(Scale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -1772,78 +1824,78 @@ do
 			Size = UDim2.fromOffset(0, 0),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 0.45,
-			Parent = ApplyButton,
+			Parent = ApplyInner,
 		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-		Tween(Ripple, 0.5, { Size = UDim2.fromOffset(520, 520), BackgroundTransparency = 1 })
+		Tween(Ripple, 0.5, { Size = UDim2.fromOffset(640, 640), BackgroundTransparency = 1 })
 		task.delay(0.55, function()
 			Ripple:Destroy()
 		end)
 	end)
 end
 
--- Status row
+-- Status row (accent bar, icon tile, title + tag, message, time top-right)
 local StatusRow = Create("Frame", {
 	Name = "StatusRow",
-	Size = UDim2.new(1, -24, 0, 48),
-	Position = UDim2.fromOffset(12, 200),
+	Size = UDim2.new(1, -24, 0, 54),
+	Position = UDim2.fromOffset(12, 238),
 	BackgroundColor3 = Theme.Card,
 	ClipsDescendants = true,
 	Parent = Body,
 }, { Corner(12) })
 
 local StatusBar = Create("Frame", {
-	Size = UDim2.new(0, 3, 1, 0),
+	Size = UDim2.new(0, 4, 1, 0),
 	BackgroundColor3 = Theme.Accent1,
 	BorderSizePixel = 0,
 	Parent = StatusRow,
 })
 
 Create("Frame", {
-	Size = UDim2.fromOffset(30, 30),
-	Position = UDim2.fromOffset(14, 9),
+	Size = UDim2.fromOffset(34, 34),
+	Position = UDim2.fromOffset(16, 10),
 	BackgroundColor3 = Theme.Background,
 	Parent = StatusRow,
 }, {
-	Corner(8),
+	Corner(9),
 	Create("UIStroke", { Color = Theme.Pine, Thickness = 1.5, Transparency = 0.2 }),
 	Create("TextLabel", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Text = "\u{2744}",
-		TextSize = 16,
+		TextSize = 17,
 		TextColor3 = Theme.Ice,
 	}),
 })
 
 Create("TextLabel", {
 	Size = UDim2.fromOffset(60, 16),
-	Position = UDim2.fromOffset(54, 6),
+	Position = UDim2.fromOffset(62, 8),
 	BackgroundTransparency = 1,
 	Text = "AVATAR",
 	Font = Enum.Font.GothamBold,
-	TextSize = 11,
+	TextSize = 12,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Theme.SubText,
 	Parent = StatusRow,
 })
 
 local StatusChip = Create("Frame", {
-	Size = UDim2.fromOffset(92, 16),
-	Position = UDim2.fromOffset(104, 6),
+	Size = UDim2.fromOffset(92, 18),
+	Position = UDim2.fromOffset(116, 7),
 	BackgroundColor3 = Theme.Background,
 	Parent = StatusRow,
-}, { Corner(8) })
+}, { Corner(9) })
 
 local StatusDot = Create("Frame", {
 	Size = UDim2.fromOffset(6, 6),
-	Position = UDim2.fromOffset(7, 5),
+	Position = UDim2.fromOffset(8, 6),
 	BackgroundColor3 = Theme.SubText,
 	Parent = StatusChip,
 }, { Corner(3) })
 
 local StatusLabel = Create("TextLabel", {
-	Size = UDim2.new(1, -20, 1, 0),
-	Position = UDim2.fromOffset(18, 0),
+	Size = UDim2.new(1, -22, 1, 0),
+	Position = UDim2.fromOffset(19, 0),
 	BackgroundTransparency = 1,
 	Text = "Idle",
 	Font = Enum.Font.GothamBold,
@@ -1854,12 +1906,12 @@ local StatusLabel = Create("TextLabel", {
 })
 
 local ActivityLabel = Create("TextLabel", {
-	Size = UDim2.new(1, -150, 0, 18),
-	Position = UDim2.fromOffset(54, 24),
+	Size = UDim2.new(1, -170, 0, 20),
+	Position = UDim2.fromOffset(62, 27),
 	BackgroundTransparency = 1,
 	Text = "Idle \u{2014} enter a username and press Apply",
 	Font = Enum.Font.GothamMedium,
-	TextSize = 13,
+	TextSize = 15,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	TextColor3 = Theme.Text,
@@ -1867,8 +1919,8 @@ local ActivityLabel = Create("TextLabel", {
 })
 
 local TimeLabel = Create("TextLabel", {
-	Size = UDim2.fromOffset(70, 16),
-	Position = UDim2.new(1, -82, 0.5, -8),
+	Size = UDim2.fromOffset(80, 16),
+	Position = UDim2.new(1, -94, 0, 9),
 	BackgroundTransparency = 1,
 	Text = os.date("%H:%M:%S"),
 	Font = Enum.Font.Gotham,
@@ -1882,8 +1934,19 @@ local function StampTime()
 	TimeLabel.Text = os.date("%H:%M:%S")
 end
 
+local StatusMessages = {
+	Idle = "Ready \u{2014} type a username and press Apply",
+	Loading = "Loading avatar\u{2026}",
+	Applied = "Applied \u{2014} NPCs are wearing it",
+	Restored = "Originals restored",
+	["Not found"] = "User not found \u{2014} check the name",
+	["Load failed"] = "Couldn't load that avatar",
+}
+
 local function SetStatus(Text, Color)
 	StatusLabel.Text = Text
+	HeroNote.Text = StatusMessages[Text] or Text
+	HeroNote.TextColor3 = Color or Theme.Warn
 	Tween(StatusDot, 0.25, { BackgroundColor3 = Color or Theme.SubText })
 	Tween(StatusBar, 0.25, { BackgroundColor3 = Color or Theme.Accent1 })
 	StampTime()
@@ -1891,8 +1954,8 @@ end
 
 -- Username input
 local InputFrame = Create("Frame", {
-	Size = UDim2.new(1, -24, 0, 38),
-	Position = UDim2.fromOffset(12, 256),
+	Size = UDim2.new(1, -354, 0, 40),
+	Position = UDim2.fromOffset(12, 322),
 	BackgroundColor3 = Theme.Card,
 	Parent = Body,
 }, { Corner(10) })
@@ -1998,13 +2061,13 @@ local function MakeButton(Parent, Text, Position, Size, Primary)
 	return Button
 end
 
-local MyAvatarButton = MakeButton(Body, "\u{1F464}  My Avatar", UDim2.fromOffset(12, 300), UDim2.new(0.5, -17, 0, 34), false)
-local RestoreButton = MakeButton(Body, "\u{21BA}  Restore Originals", UDim2.new(0.5, 5, 0, 300), UDim2.new(0.5, -17, 0, 34), false)
+local MyAvatarButton = MakeButton(Body, "\u{1F464}  My Avatar", UDim2.new(1, -330, 0, 322), UDim2.fromOffset(150, 40), false)
+local RestoreButton = MakeButton(Body, "\u{21BA}  Restore Originals", UDim2.new(1, -174, 0, 322), UDim2.fromOffset(162, 40), false)
 
 -- Recent chips
 Create("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 14),
-	Position = UDim2.fromOffset(14, 342),
+	Position = UDim2.fromOffset(14, 372),
 	BackgroundTransparency = 1,
 	Text = "RECENT",
 	Font = Enum.Font.GothamBold,
@@ -2016,7 +2079,7 @@ Create("TextLabel", {
 
 local ChipRow = Create("Frame", {
 	Size = UDim2.new(1, -24, 0, 28),
-	Position = UDim2.fromOffset(12, 358),
+	Position = UDim2.fromOffset(12, 388),
 	BackgroundTransparency = 1,
 	Parent = Body,
 }, {
@@ -2118,12 +2181,10 @@ local FooterLabel = Create("TextLabel", {
 })
 
 local function UpdateFooter()
-	FooterLabel.Text = string.format(
-		"%d NPC(s) in FriendlyFolder   \u{2022}   %s to hide/show   \u{2022}   by Gerald Broflovski",
-		CountNPCs(),
-		Config.ToggleKey.Name
-	)
-	HeroNote.Text = string.format("\u{2744}  %d NPC(s) ready in FriendlyFolder", CountNPCs())
+	local Total = CountNPCs()
+	FooterLabel.Text = "V5  \u{2022}  Christmas edition  \u{2744}  \u{2022}  by Gerald Broflovski"
+	Hero.Count.Text = "x" .. (State.Current and Total or 0)
+	Hero.Sub.Text = string.format("%d NPC(s)  \u{B7}  %s to hide/show", Total, Config.ToggleKey.Name)
 end
 
 -- Toast notifications
@@ -2185,6 +2246,7 @@ local function UpdatePreview(UserId, Name)
 	PreviewName.Text = "@" .. Name
 	PreviewId.Text = "UserId: " .. tostring(UserId)
 	ApplySub.Text = string.format("@%s  \u{B7}  %d NPC(s)", Name, CountNPCs())
+	Hero.Line.Text = string.format("@%s  \u{D7}  FriendlyFolder", Name)
 
 	task.spawn(function()
 		local Ok, Image = pcall(Players.GetUserThumbnailAsync, Players, UserId,
@@ -2329,6 +2391,8 @@ Track(RestoreButton.MouseButton1Click:Connect(function()
 
 	local Count = RestoreAll()
 	State.Current = nil
+	Hero.Line.Text = "No avatar  \u{D7}  FriendlyFolder"
+	UpdateFooter()
 	State.Skin = nil
 	State.FaceTexture = nil
 	State.FaceId = nil
@@ -2347,12 +2411,12 @@ Track(RestoreButton.MouseButton1Click:Connect(function()
 	ShowToast(string.format("\u{21BA}  Restored %d NPC(s)", Count), Theme.Accent2)
 end))
 
-MakeToggle("Auto-apply new NPCs", 394, State.AutoApply, function(Value)
+MakeToggle("Auto-apply to new NPCs", 424, State.AutoApply, function(Value)
 	State.AutoApply = Value
 	ShowToast(Value and "Auto-apply enabled" or "Auto-apply disabled")
 end, nil, "L")
 
-MakeToggle("Girl torso (R6)", 394, State.GirlTorso, function(Value)
+MakeToggle("Girl torso mesh (R6 only)", 424, State.GirlTorso, function(Value)
 	State.GirlTorso = Value
 	if State.Current then
 		ApplyToAll()
