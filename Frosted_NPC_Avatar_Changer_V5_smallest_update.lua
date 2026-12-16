@@ -956,10 +956,25 @@ local function ResolveUser(Query)
 end
 
 local function LoadAppearance(UserId)
-	local Ok, Model = pcall(Players.GetCharacterAppearanceAsync, Players, UserId)
+	-- Use Roblox's current avatar-model API first. GetCharacterAppearanceAsync
+	-- is deprecated, so keep it only as a compatibility fallback.
+	local Ok, Model = pcall(function()
+		return Players:CreateHumanoidModelFromUserIdAsync(UserId)
+	end)
 	if Ok and Model then
 		return Model
 	end
+
+	local LegacyOk, LegacyModel = pcall(function()
+		return Players:GetCharacterAppearanceAsync(UserId)
+	end)
+	if LegacyOk and LegacyModel then
+		return LegacyModel
+	end
+
+	warn("[NPC Avatar Changer] Avatar load failed for UserId " .. tostring(UserId)
+		.. " | Current API: " .. tostring(Model)
+		.. " | Legacy fallback: " .. tostring(LegacyModel))
 	return nil
 end
 
