@@ -46,6 +46,10 @@ local State = {
 	Skin = nil, -- Color3 override for every body part
 	FaceTexture = nil,
 	FaceId = nil,
+	DamagedFaceTexture = nil,
+	DamagedFaceId = nil,
+	DeadFaceTexture = nil,
+	DeadFaceId = nil,
 	Busy = false,
 	Current = nil, -- { UserId, Name, Model }
 	History = {},
@@ -201,7 +205,18 @@ local function Enforce(NPC, Lock)
 	end
 
 	if Lock.Face then
-		EnforceFace(NPC, Lock.Face)
+		local FaceTexture = State.FaceTexture
+		local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+		if Humanoid then
+			if Humanoid.Health <= 0 and State.DeadFaceTexture then
+				FaceTexture = State.DeadFaceTexture
+			elseif Humanoid.Health < Humanoid.MaxHealth and State.DamagedFaceTexture then
+				FaceTexture = State.DamagedFaceTexture
+			end
+		end
+		if FaceTexture then
+			EnforceFace(NPC, FaceTexture)
+		end
 	end
 end
 
@@ -219,7 +234,8 @@ local function RefreshLock(NPC)
 		end
 	end
 
-	local Lock = { Colors = Colors, Face = State.FaceTexture, Conns = {} }
+	local HasFaceOverride = State.FaceTexture or State.DamagedFaceTexture or State.DeadFaceTexture
+	local Lock = { Colors = Colors, Face = HasFaceOverride, Conns = {} }
 	if next(Colors) == nil and not Lock.Face then
 		return
 	end
@@ -2478,6 +2494,7 @@ do
 		return Count
 	end
 
+	local ActiveFaceSlot = "Normal"
 	local function ApplyFace(Entry)
 		task.spawn(function()
 			ShowToast("Loading " .. Entry.Name .. "...")
@@ -2486,10 +2503,16 @@ do
 				ShowToast("Couldn't download that face. Check your connection.", Theme.Bad)
 				return
 			end
-			State.FaceTexture, State.FaceId = Texture, Entry.Id
+			if ActiveFaceSlot == "Damaged" then
+				State.DamagedFaceTexture, State.DamagedFaceId = Texture, Entry.Id
+			elseif ActiveFaceSlot == "Dead" then
+				State.DeadFaceTexture, State.DeadFaceId = Texture, Entry.Id
+			else
+				State.FaceTexture, State.FaceId = Texture, Entry.Id
+			end
 			local Count = ApplyFaceToAll()
 			RebuildFaces()
-			ShowToast(string.format("%s applied to %d NPC(s)", Entry.Name, Count), Theme.Good)
+			ShowToast(string.format("%s set as %s face (%d NPCs)", Entry.Name, ActiveFaceSlot:lower(), Count), Theme.Good)
 		end)
 	end
 
@@ -2517,9 +2540,23 @@ do
 
 	local FavButton = MakeButton(FacesPage, "Favorites", UDim2.new(1, -92, 0, 6), UDim2.fromOffset(80, 36), false)
 
+	local SlotButtons = {}
+	for Index, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Button = MakeButton(FacesPage, Slot .. " face", UDim2.fromOffset(12 + (Index - 1) * 116, 48), UDim2.fromOffset(108, 30), Slot == "Normal")
+		Button.TextSize = 10
+		SlotButtons[Slot] = Button
+		Button.MouseButton1Click:Connect(function()
+			ActiveFaceSlot = Slot
+			for Name, OtherButton in pairs(SlotButtons) do
+				OtherButton.BackgroundColor3 = Name == ActiveFaceSlot and Theme.Accent1 or Theme.Card
+			end
+			RebuildFaces()
+		end)
+	end
+
 	local Grid = Create("Frame", {
-		Size = UDim2.fromOffset(356, 312),
-		Position = UDim2.fromOffset(12, 50),
+		Size = UDim2.fromOffset(356, 274),
+		Position = UDim2.fromOffset(12, 84),
 		BackgroundTransparency = 1,
 		Parent = FacesPage,
 	}, {
@@ -2579,9 +2616,15 @@ do
 				Create("UIScale", {}),
 				Create("UIStroke", {
 					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Color = State.FaceId == Entry.Id and Theme.Good or Theme.Ice,
-					Thickness = State.FaceId == Entry.Id and 2.5 or 1,
-					Transparency = State.FaceId == Entry.Id and 0 or 0.75,
+					Color = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and Theme.Good or Theme.Ice,
+					Thickness = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and 2.5 or 1,
+					Transparency = ((ActiveFaceSlot == "Normal" and State.FaceId == Entry.Id)
+						or (ActiveFaceSlot == "Damaged" and State.DamagedFaceId == Entry.Id)
+						or (ActiveFaceSlot == "Dead" and State.DeadFaceId == Entry.Id)) and 0 or 0.75,
 				}),
 			})
 
@@ -2670,6 +2713,8 @@ do
 	end))
 	Track(ResetButton.MouseButton1Click:Connect(function()
 		State.FaceTexture, State.FaceId = nil, nil
+		State.DamagedFaceTexture, State.DamagedFaceId = nil, nil
+		State.DeadFaceTexture, State.DeadFaceId = nil, nil
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
 			pcall(function()
 				ClearLock(NPC)
