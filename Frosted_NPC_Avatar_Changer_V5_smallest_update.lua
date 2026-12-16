@@ -2,14 +2,171 @@
 -- Original by Gerald Broflovski | Rewritten with username lookup + GUI
 -- Toggle the GUI with RightShift (configurable below)
 
+local StarterGui = game:GetService("StarterGui")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+-- Create the startup loader before waiting for the game to finish loading.
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+local LoaderGui, LoaderStatus, LoaderBar, LoaderPercent, LoaderError, LoaderDismiss
+local LoaderDismissed = false
+local function CreateStartupLoader()
+	LoaderGui = Instance.new("ScreenGui")
+	LoaderGui.Name = "NPCAvatarChangerLoader"
+	LoaderGui.IgnoreGuiInset = true
+	LoaderGui.ResetOnSpawn = false
+	LoaderGui.DisplayOrder = 10000
+	local Parent
+	pcall(function() if gethui then Parent = gethui() end end)
+	if not Parent then pcall(function() Parent = game:GetService("CoreGui") end) end
+	if not Parent then Parent = LocalPlayer:WaitForChild("PlayerGui") end
+	LoaderGui.Parent = Parent
+
+	local Backdrop = Instance.new("Frame")
+	Backdrop.Name = "Backdrop"
+	Backdrop.Size = UDim2.fromScale(1, 1)
+	Backdrop.BackgroundColor3 = Color3.fromRGB(7, 10, 17)
+	Backdrop.BorderSizePixel = 0
+	Backdrop.Parent = LoaderGui
+
+	local Card = Instance.new("Frame")
+	Card.AnchorPoint = Vector2.new(0.5, 0.5)
+	Card.Position = UDim2.fromScale(0.5, 0.5)
+	Card.Size = UDim2.new(0.86, 0, 0, 190)
+	Card.BackgroundColor3 = Color3.fromRGB(16, 22, 34)
+	Card.BorderSizePixel = 0
+	Card.Parent = Backdrop
+	Instance.new("UICorner", Card).CornerRadius = UDim.new(0, 16)
+	local Stroke = Instance.new("UIStroke")
+	Stroke.Color = Color3.fromRGB(93, 190, 220)
+	Stroke.Transparency = 0.45
+	Stroke.Parent = Card
+
+	local Title = Instance.new("TextLabel")
+	Title.BackgroundTransparency = 1
+	Title.Position = UDim2.fromOffset(20, 18)
+	Title.Size = UDim2.new(1, -40, 0, 30)
+	Title.Font = Enum.Font.GothamBold
+	Title.Text = "FROSTED  //  NPC AVATAR CHANGER"
+	Title.TextColor3 = Color3.fromRGB(230, 245, 255)
+	Title.TextSize = 16
+	Title.TextXAlignment = Enum.TextXAlignment.Left
+	Title.Parent = Card
+
+	LoaderStatus = Instance.new("TextLabel")
+	LoaderStatus.BackgroundTransparency = 1
+	LoaderStatus.Position = UDim2.fromOffset(20, 62)
+	LoaderStatus.Size = UDim2.new(1, -40, 0, 24)
+	LoaderStatus.Font = Enum.Font.Gotham
+	LoaderStatus.Text = "Waiting for game environment..."
+	LoaderStatus.TextColor3 = Color3.fromRGB(170, 190, 210)
+	LoaderStatus.TextSize = 13
+	LoaderStatus.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderStatus.Parent = Card
+
+	local Track = Instance.new("Frame")
+	Track.Position = UDim2.fromOffset(20, 108)
+	Track.Size = UDim2.new(1, -40, 0, 8)
+	Track.BackgroundColor3 = Color3.fromRGB(35, 46, 62)
+	Track.BorderSizePixel = 0
+	Track.Parent = Card
+	Instance.new("UICorner", Track).CornerRadius = UDim.new(1, 0)
+	LoaderBar = Instance.new("Frame")
+	LoaderBar.Size = UDim2.fromScale(0.08, 1)
+	LoaderBar.BackgroundColor3 = Color3.fromRGB(103, 218, 235)
+	LoaderBar.BorderSizePixel = 0
+	LoaderBar.Parent = Track
+	Instance.new("UICorner", LoaderBar).CornerRadius = UDim.new(1, 0)
+
+	LoaderPercent = Instance.new("TextLabel")
+	LoaderPercent.BackgroundTransparency = 1
+	LoaderPercent.Position = UDim2.fromOffset(20, 128)
+	LoaderPercent.Size = UDim2.new(1, -40, 0, 20)
+	LoaderPercent.Font = Enum.Font.GothamMedium
+	LoaderPercent.Text = "5%  •  INITIALIZING"
+	LoaderPercent.TextColor3 = Color3.fromRGB(115, 205, 225)
+	LoaderPercent.TextSize = 11
+	LoaderPercent.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderPercent.Parent = Card
+
+	LoaderError = Instance.new("TextLabel")
+	LoaderError.BackgroundTransparency = 1
+	LoaderError.Position = UDim2.fromOffset(20, 155)
+	LoaderError.Size = UDim2.new(1, -110, 0, 24)
+	LoaderError.Font = Enum.Font.Code
+	LoaderError.Text = ""
+	LoaderError.TextColor3 = Color3.fromRGB(255, 135, 135)
+	LoaderError.TextSize = 10
+	LoaderError.TextXAlignment = Enum.TextXAlignment.Left
+	LoaderError.TextTruncate = Enum.TextTruncate.AtEnd
+	LoaderError.Visible = false
+	LoaderError.Parent = Card
+
+	LoaderDismiss = Instance.new("TextButton")
+	LoaderDismiss.Position = UDim2.new(1, -90, 1, -40)
+	LoaderDismiss.Size = UDim2.fromOffset(70, 26)
+	LoaderDismiss.BackgroundColor3 = Color3.fromRGB(55, 70, 88)
+	LoaderDismiss.Text = "Dismiss"
+	LoaderDismiss.TextColor3 = Color3.new(1, 1, 1)
+	LoaderDismiss.TextSize = 11
+	LoaderDismiss.Font = Enum.Font.GothamBold
+	LoaderDismiss.Visible = false
+	LoaderDismiss.Parent = Card
+	Instance.new("UICorner", LoaderDismiss).CornerRadius = UDim.new(0, 7)
+	LoaderDismiss.MouseButton1Click:Connect(function()
+		LoaderDismissed = true
+		if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
+	end)
+end
+
+local function SetStartupProgress(Percent, Message)
+	if not LoaderGui or LoaderDismissed then return end
+	LoaderStatus.Text = Message
+	LoaderPercent.Text = tostring(Percent) .. "%  •  " .. (Percent >= 100 and "READY" or "INITIALIZING")
+	pcall(function()
+		TweenService:Create(LoaderBar, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(math.clamp(Percent / 100, 0.08, 1), 1)
+		}):Play()
+	end)
+	task.wait(0.05)
+end
+
+local function CloseStartupLoader(Failed, Message)
+	if not LoaderGui or LoaderDismissed then return end
+	if Failed then
+		LoaderStatus.Text = "Startup check failed"
+		LoaderStatus.TextColor3 = Color3.fromRGB(255, 135, 135)
+		LoaderPercent.Text = "STARTUP STOPPED"
+		LoaderError.Text = tostring(Message):sub(1, 500)
+		LoaderError.Visible = true
+		LoaderDismiss.Visible = true
+		task.delay(120, function()
+			if LoaderGui and not LoaderDismissed then LoaderGui:Destroy(); LoaderGui = nil end
+		end)
+		return
+	end
+	local Backdrop = LoaderGui:FindFirstChild("Backdrop")
+	if Backdrop then
+		local Fade = TweenService:Create(Backdrop, TweenInfo.new(0.3), { BackgroundTransparency = 1 })
+		Fade:Play()
+		task.wait(0.32)
+	end
+	if LoaderGui then LoaderGui:Destroy(); LoaderGui = nil end
+end
+
+CreateStartupLoader()
 if not game:IsLoaded() then
+	SetStartupProgress(8, "Waiting for game to finish loading...")
 	game.Loaded:Wait()
 end
 
-local StarterGui = game:GetService("StarterGui")
-
--- Everything runs inside pcall so errors show up as a notification (handy on mobile executors)
-local ScriptOk, ScriptErr = pcall(function()
+-- Everything runs inside xpcall so startup errors include a traceback.
+local ScriptOk, ScriptErr = xpcall(function()
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -25,8 +182,6 @@ while not LocalPlayer do
 end
 
 -- Startup integrity screen: keep the interface hidden until core setup finishes.
-local LoaderGui, LoaderStatus, LoaderBar, LoaderPercent
-local function CreateStartupLoader()
 	local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 	LoaderGui = Instance.new("ScreenGui")
 	LoaderGui.Name = "NPCAvatarChangerLoader"
@@ -191,16 +346,7 @@ local NPCFolders = workspace:WaitForChild("NPCFolders", 15)
 local FriendlyFolder = NPCFolders and NPCFolders:WaitForChild("FriendlyFolder", 15)
 
 if not FriendlyFolder then
-	SetStartupProgress(24, "Required NPC folder was not found")
-	warn("[NPC Avatar Changer] Could not find workspace.NPCFolders.FriendlyFolder")
-	pcall(function()
-		StarterGui:SetCore("SendNotification", {
-			Title = "NPC Avatar Changer",
-			Text = "Could not find workspace.NPCFolders.FriendlyFolder - are you in the right game?",
-			Duration = 10,
-		})
-	end)
-	return
+	error("Could not find workspace.NPCFolders.FriendlyFolder - are you in the right game?")
 end
 
 SetStartupProgress(42, "NPC structure verified • preparing avatar systems")
@@ -5358,7 +5504,9 @@ if Config.ApplyOnStart and Config.StartUserId then
 	end)
 end
 
-end) -- end of main pcall
+end, function(Err)
+	return debug.traceback(tostring(Err), 2)
+end) -- end of main xpcall
 
 if ScriptOk then
 	SetStartupProgress(100, "All startup checks passed • interface ready")
