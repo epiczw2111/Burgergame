@@ -142,14 +142,15 @@ local function EnforceFace(NPC, Texture)
 		end)
 	end
 
-	-- Remove the ally's original face decal and keep one managed replacement.
+	-- Remove every front-facing face decal, regardless of its original name.
+	-- Some ally rigs use custom decal names instead of the standard "face" name.
 	local ManagedFace
 	for _, Object in ipairs(Head:GetChildren()) do
 		if Object:IsA("Decal") then
-			if Object.Name:lower() == "face" then
-				Object:Destroy()
-			elseif Object.Name == "FrostedCustomFace" then
+			if Object.Name == "FrostedCustomFace" then
 				ManagedFace = Object
+			elseif Object.Face == Enum.NormalId.Front then
+				Object:Destroy()
 			end
 		end
 	end
