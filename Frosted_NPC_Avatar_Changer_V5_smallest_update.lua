@@ -6436,7 +6436,10 @@ do
 	local AccessoriesPage = TabPages.Accessories
 	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair, neck, and front cosmetics. EnemyFolder is excluded.")
 
-	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
+	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -68, 0, 34))
+	local PresetsButton = MakeButton(AccessoriesPage, "P", UDim2.new(1, -48, 0, 6), UDim2.fromOffset(36, 34), true)
+	PresetsButton.Name = "AccessoryPresetsButton"
+	PresetsButton.ToolTip = "Open accessory presets"
 	local CategoryBar = Create("ScrollingFrame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0), Parent = AccessoriesPage})
 	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
 	local Grid = Create("Frame", {
@@ -6612,6 +6615,55 @@ KNOWN LIMITATIONS
 END OF CHANGELOG]], Parent = ChangelogScroll,
 	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
+	local AccessoryPresets = {}
+	local SelectedPresetIndex
+	local PresetPanel = Create("Frame", {
+		Name = "AccessoryPresetsPanel",
+		Size = UDim2.new(1, -48, 1, -78),
+		Position = UDim2.fromOffset(24, 38),
+		BackgroundColor3 = Theme.Card,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 40,
+		Parent = AccessoriesPage,
+	}, { Corner(12), Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.3 }) })
+	Create("TextLabel", {
+		Size = UDim2.new(1, -60, 0, 32), Position = UDim2.fromOffset(14, 8),
+		BackgroundTransparency = 1, Text = "ACCESSORY PRESETS",
+		Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = Theme.Ice,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = PresetPanel,
+	})
+	local PresetClose = MakeButton(PresetPanel, "✕", UDim2.new(1, -44, 0, 8), UDim2.fromOffset(32, 28), false)
+	PresetClose.ZIndex = 42
+	local PresetNameBox = Create("TextBox", {
+		Size = UDim2.new(1, -150, 0, 34), Position = UDim2.fromOffset(14, 48),
+		BackgroundColor3 = Theme.Background, BorderSizePixel = 0,
+		PlaceholderText = "Name your preset...", Text = "",
+		Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Theme.Text,
+		PlaceholderColor3 = Theme.SubText, ClearTextOnFocus = false,
+		ZIndex = 41, Parent = PresetPanel,
+	}, { Corner(8), Create("UIStroke", { Color = Theme.Ice, Transparency = 0.7, Thickness = 1 }) })
+	local SavePresetButton = MakeButton(PresetPanel, "SAVE SELECTED", UDim2.new(1, -126, 0, 48), UDim2.fromOffset(112, 34), true)
+	SavePresetButton.ZIndex = 42
+	local PresetHint = Create("TextLabel", {
+		Size = UDim2.new(1, -28, 0, 26), Position = UDim2.fromOffset(14, 88),
+		BackgroundTransparency = 1, Text = "Select a catalog accessory, name it, then save it here.",
+		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = PresetPanel,
+	})
+	local PresetList = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -28, 1, -164), Position = UDim2.fromOffset(14, 120),
+		BackgroundColor3 = Theme.Background, BorderSizePixel = 0,
+		ScrollBarThickness = 4, CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 41, Parent = PresetPanel,
+	}, { Corner(8) })
+	Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = PresetList })
+	Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = PresetList })
+	local ApplyPresetButton = MakeButton(PresetPanel, "EQUIP SELECTED PRESET", UDim2.fromOffset(14, 0), UDim2.new(1, -28, 0, 34), true)
+	ApplyPresetButton.Position = UDim2.new(0, 14, 1, -42)
+	ApplyPresetButton.ZIndex = 42
+	local RefreshPresetList
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
 	local CatalogFetchGeneration = 0
@@ -6928,15 +6980,16 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		PreviewTitle.Text = "PREVIEW  •  " .. SelectedAccessory.Category:upper()
 	end
 
-	local function EquipSelectedAccessory()
-		if not SelectedAccessory then
+	local function EquipSelectedAccessory(AccessoryToEquip)
+		AccessoryToEquip = AccessoryToEquip or SelectedAccessory
+		if not AccessoryToEquip then
 			ShowToast("Select a cosmetic accessory first", Theme.Warn)
 			return
 		end
 		task.spawn(function()
-			ShowToast("Loading " .. SelectedAccessory.Name .. "...")
+			ShowToast("Loading " .. AccessoryToEquip.Name .. "...")
 			local Ok, Objects = pcall(function()
-				return game:GetObjects("rbxassetid://" .. tostring(SelectedAccessory.Id))
+				return game:GetObjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
 			end)
 			if not Ok or type(Objects) ~= "table" then
 				ShowToast("That accessory could not be loaded", Theme.Bad)
@@ -6970,8 +7023,8 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					end
 					local Clone = SourceAccessory:Clone()
 					Clone:SetAttribute("FrostedCatalogAccessory", true)
-					Clone:SetAttribute("FrostedCatalogAssetId", SelectedAccessory.Id)
-					Clone:SetAttribute("FrostedCatalogCategory", SelectedAccessory.Category or "Accessory")
+					Clone:SetAttribute("FrostedCatalogAssetId", AccessoryToEquip.Id)
+					Clone:SetAttribute("FrostedCatalogCategory", AccessoryToEquip.Category or "Accessory")
 					local Handle = Clone:FindFirstChild("Handle")
 					if Handle and Handle:IsA("BasePart") then
 						Handle.Anchored = false
@@ -7027,7 +7080,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					-- Legacy rigid hats may have no Handle Attachment; use their
 					-- authored Accessory.AttachmentPoint on the NPC's head.
 					if not Attached and Handle and Handle:IsA("BasePart")
-						and (SelectedAccessory.Category == "Hat" or SelectedAccessory.Category == "Hair") then
+						and (AccessoryToEquip.Category == "Hat" or AccessoryToEquip.Category == "Hair") then
 						local Head = NPC:FindFirstChild("Head")
 						if Head and Head:IsA("BasePart") then
 							local Offset = Clone.AttachmentPoint
@@ -7051,10 +7104,68 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				end
 			end
 			for _, Object in ipairs(Objects) do Object:Destroy() end
-			ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", SelectedAccessory.Name, Applied),
+			ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", AccessoryToEquip.Name, Applied),
 				Applied > 0 and Theme.Good or Theme.Warn)
 		end)
 	end
+
+	RefreshPresetList = function()
+		for _, Child in ipairs(PresetList:GetChildren()) do
+			if Child:IsA("GuiButton") then Child:Destroy() end
+		end
+		for Index, Preset in ipairs(AccessoryPresets) do
+			local IsActive = SelectedPresetIndex == Index
+			local Button = Create("TextButton", {
+				Name = "Preset_" .. tostring(Index),
+				Size = UDim2.new(1, -4, 0, 48),
+				BackgroundColor3 = IsActive and Theme.CardHover or Theme.Card,
+				BorderSizePixel = 0, AutoButtonColor = false,
+				Text = Preset.Name .. "   •   " .. Preset.Accessory.Name,
+				Font = Enum.Font.GothamBold, TextSize = 11,
+				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = Index, ZIndex = 42, Parent = PresetList,
+			}, { Corner(8), Create("UIStroke", { Color = IsActive and Theme.Ice or Theme.SubText, Thickness = 1, Transparency = IsActive and 0.25 or 0.8 }) })
+			Button.MouseButton1Click:Connect(function()
+				SelectedPresetIndex = Index
+				RefreshPresetList()
+				PresetHint.Text = "Selected: " .. Preset.Name .. "  •  " .. Preset.Accessory.Name
+			end)
+		end
+		if #AccessoryPresets == 0 then
+			PresetHint.Text = "No presets yet. Select an accessory and save your first one."
+		end
+	end
+	Track(PresetsButton.MouseButton1Click:Connect(function()
+		PresetPanel.Visible = true
+		RefreshPresetList()
+	end))
+	Track(PresetClose.MouseButton1Click:Connect(function() PresetPanel.Visible = false end))
+	Track(SavePresetButton.MouseButton1Click:Connect(function()
+		if not SelectedAccessory then
+			ShowToast("Select an accessory in the catalog first", Theme.Warn)
+			return
+		end
+		local Name = PresetNameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if Name == "" then Name = SelectedAccessory.Name end
+		table.insert(AccessoryPresets, { Name = Name, Accessory = {
+			Id = SelectedAccessory.Id, Name = SelectedAccessory.Name, Category = SelectedAccessory.Category,
+		} })
+		SelectedPresetIndex = #AccessoryPresets
+		PresetNameBox.Text = ""
+		RefreshPresetList()
+		PresetHint.Text = "Saved preset: " .. Name
+		ShowToast("Accessory preset saved for this session", Theme.Good)
+	end))
+	Track(ApplyPresetButton.MouseButton1Click:Connect(function()
+		local Preset = SelectedPresetIndex and AccessoryPresets[SelectedPresetIndex]
+		if not Preset then
+			ShowToast("Select a preset first", Theme.Warn)
+			return
+		end
+		PresetPanel.Visible = false
+		EquipSelectedAccessory(Preset.Accessory)
+	end))
+	RefreshPresetList()
 
 	Track(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		CurrentPage = 1
