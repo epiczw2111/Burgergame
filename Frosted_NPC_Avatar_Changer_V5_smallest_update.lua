@@ -4854,6 +4854,7 @@ xpcall(function()
 			Swap.Trackers[Model] = {
 				Anchor = Anchor,
 				AnchorParent = Anchor.Parent,
+				ModelParent = Model.Parent,
 				AnchorSize = Anchor.Size,
 				ExpectedPivot = Anchor.CFrame:ToObjectSpace(Model:GetPivot()),
 				Core = Core,
@@ -4928,8 +4929,8 @@ xpcall(function()
 		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
 			return false, "replacement removed"
 		end
-		if Model.Parent ~= Check.Anchor then
-			return false, "replacement detached from Handle"
+		if Model.Parent ~= Check.ModelParent then
+			return false, "replacement was reparented"
 		end
 		if not Check or not Check.Anchor or not Check.Anchor.Parent
 			or not Check.Core or not Check.Core.Parent then
