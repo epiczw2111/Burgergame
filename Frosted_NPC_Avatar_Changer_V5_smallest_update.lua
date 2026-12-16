@@ -3555,11 +3555,12 @@ do
 	local function ApplyFaceToAll()
 		local Count = 0
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-			if pcall(function()
-				Snapshot(NPC)
-				RefreshLock(NPC)
-			end) then
-				Count += 1
+			if NPC:IsA("Model") and NPC:FindFirstChild("Head") then
+				local Ok = pcall(function()
+					Snapshot(NPC)
+					RefreshLock(NPC)
+				end)
+				if Ok then Count += 1 end
 			end
 		end
 		return Count
@@ -3571,14 +3572,21 @@ do
 				if not Id or Id <= 0 then return nil end
 				return GetTexture(Id)
 			end
-			local NormalId = Preset.Normal > 0 and Preset.Normal or nil
-			local DamagedId = Preset.Damaged > 0 and Preset.Damaged or nil
-			local DeadId = Preset.Dead > 0 and Preset.Dead or nil
+			local NormalValue = tonumber(Preset.Normal) or 0
+			local DamagedValue = tonumber(Preset.Damaged) or 0
+			local DeadValue = tonumber(Preset.Dead) or 0
+			local NormalId = NormalValue > 0 and NormalValue or nil
+			local DamagedId = DamagedValue > 0 and DamagedValue or nil
+			local DeadId = DeadValue > 0 and DeadValue or nil
 			local NormalTexture = ResolveFace(NormalId)
 			local DamagedTexture = ResolveFace(DamagedId)
 			local DeadTexture = ResolveFace(DeadId)
+			-- Fall back to the Roblox asset URI if the local face cache is unavailable.
+			NormalTexture = NormalTexture or (NormalId and ("rbxassetid://" .. IdStr(NormalId)))
+			DamagedTexture = DamagedTexture or (DamagedId and ("rbxassetid://" .. IdStr(DamagedId)))
+			DeadTexture = DeadTexture or (DeadId and ("rbxassetid://" .. IdStr(DeadId)))
 			if (NormalId and not NormalTexture) or (DamagedId and not DamagedTexture) or (DeadId and not DeadTexture) then
-				ShowToast("Couldn't load every face in this preset", Theme.Bad)
+				ShowToast("Couldn't resolve the face assets in this preset", Theme.Bad)
 				return
 			end
 			State.FaceId, State.FaceTexture = NormalId, NormalTexture
@@ -3933,12 +3941,20 @@ do
 				LayoutOrder = Index, ZIndex = 23, Parent = PresetList,
 			})
 			local Load = Create("TextButton", {
-				Size = UDim2.new(1, -56, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
+				Size = UDim2.new(1, -108, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
 				Text = Preset.Name, Font = Enum.Font.GothamMedium, TextSize = 10,
 				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 24, Parent = Row,
 			}, { Corner(6) })
 			Load.MouseButton1Click:Connect(function() FillDraft(Preset) end)
+			local ApplySaved = Create("TextButton", {
+				Size = UDim2.fromOffset(50, 30), Position = UDim2.new(1, -104, 0, 0),
+				BackgroundColor3 = Theme.Accent1, Text = "Apply", Font = Enum.Font.GothamBold,
+				TextSize = 9, TextColor3 = Color3.new(1, 1, 1), ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
+			ApplySaved.MouseButton1Click:Connect(function()
+				ApplyFacePreset(Preset)
+			end)
 			local Delete = Create("TextButton", {
 				Size = UDim2.fromOffset(50, 30), Position = UDim2.new(1, -50, 0, 0),
 				BackgroundColor3 = Theme.CardHover, Text = "Delete", Font = Enum.Font.GothamBold,
@@ -5653,23 +5669,10 @@ xpcall(function()
 			or math.abs(SizeDelta.Z) > 0.015 then
 			return false, "replacement Handle size changed"
 		end
-		local Relative = Check.Anchor.CFrame:ToObjectSpace(Model:GetPivot())
-		local PositionError = (Relative.Position - Check.ExpectedPivot.Position).Magnitude
-		local RotationError = Check.ExpectedPivot:ToObjectSpace(Relative)
-		local _, AngleError = RotationError:ToAxisAngle()
-		-- Correct small/moderate positional drift in place instead of rebuilding
-		-- otherwise healthy gear. Keep its current rotation; rotation faults are
-		-- handled independently below. Large displacements still trigger a rebuild.
-		if PositionError > 0.025 and PositionError <= 1.5 then
-			local ExpectedWorldPosition = (Check.Anchor.CFrame * Check.ExpectedPivot).Position
-			local CurrentPivot = Model:GetPivot()
-			Model:PivotTo(CFrame.new(ExpectedWorldPosition) * CurrentPivot.Rotation)
-		elseif PositionError > 1.5 then
-			return false, "gear position severely displaced"
-		end
-		if math.abs(AngleError) > math.rad(4) then
-			return false, "rotation / flip detected"
-		end
+		-- Never compare/reposition the replacement against the live Handle during
+		-- watchdog scans. The Handle follows ally attack/reload animation poses;
+		-- the replacement is welded to it, so the weld and structure checks below
+		-- are the reliable integrity checks without fighting the animation.
 		local ExpectedPartCount = #(Check.Parts or {}) + 1
 		local ActualPartCount = 0
 		for _, Descendant in ipairs(Model:GetDescendants()) do
@@ -5730,13 +5733,8 @@ xpcall(function()
 			if Part.Anchored or Part.CanCollide or Part.CanTouch or Part.CanQuery or not Part.Massless then
 				return false, "gear physics settings changed"
 			end
-			local PartRelative = Check.Core.CFrame:ToObjectSpace(Part.CFrame)
-			local RelativeDelta = (PartRelative.Position - PartCheck.Relative.Position).Magnitude
-			local RelativeRotation = PartCheck.Relative:ToObjectSpace(PartRelative)
-			local _, RelativeAngle = RelativeRotation:ToAxisAngle()
-			if RelativeDelta > 0.04 or math.abs(RelativeAngle) > math.rad(3) then
-				return false, "gear geometry shifted"
-			end
+			-- Avoid frozen-CFrame geometry comparisons while the ally is animated;
+			-- validate that each part and its weld still exist and remain connected.
 			local Weld = PartCheck.Weld
 			if not Weld or not Weld.Parent or not Weld.Enabled or Weld.Part0 ~= Check.Anchor or Weld.Part1 ~= Part then
 				return false, "weld missing or disconnected"
