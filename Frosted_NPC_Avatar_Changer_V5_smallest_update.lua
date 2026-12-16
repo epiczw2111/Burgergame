@@ -1845,7 +1845,7 @@ do
 	local Items = {
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
-		{ "FacePresets", "Face Presets" }, { "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
+		{ "Handles", "Handles" }, { "FacePresets", "Face Presets" }, { "Size", "Size" }, { "Effects", "Effects" },
 		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" }, { "Feedback", "Send Feedback" },
 	}
 	local Buttons, PerPage, X = {}, 7, 4
