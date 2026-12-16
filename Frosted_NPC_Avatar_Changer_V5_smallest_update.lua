@@ -4463,6 +4463,16 @@ xpcall(function()
 	Features.GearOffset = Vector3.zero
 	Features.GearSize = 1
 
+	local GearNoticeAt = setmetatable({}, { __mode = "k" })
+	local function NotifyGear(NPC, Message, Color, Cooldown)
+		local Now = os.clock()
+		if NPC and Now - (GearNoticeAt[NPC] or 0) < (Cooldown or 4) then
+			return
+		end
+		if NPC then GearNoticeAt[NPC] = Now end
+		ShowToast("Tool Changer • " .. (NPC and NPC.Name .. ": " or "") .. Message, Color or Theme.Warn)
+	end
+
 	local function RestoreTools(NPC)
 		local Swap = ToolSwaps[NPC]
 		if not Swap then
@@ -4817,20 +4827,53 @@ xpcall(function()
 		local NPCScale = NPC:GetScale()
 		local Pose = CFrame.new(Features.GearOffset * NPCScale) * Features.GearRot
 		local Handles = FindHandles(NPC)
+		local Failed = 0
+
+		local function RegisterReplacement(Model, Anchor, Tool)
+			if not Model or not Model.PrimaryPart then return end
+			table.insert(Swap.Added, Model)
+			local Core = Model.PrimaryPart
+			local Parts = {}
+			for _, Part in ipairs(Model:GetDescendants()) do
+				if Part:IsA("BasePart") then
+					local Weld
+					for _, Child in ipairs(Part:GetChildren()) do
+						if Child:IsA("WeldConstraint") and Child.Part0 == Anchor and Child.Part1 == Part then
+							Weld = Child
+							break
+						end
+					end
+					table.insert(Parts, {
+						Part = Part,
+						Size = Part.Size,
+						Relative = Core.CFrame:ToObjectSpace(Part.CFrame),
+						Weld = Weld,
+					})
+				end
+			end
+			Swap.Trackers[Model] = {
+				Anchor = Anchor,
+				AnchorParent = Anchor.Parent,
+				ExpectedPivot = Anchor.CFrame:ToObjectSpace(Model:GetPivot()),
+				Core = Core,
+				CoreSize = Core.Size,
+				Parts = Parts,
+				OriginalTool = Tool,
+			}
+		end
 
 		for _, Handle in ipairs(Handles) do
 			Swap.Seen[Handle] = true
 			local Tool = Handle:FindFirstAncestorOfClass("Tool")
 			local Scale = HandleFit(Handle)
 
-			-- COPY MODE: the new Handle takes the replaced Handle's exact CFrame
+			-- Copy mode preserves the original Handle frame; grip mode aligns the
+			-- replacement's grip point with the original joint / attachment frame.
 			local Target = Handle.CFrame
 			if not Features.CopyHandle then
-				local Hold = OriginalHold(NPC, Handle)
+				local Hold, HoldSource = OriginalHold(NPC, Handle)
 				if not Hold then
 					local Arm = HoldingArm(NPC, Handle)
-					-- Classic Tools expose their grip through Tool.Grip. Use it before
-					-- the generic hand-frame estimate when no joint/attachment was found.
 					if Tool then
 						Hold = Handle.CFrame * GripAt(Tool.Grip, NPCScale)
 					elseif Arm then
@@ -4845,19 +4888,12 @@ xpcall(function()
 			local FinalTarget = Target * Pose
 			local Ok, Model = pcall(Attach, Template, Handle, FinalTarget, Handle, Scale)
 			if Ok and Model then
-				table.insert(Swap.Added, Model)
-				local Core = Model.PrimaryPart
-				Swap.Trackers[Model] = {
-					Anchor = Handle,
-					ExpectedPivot = Handle.CFrame:ToObjectSpace(Model:GetPivot()),
-					ExpectedSize = Handle.Size,
-					Core = Core,
-					ExpectedGrip = Template.Grip,
-					OriginalTool = Tool,
-				}
+				RegisterReplacement(Model, Handle, Tool)
 				for _, Object in ipairs(OldWeapon(NPC, Handle, Tool)) do
 					HideOld(Swap, Object)
 				end
+			else
+				Failed += 1
 			end
 		end
 
@@ -4868,95 +4904,142 @@ xpcall(function()
 				local Target = HandFrame(Arm) * GripAt(Template.Grip, Scale):Inverse() * Pose
 				local Ok, Model = pcall(Attach, Template, Arm, Target, NPC, Scale)
 				if Ok and Model then
-					table.insert(Swap.Added, Model)
+					RegisterReplacement(Model, Arm, nil)
+				else
+					Failed += 1
 				end
 			end
 		end
 
+		if Failed > 0 then
+			NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad)
+		elseif #Swap.Added > 0 then
+			-- Only notify the initial/manual apply; watchdog repairs notify separately.
+			if not Swap.Silent then NotifyGear(NPC, tostring(#Swap.Added) .. " replacement(s) applied", Theme.Good, 1.5) end
+		end
 		return #Swap.Added > 0
 	end
 
-	-- Keeps the gear alive: re-applies when the game destroys it, or equips a new tool
+	-- Integrity monitor: checks replacement parts, welds, anchors, geometry,
+	-- original handles, and hidden source gear. Repairs are rate-limited and reported.
 	local WatchClock = 0
+	local function CheckReplacement(Model, Check)
+		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
+			return false, "replacement removed"
+		end
+		if not Check or not Check.Anchor or not Check.Anchor.Parent
+			or not Check.Core or not Check.Core.Parent then
+			return false, "anchor or core missing"
+		end
+		if Model.PrimaryPart ~= Check.Core then
+			return false, "primary part changed"
+		end
+		local SizeDelta = Check.Core.Size - Check.CoreSize
+		if math.abs(SizeDelta.X) > 0.015 or math.abs(SizeDelta.Y) > 0.015
+			or math.abs(SizeDelta.Z) > 0.015 then
+			return false, "replacement Handle size changed"
+		end
+		local Relative = Check.Anchor.CFrame:ToObjectSpace(Model:GetPivot())
+		local PositionError = (Relative.Position - Check.ExpectedPivot.Position).Magnitude
+		local RotationError = Check.ExpectedPivot:ToObjectSpace(Relative)
+		local _, AngleError = RotationError:ToAxisAngle()
+		if PositionError > 0.08 then
+			return false, "position drift detected"
+		end
+		if math.abs(AngleError) > math.rad(4) then
+			return false, "rotation / flip detected"
+		end
+		for _, PartCheck in ipairs(Check.Parts or {}) do
+			local Part = PartCheck.Part
+			if not Part or not Part.Parent or not Part:IsDescendantOf(Model) then
+				return false, "gear piece missing"
+			end
+			local Delta = Part.Size - PartCheck.Size
+			if math.abs(Delta.X) > 0.015 or math.abs(Delta.Y) > 0.015
+				or math.abs(Delta.Z) > 0.015 then
+				return false, "gear piece resized"
+			end
+			if Part.Anchored or Part.CanCollide or Part.CanTouch then
+				return false, "gear physics settings changed"
+			end
+			local Weld = PartCheck.Weld
+			if not Weld or not Weld.Parent or Weld.Part0 ~= Check.Anchor or Weld.Part1 ~= Part then
+				return false, "weld missing or disconnected"
+			end
+		end
+		return true
+	end
+
 	Track(RunService.Heartbeat:Connect(function(Delta)
-		if not Features.Gear then
-			return
-		end
+		if not Features.Gear then return end
 		WatchClock += Delta
-		if WatchClock < 1.5 then
-			return
-		end
+		if WatchClock < 1.5 then return end
 		WatchClock = 0
 
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if not NPC:IsA("Model") then continue end
 			local Swap = ToolSwaps[NPC]
-			local Broken = Swap == nil
+			local Broken, Reason = Swap == nil, "replacement state missing"
 			if Swap then
-				-- Maximum-security gear integrity checks (runs every 1.5 seconds):
-				-- 1 parent, 2 ancestry, 3 anchor, 4 core, 5 exact XYZ size,
-				-- 6 relative position, 7 relative rotation / flipped orientation,
-				-- 8 primary-part and weld integrity.
+				if #Swap.Added == 0 and (#FindHandles(NPC) > 0 or Features.EmptyHands) then
+					Broken, Reason = true, "replacement missing"
+				end
 				for _, Model in ipairs(Swap.Added) do
-					local Check = Swap.Trackers and Swap.Trackers[Model]
-					if not Model.Parent or not Model:IsDescendantOf(workspace)
-						or not Check or not Check.Anchor or not Check.Anchor.Parent
-						or not Check.Core or not Check.Core.Parent
-						or Model.PrimaryPart ~= Check.Core then
-						Broken = true
-						break
-					end
-					local SizeDelta = Check.Core.Size - Check.ExpectedSize
-					if math.abs(SizeDelta.X) > 0.015 or math.abs(SizeDelta.Y) > 0.015
-						or math.abs(SizeDelta.Z) > 0.015 then
-						Broken = true
-						break
-					end
-					local CurrentRelative = Check.Anchor.CFrame:ToObjectSpace(Model:GetPivot())
-					local PositionError = (CurrentRelative.Position - Check.ExpectedPivot.Position).Magnitude
-					local RotationError = Check.ExpectedPivot:ToObjectSpace(CurrentRelative)
-				local _, AngleError = RotationError:ToAxisAngle()
-				if PositionError > 0.08 or math.abs(AngleError) > math.rad(4) then
-					-- A large rotation mismatch catches upside-down / flipped replacements.
-					Broken = true
-					break
-				end
-				local WeldFound = false
-				for _, Part in ipairs(Model:GetDescendants()) do
-					if Part:IsA("WeldConstraint") and Part.Part0 == Check.Anchor
-							and Part.Part1 == Check.Core then
-						WeldFound = true
+					local Valid, Why = CheckReplacement(Model, Swap.Trackers and Swap.Trackers[Model])
+					if not Valid then
+						Broken, Reason = true, Why
 						break
 					end
 				end
-				if not WeldFound then
-					Broken = true
-					break
-				end
-			end
-			if not Broken then
-				for _, Handle in ipairs(FindHandles(NPC)) do
-						if not Swap.Seen[Handle] then
-							Broken = true
+				if not Broken then
+					for Handle in pairs(Swap.Seen) do
+						if not Handle.Parent or not Handle:IsDescendantOf(NPC) then
+							Broken, Reason = true, "original Handle removed"
 							break
 						end
 					end
 				end
 				if not Broken then
-					pcall(function()
-						for Object, Old in pairs(Swap.Hidden) do
+					for _, Handle in ipairs(FindHandles(NPC)) do
+						if not Swap.Seen[Handle] then
+							Broken, Reason = true, "new Handle detected"
+							break
+						end
+					end
+				end
+				if not Broken then
+					local SourceChanged = false
+					for Object, Old in pairs(Swap.Hidden) do
+						pcall(function()
 							if type(Old) == "boolean" then
-								if Object.Enabled then
-									Object.Enabled = false
-								end
+								if Object.Enabled then Object.Enabled = false; SourceChanged = true end
 							elseif Object.Transparency < 1 then
 								Object.Transparency = 1
+								SourceChanged = true
 							end
-						end
-					end)
+						end)
+					end
+					if SourceChanged then
+						NotifyGear(NPC, "original gear visibility corrected", Theme.Warn, 8)
+					end
 				end
 			end
-			if Broken and NPC:IsA("Model") then
-				pcall(SwapTools, NPC)
+
+			if Broken then
+				local Repaired = false
+				local Ok, Result = pcall(function()
+					-- Avoid a success toast from the internal rebuild; report one repair result.
+					local Previous = ToolSwaps[NPC]
+					if Previous then Previous.Silent = true end
+					Repaired = SwapTools(NPC)
+				end)
+				if not Ok then
+					NotifyGear(NPC, "repair error: " .. tostring(Result):sub(1, 70), Theme.Bad, 6)
+				elseif Repaired then
+					NotifyGear(NPC, "detected " .. tostring(Reason) .. " • repaired", Theme.Good, 4)
+				else
+					NotifyGear(NPC, tostring(Reason) .. " • repair needs attention", Theme.Bad, 6)
+				end
 			end
 		end
 	end))
@@ -4989,7 +5072,13 @@ xpcall(function()
 	local PoseButton = MakeButton(GearPage, "Pose", UDim2.fromOffset(292, 358), UDim2.fromOffset(76, 32), false)
 
 	local function Reapply()
-		return EachNPC(SwapTools)
+		local Count = EachNPC(function(NPC)
+			local Swap = ToolSwaps[NPC]
+			if Swap then Swap.Silent = true end
+			return SwapTools(NPC)
+		end)
+		ShowToast("Tool Changer • applied to " .. tostring(Count) .. " NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
+		return Count
 	end
 
 	MakeToggle("Copy replaced handle position", 396, Features.CopyHandle, function(Value)
