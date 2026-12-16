@@ -6521,8 +6521,6 @@ do
 	end
 
 	local function GetCatalogBody(Url)
-		-- Prefer the executor's HTTP request API; game:HttpGet can be blocked
-		-- for catalog.roblox.com in some clients.
 		local Env = (getgenv and getgenv()) or _G
 		local Request = Env.request or Env.http_request or request
 		if type(Request) == "function" then
@@ -6545,30 +6543,33 @@ do
 	local function FetchHairCatalog()
 		Status.Text = "Fetching cosmetic accessories..."
 		local Categories = {
-			{ Name = "Hair", Subcategory = 20, AssetType = 41 },
-			{ Name = "Neck", Subcategory = 22, AssetType = 43 },
-			{ Name = "Shoulder", Subcategory = 23, AssetType = 44 },
-			{ Name = "Front", Subcategory = 24, AssetType = 45 },
+			{ Name = "Hair", AssetType = 41 },
+			{ Name = "Neck", AssetType = 43 },
+			{ Name = "Shoulder", AssetType = 44 },
+			{ Name = "Front", AssetType = 45 },
 		}
-		local LoadedAny, FailedCount = false, 0
+		local LoadedAny = false
 		table.clear(CatalogItems)
 		for _, Category in ipairs(Categories) do
 			local Ok, Result = pcall(function()
 				local Url = string.format(
-					"https://catalog.roblox.com/v1/search/items/details?Category=11&Subcategory=%d&Limit=30&SortType=3",
-					Category.Subcategory
+					"https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=30&sortType=0&sortAggregation=5",
+					Category.AssetType
 				)
 				return HttpService:JSONDecode(GetCatalogBody(Url))
 			end)
 			if Ok and type(Result) == "table" and type(Result.data) == "table" then
 				LoadedAny = true
 				for _, Item in ipairs(Result.data) do
-					if tonumber(Item.assetType) == Category.AssetType and tonumber(Item.id)
-						and type(Item.name) == "string" then
+					local ItemId = tonumber(Item.id or Item.Id)
+					local ItemName = Item.name or Item.Name
+					local ItemAssetType = tonumber(Item.assetType or Item.assetTypeId or Item.AssetType)
+					if ItemId and type(ItemName) == "string"
+						and (not ItemAssetType or ItemAssetType == Category.AssetType) then
 						-- Keep shoulder results to clearly non-weapon cosmetics.
 						local SafeShoulder = true
 						if Category.Name == "Shoulder" then
-							local LowerName = Item.name:lower()
+							local LowerName = ItemName:lower()
 							if LowerName:find("weapon", 1, true) or LowerName:find("blade", 1, true)
 								or LowerName:find("sword", 1, true) or LowerName:find("gun", 1, true)
 								or LowerName:find("knife", 1, true) then
@@ -6577,19 +6578,17 @@ do
 						end
 						if SafeShoulder then
 							table.insert(CatalogItems, {
-								Id = tonumber(Item.id),
-								Name = Item.name,
+								Id = ItemId,
+								Name = ItemName,
 								Category = Category.Name,
 							})
 						end
 					end
 				end
-			else
-				FailedCount += 1
 			end
 		end
 		if not LoadedAny then
-			Status.Text = string.format("Catalog unavailable (%d/4 requests failed). Check HTTP access and Refresh.", FailedCount)
+			Status.Text = "Catalog unavailable. Roblox catalog search did not return data."
 			return
 		end
 		table.sort(CatalogItems, function(A, B)
