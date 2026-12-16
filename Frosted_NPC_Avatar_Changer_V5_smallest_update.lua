@@ -2376,12 +2376,9 @@ function RebuildPresets()
 
 		PresetButton.MouseButton1Click:Connect(function()
 			local Resolved = PresetNames[UserId]
-			if Resolved then
-				UsernameBox.Text = Resolved
-				RunApply(nil, UserId, Resolved)
-			else
-				RunApply(tostring(UserId))
-			end
+			local DisplayName = Resolved or ("User " .. tostring(UserId))
+			UsernameBox.Text = Resolved or tostring(UserId)
+			RunApply(nil, UserId, DisplayName)
 		end)
 	end
 end
@@ -2507,12 +2504,9 @@ function RebuildUserPresets()
 
 		ApplyUserPresetButton.MouseButton1Click:Connect(function()
 			local Resolved = UserPresetNames[UserId]
-			if Resolved then
-				UsernameBox.Text = Resolved
-				RunApply(nil, UserId, Resolved)
-			else
-				RunApply(tostring(UserId))
-			end
+			local DisplayName = Resolved or ("User " .. tostring(UserId))
+			UsernameBox.Text = Resolved or tostring(UserId)
+			RunApply(nil, UserId, DisplayName)
 		end)
 	end
 end
