@@ -7105,15 +7105,18 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						continue
 					end
 					local Clone = SourceAccessory:Clone()
-					-- Accessories added after Model:ScaleTo do not inherit the NPC's
-					-- current scale. Scale the cosmetic to the ally's live/base ratio.
-					local ScaleOk, ScaleRatio = pcall(function()
-						return NPC:GetScale() / (BaseScale[NPC] or NPC:GetScale())
-					end)
-				if ScaleOk and ScaleRatio > 0 and math.abs(ScaleRatio - 1) > 0.001 then
+					-- Scale the accessory by the ally Model's current ScaleTo factor.
+					-- Set Handle as PrimaryPart so scaling is anchored to the accessory's
+					-- actual attachment point instead of an arbitrary model pivot.
+					local ScaleOk, AllyScale = pcall(function() return NPC:GetScale() end)
+					local ScaleHandle = Clone:FindFirstChild("Handle")
+					if ScaleOk and AllyScale > 0 and ScaleHandle and ScaleHandle:IsA("BasePart")
+						and math.abs(AllyScale - 1) > 0.001 then
 						local ScaleModel = Instance.new("Model")
+						ScaleModel.Name = "FrostedAccessoryScale"
+						ScaleModel.PrimaryPart = ScaleHandle
 						Clone.Parent = ScaleModel
-						local Resized = pcall(function() ScaleModel:ScaleTo(ScaleRatio) end)
+						local Resized = pcall(function() ScaleModel:ScaleTo(AllyScale) end)
 						Clone.Parent = nil
 						ScaleModel:Destroy()
 						if not Resized then
