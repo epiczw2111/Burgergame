@@ -198,9 +198,42 @@ local function EnforceFace(NPC, Texture)
 	end
 	ManagedFace.Texture = Texture
 
-	-- Keep custom faces clearly visible on NPCs with pure-black skin.
+	-- Pure-black heads get a slightly enlarged, high-contrast face overlay.
+	-- The original face texture is reused; the NPC's skin color is untouched.
 	if IsPureBlackSkinned(NPC, Head) then
 		ManagedFace.Color3 = Color3.new(1, 1, 1)
+		ManagedFace.Transparency = 1
+
+		local FaceGui = Head:FindFirstChild("FrostedCustomFaceGui")
+		if not FaceGui then
+			FaceGui = Instance.new("SurfaceGui")
+			FaceGui.Name = "FrostedCustomFaceGui"
+			FaceGui.Face = Enum.NormalId.Front
+			FaceGui.AlwaysOnTop = true
+			FaceGui.LightInfluence = 0
+			FaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			FaceGui.PixelsPerStud = 100
+			FaceGui.Parent = Head
+		end
+
+		local FaceImage = FaceGui:FindFirstChild("FaceImage")
+		if not FaceImage then
+			FaceImage = Instance.new("ImageLabel")
+			FaceImage.Name = "FaceImage"
+			FaceImage.BackgroundTransparency = 1
+			FaceImage.Size = UDim2.fromScale(1.25, 1.25)
+			FaceImage.Position = UDim2.fromScale(-0.125, -0.125)
+			FaceImage.ScaleType = Enum.ScaleType.Stretch
+			FaceImage.Parent = FaceGui
+		end
+		FaceImage.Image = Texture
+		FaceImage.ImageColor3 = Color3.new(1, 1, 1)
+	else
+		ManagedFace.Transparency = 0
+		local FaceGui = Head:FindFirstChild("FrostedCustomFaceGui")
+		if FaceGui then
+			FaceGui:Destroy()
+		end
 	end
 end
 
