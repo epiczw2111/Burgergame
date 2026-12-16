@@ -3434,7 +3434,51 @@ do
 ]]
 
 	local Faces, Favs, Textures = {}, {}, {}
+	local FacePresets = {}
+	local PRESET_FILE = FACE_STORAGE_FOLDER .. "/NPCAvatarChanger_FacePresets.json"
 	local Page, FavOnly, FullList = 1, false, false
+
+	local function SaveFacePresets()
+		local Out = {}
+		for _, Preset in ipairs(FacePresets) do
+			table.insert(Out, {
+				Name = Preset.Name,
+				Normal = Preset.Normal or 0,
+				Damaged = Preset.Damaged or 0,
+				Dead = Preset.Dead or 0,
+			})
+		end
+		pcall(function()
+			if type(writefile) == "function" then
+				writefile(PRESET_FILE, HttpService:JSONEncode(Out))
+			end
+		end)
+	end
+
+	local function LoadFacePresets()
+		local Ok, Data = pcall(function()
+			if isfile(PRESET_FILE) then
+				return HttpService:JSONDecode(readfile(PRESET_FILE))
+			end
+		end)
+		if Ok and type(Data) == "table" then
+			for _, Item in ipairs(Data) do
+				if type(Item) == "table" and type(Item.Name) == "string" then
+					table.insert(FacePresets, {
+						Name = Item.Name:sub(1, 24),
+						Normal = tonumber(Item.Normal) or 0,
+						Damaged = tonumber(Item.Damaged) or 0,
+						Dead = tonumber(Item.Dead) or 0,
+					})
+				end
+			end
+		end
+		if #FacePresets == 0 then
+			FacePresets[1] = { Name = "Mine", Normal = 8560971, Damaged = 7131886, Dead = 10907551 }
+			SaveFacePresets()
+		end
+	end
+	LoadFacePresets()
 
 	local function Download(Url)
 		local Ok, Result = pcall(function()
@@ -3518,6 +3562,31 @@ do
 			end
 		end
 		return Count
+	end
+
+	local function ApplyFacePreset(Preset)
+		task.spawn(function()
+			local function ResolveFace(Id)
+				if not Id or Id <= 0 then return nil end
+				return GetTexture(Id)
+			end
+			local NormalId = Preset.Normal > 0 and Preset.Normal or nil
+			local DamagedId = Preset.Damaged > 0 and Preset.Damaged or nil
+			local DeadId = Preset.Dead > 0 and Preset.Dead or nil
+			local NormalTexture = ResolveFace(NormalId)
+			local DamagedTexture = ResolveFace(DamagedId)
+			local DeadTexture = ResolveFace(DeadId)
+			if (NormalId and not NormalTexture) or (DamagedId and not DamagedTexture) or (DeadId and not DeadTexture) then
+				ShowToast("Couldn't load every face in this preset", Theme.Bad)
+				return
+			end
+			State.FaceId, State.FaceTexture = NormalId, NormalTexture
+			State.DamagedFaceId, State.DamagedFaceTexture = DamagedId, DamagedTexture
+			State.DeadFaceId, State.DeadFaceTexture = DeadId, DeadTexture
+			local Count = ApplyFaceToAll()
+			RebuildFaces()
+			ShowToast(string.format("Applied face preset: %s (%d NPCs)", Preset.Name, Count), Theme.Good)
+		end)
 	end
 
 	local ActiveFaceSlot = "Normal"
@@ -3607,6 +3676,106 @@ do
 		Parent = FacesPage,
 	})
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
+
+	local PresetPlus = MakeButton(FacesPage, "+", UDim2.new(1, -126, 0, 6), UDim2.fromOffset(28, 36), false)
+	PresetPlus.TextSize = 18
+	local PresetPanel = Create("Frame", {
+		Name = "FacePresetPanel", Size = UDim2.fromOffset(292, 254),
+		Position = UDim2.new(0.5, -146, 0.5, -127),
+		BackgroundColor3 = Theme.Panel or Theme.Card,
+		Visible = false, ZIndex = 20, Parent = FacesPage,
+	}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5 }) })
+	Create("TextLabel", {
+		Size = UDim2.new(1, -44, 0, 30), Position = UDim2.fromOffset(12, 8),
+		BackgroundTransparency = 1, Text = "FACE PRESETS", Font = Enum.Font.GothamBold,
+		TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
+	})
+	local PresetClose = Create("TextButton", {
+		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -36, 0, 6),
+		BackgroundColor3 = Theme.Card, Text = "X", Font = Enum.Font.GothamBold,
+		TextSize = 12, TextColor3 = Theme.SubText, ZIndex = 22, Parent = PresetPanel,
+	}, { Corner(8) })
+	local PresetNameBox = Create("TextBox", {
+		Size = UDim2.new(1, -100, 0, 30), Position = UDim2.fromOffset(12, 44),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "New preset name",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 11,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
+		ZIndex = 21, Parent = PresetPanel,
+	}, { Corner(8) })
+	local PresetSave = MakeButton(PresetPanel, "Save current", UDim2.new(1, -82, 0, 44), UDim2.fromOffset(70, 30), true)
+	PresetSave.ZIndex = 22
+	local PresetList = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -92), Position = UDim2.fromOffset(12, 82),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
+		ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 21, Parent = PresetPanel,
+	}, { Corner(9), Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local function RebuildFacePresetList()
+		for _, Child in ipairs(PresetList:GetChildren()) do
+			if Child:IsA("GuiObject") and not Child:IsA("UIListLayout") then Child:Destroy() end
+		end
+		for Index, Preset in ipairs(FacePresets) do
+			local Row = Create("Frame", {
+				Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1,
+				LayoutOrder = Index, ZIndex = 22, Parent = PresetList,
+			})
+			local Use = Create("TextButton", {
+				Size = UDim2.new(1, -34, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
+				Text = Preset.Name, Font = Enum.Font.GothamMedium, TextSize = 11,
+				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+				AutoButtonColor = true, ZIndex = 23, Parent = Row,
+			}, { Corner(7) })
+			Use.MouseButton1Click:Connect(function() ApplyFacePreset(Preset) end)
+			local Delete = Create("TextButton", {
+				Size = UDim2.fromOffset(28, 30), Position = UDim2.new(1, -28, 0, 0),
+				BackgroundColor3 = Theme.CardHover, Text = "×", Font = Enum.Font.GothamBold,
+				TextSize = 15, TextColor3 = Theme.Bad, ZIndex = 23, Parent = Row,
+			}, { Corner(7) })
+			Delete.MouseButton1Click:Connect(function()
+				table.remove(FacePresets, Index)
+				SaveFacePresets()
+				RebuildFacePresetList()
+			end)
+		end
+	end
+
+	PresetPlus.MouseButton1Click:Connect(function()
+		PresetPanel.Visible = not PresetPanel.Visible
+		if PresetPanel.Visible then RebuildFacePresetList() end
+	end)
+	PresetClose.MouseButton1Click:Connect(function() PresetPanel.Visible = false end)
+	PresetSave.MouseButton1Click:Connect(function()
+		local Name = PresetNameBox.Text:match("^%s*(.-)%s*$")
+		if Name == "" then
+			ShowToast("Enter a name for this face preset", Theme.Warn)
+			return
+		end
+		if not State.FaceId and not State.DamagedFaceId and not State.DeadFaceId then
+			ShowToast("Choose at least one face before saving", Theme.Warn)
+			return
+		end
+		local Preset = {
+			Name = Name:sub(1, 24),
+			Normal = State.FaceId or 0,
+			Damaged = State.DamagedFaceId or 0,
+			Dead = State.DeadFaceId or 0,
+		}
+		local Replaced = false
+		for Index, Existing in ipairs(FacePresets) do
+			if Existing.Name:lower() == Preset.Name:lower() then
+				FacePresets[Index] = Preset
+				Replaced = true
+				break
+			end
+		end
+		if not Replaced then table.insert(FacePresets, Preset) end
+		SaveFacePresets()
+		PresetNameBox.Text = ""
+		RebuildFacePresetList()
+		ShowToast((Replaced and "Updated " or "Saved ") .. Preset.Name, Theme.Good)
+	end)
 
 	local DurationBox = Create("TextBox", {
 		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
