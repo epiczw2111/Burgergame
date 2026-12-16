@@ -4825,7 +4825,8 @@ xpcall(function()
 			for X = -1, 1, 2 do
 				for Y = -1, 1, 2 do
 					for Z = -1, 1, 2 do
-						local Point = Offset:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
+						local ScaledOffset = CFrame.new(Offset.Position * Scale) * Offset.Rotation
+						local Point = ScaledOffset:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
 						Min = Vector3.new(math.min(Min.X, Point.X), math.min(Min.Y, Point.Y), math.min(Min.Z, Point.Z))
 						Max = Vector3.new(math.max(Max.X, Point.X), math.max(Max.Y, Point.Y), math.max(Max.Z, Point.Z))
 					end
@@ -4921,6 +4922,7 @@ xpcall(function()
 				Parts = Parts,
 				OriginalTool = Tool,
 				Arm = Arm,
+				NPC = NPC,
 				ArmSize = Arm and Arm.Size or nil,
 				FitScore = FitScore,
 			}
@@ -4973,8 +4975,6 @@ xpcall(function()
 					Failed += 1
 				end
 			end
-			--
-			end
 		end
 
 		if #Handles == 0 and Features.EmptyHands then
@@ -4984,8 +4984,8 @@ xpcall(function()
 				local Target = HandFrame(Arm) * GripAt(Template.Grip, Scale):Inverse() * Pose
 				local Ok, Model = pcall(Attach, Template, Arm, Target, NPC, Scale)
 				if Ok and Model then
-					local _, BoundsSize = Model:GetBoundingBox()
-					local FitScore, FitGrade = ScoreArmFit((Model:GetBoundingBox()), BoundsSize, Arm)
+					local BoundsFrame, BoundsSize = Model:GetBoundingBox()
+					local FitScore, FitGrade = ScoreArmFit(BoundsFrame.Position, BoundsSize, Arm)
 					RegisterReplacement(Model, Arm, nil, Arm, FitScore)
 					if not Silent and FitScore < 55 then
 						NotifyGear(NPC, "empty-hand fit is " .. FitGrade .. " (" .. FitScore .. "/100)", Theme.Warn, 5)
@@ -5028,7 +5028,7 @@ xpcall(function()
 			return false, "primary part changed"
 		end
 		if Check.Arm then
-			if not Check.Arm.Parent or not Check.Arm:IsDescendantOf(NPC) then
+			if not Check.Arm.Parent or not Check.Arm:IsDescendantOf(Check.NPC) then
 				return false, "ally holding arm missing"
 			end
 			if Check.ArmSize and (Check.Arm.Size - Check.ArmSize).Magnitude > 0.05 then
