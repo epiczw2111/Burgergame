@@ -150,20 +150,29 @@ local function EnforceFace(NPC, Texture)
 		end)
 	end
 
-	-- Remove every existing object named "face" or "FrostedCustomFace",
-	-- regardless of its Roblox class. Then create exactly one managed face decal.
+	-- Remove original face objects, but preserve the managed FrostedCustomFace.
+	-- Catch standard "face" names and other Decal/Texture face objects regardless
+	-- of their custom names or Roblox class.
+	local ManagedFace
 	for _, Object in ipairs(Head:GetChildren()) do
 		local ObjectName = Object.Name:lower()
-		if ObjectName == "face" or ObjectName == "frostedcustomface" then
+		if Object.Name == "FrostedCustomFace" and Object:IsA("Decal") then
+			ManagedFace = Object
+		elseif ObjectName == "face" or Object:IsA("Decal") or Object:IsA("Texture") then
+			Object:Destroy()
+		elseif Object.Name == "FrostedCustomFace" then
+			-- Replace a wrongly typed object using the reserved managed-face name.
 			Object:Destroy()
 		end
 	end
 
-	local ManagedFace = Instance.new("Decal")
-	ManagedFace.Name = "FrostedCustomFace"
-	ManagedFace.Face = Enum.NormalId.Front
+	if not ManagedFace then
+		ManagedFace = Instance.new("Decal")
+		ManagedFace.Name = "FrostedCustomFace"
+		ManagedFace.Face = Enum.NormalId.Front
+		ManagedFace.Parent = Head
+	end
 	ManagedFace.Texture = Texture
-	ManagedFace.Parent = Head
 end
 
 local function Enforce(NPC, Lock)
