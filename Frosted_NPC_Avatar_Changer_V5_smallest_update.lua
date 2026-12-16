@@ -1808,6 +1808,7 @@ local SavedPage = MakePage("SavedPage")
 local FacesPage = MakePage("FacesPage")
 local ToolsPage = MakePage("ToolsPage")
 local PresetsPage = MakePage("PresetsPage")
+local FacePresetsPage = MakePage("FacePresetsPage")
 local UserPresetsPage = MakePage("UserPresetsPage")
 local HandlesPage = MakePage("HandlesPage")
 local ChangelogPage = MakePage("ChangelogPage")
@@ -1817,7 +1818,7 @@ Body.Visible = true
 local CurrentTab = "Home"
 local ContentHidden = false
 local TabPages = {
-	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, Saved = SavedPage,
+	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
 	Changelog = ChangelogPage, Feedback = FeedbackPage,
@@ -1844,7 +1845,7 @@ do
 	local Items = {
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
-		{ "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
+		{ "FacePresets", "Face Presets" }, { "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
 		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" }, { "Feedback", "Send Feedback" },
 	}
 	local Buttons, PerPage, X = {}, 7, 4
@@ -3677,52 +3678,29 @@ do
 	})
 	local ResetButton = MakeButton(FacesPage, "Restore original faces", UDim2.fromOffset(12, 404), UDim2.new(1, -24, 0, 30), true)
 
-	local PresetPlus = Create("TextButton", {
-		Name = "FacePresetsButton",
-		Size = UDim2.fromOffset(196, 36),
-		Position = UDim2.new(1, -300, 0, 6),
-		BackgroundColor3 = Theme.Accent1,
-		BorderSizePixel = 0,
-		Text = "FACE PRESETS  +",
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextScaled = false,
-		TextWrapped = true,
-		AutoButtonColor = true,
-		Active = true,
-		Visible = true,
-		ZIndex = 15,
-		Parent = FacesPage,
-	}, {
-		Corner(10),
-		Create("UIStroke", { Color = Theme.Ice, Thickness = 1.5, Transparency = 0.1 }),
-	})
+
 	local PresetPanel = Create("Frame", {
 		Name = "FacePresetPanel", Size = UDim2.fromOffset(292, 254),
-		Position = UDim2.new(0.5, -146, 0.5, -127),
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(1, -24, 1, -24),
 		BackgroundColor3 = Theme.Panel or Theme.Card,
-		Visible = false, ZIndex = 20, Parent = FacesPage,
+		Visible = true, ZIndex = 20, Parent = FacePresetsPage,
 	}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5 }) })
 	Create("TextLabel", {
-		Size = UDim2.new(1, -44, 0, 30), Position = UDim2.fromOffset(12, 8),
+		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 8),
 		BackgroundTransparency = 1, Text = "FACE PRESETS", Font = Enum.Font.GothamBold,
 		TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
 	})
-	local PresetClose = Create("TextButton", {
-		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -36, 0, 6),
-		BackgroundColor3 = Theme.Card, Text = "X", Font = Enum.Font.GothamBold,
-		TextSize = 12, TextColor3 = Theme.SubText, ZIndex = 22, Parent = PresetPanel,
-	}, { Corner(8) })
+	local PresetClose = nil
 	local PresetNameBox = Create("TextBox", {
-		Size = UDim2.new(1, -100, 0, 30), Position = UDim2.fromOffset(12, 44),
+		Size = UDim2.new(1, -112, 0, 30), Position = UDim2.fromOffset(12, 44),
 		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "New preset name",
 		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 11,
 		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
 		ZIndex = 21, Parent = PresetPanel,
 	}, { Corner(8) })
-	local PresetSave = MakeButton(PresetPanel, "Save current", UDim2.new(1, -82, 0, 44), UDim2.fromOffset(70, 30), true)
+	local PresetSave = MakeButton(PresetPanel, "Save current", UDim2.new(1, -94, 0, 44), UDim2.fromOffset(82, 30), true)
 	PresetSave.ZIndex = 22
 	local PresetList = Create("ScrollingFrame", {
 		Size = UDim2.new(1, -24, 1, -92), Position = UDim2.fromOffset(12, 82),
@@ -3760,11 +3738,7 @@ do
 		end
 	end
 
-	PresetPlus.MouseButton1Click:Connect(function()
-		PresetPanel.Visible = not PresetPanel.Visible
-		if PresetPanel.Visible then RebuildFacePresetList() end
-	end)
-	PresetClose.MouseButton1Click:Connect(function() PresetPanel.Visible = false end)
+	RebuildFacePresetList()
 	PresetSave.MouseButton1Click:Connect(function()
 		local Name = PresetNameBox.Text:match("^%s*(.-)%s*$")
 		if Name == "" then
