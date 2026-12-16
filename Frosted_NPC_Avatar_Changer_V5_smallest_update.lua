@@ -7058,6 +7058,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			return
 		end
 		task.spawn(function()
+			local WorkerOk, WorkerError = xpcall(function()
 			ShowToast("Loading " .. AccessoryToEquip.Name .. "...")
 			local Ok, Objects = pcall(function()
 				return game:GetObjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
@@ -7188,6 +7189,11 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			for _, Object in ipairs(Objects) do Object:Destroy() end
 			ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", AccessoryToEquip.Name, Applied),
 				Applied > 0 and Theme.Good or Theme.Warn)
+			end, debug.traceback)
+			if not WorkerOk then
+				warn("[Frosted NPC Avatar Changer] Accessory equip failed: " .. tostring(WorkerError))
+				ShowToast("Accessory error: " .. tostring(WorkerError):sub(1, 110), Theme.Bad)
+			end
 		end)
 	end
 
