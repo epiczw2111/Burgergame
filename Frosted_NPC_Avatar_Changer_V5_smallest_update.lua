@@ -2632,6 +2632,7 @@ end
 --------------------------------------------------------------------
 -- PRESETS UI
 --------------------------------------------------------------------
+local SoundBox
 local PresetNames = {}
 local PresetLabels = {
 	[137918450876923] = "Non-binary",
@@ -3118,7 +3119,7 @@ do
 		Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
 		Parent = FacesPage,
 	}, { Corner(8) })
-	local SoundBox = Create("TextBox", {
+	SoundBox = Create("TextBox", {
 		Size = UDim2.new(1, -174, 0, 28), Position = UDim2.fromOffset(174, 440),
 		BackgroundColor3 = Theme.Card, Text = State.DamagedSoundId,
 		PlaceholderText = "Damaged sound ID (Roblox Creator Store)", ClearTextOnFocus = false,
