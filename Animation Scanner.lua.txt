@@ -1,0 +1,393 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local clip = setclipboard or toclipboard or (syn and syn.write_clipboard)
+
+local results = {}
+local order = {}
+local connections = {}
+local scanning = false
+local scanDuration = 10
+
+local function record(animator, id, animName)
+	if not id or id == "" then return end
+	local model = animator:FindFirstAncestorOfClass("Model")
+	local name = model and model.Name or (animator.Parent and animator.Parent.Name) or "Unknown"
+
+	local entry = results[name]
+	if not entry then
+		entry = { ids = {}, seen = {}, names = {} }
+		results[name] = entry
+		table.insert(order, name)
+	end
+	if not entry.seen[id] then
+		entry.seen[id] = true
+		entry.names[id] = animName
+		table.insert(entry.ids, id)
+	end
+end
+
+local function displayName(modelName, id, index)
+	local n = results[modelName] and results[modelName].names[id]
+	if not n or n == "" then
+		return ("animation %d"):format(index)
+	end
+	return n
+end
+
+local function hook(animator)
+	for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+		if track.Animation then
+			record(animator, track.Animation.AnimationId, track.Animation.Name)
+		end
+	end
+	table.insert(connections, animator.AnimationPlayed:Connect(function(track)
+		if track.Animation then
+			record(animator, track.Animation.AnimationId, track.Animation.Name)
+		end
+	end))
+end
+
+local function stopHooks()
+	for _, c in ipairs(connections) do
+		c:Disconnect()
+	end
+	table.clear(connections)
+end
+
+local function new(class, props, parent)
+	local obj = Instance.new(class)
+	for k, v in pairs(props) do
+		obj[k] = v
+	end
+	obj.Parent = parent
+	return obj
+end
+
+local gui = new("ScreenGui", {
+	Name = "AnimationScanner",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, nil)
+
+local ok, parent = pcall(function()
+	return (gethui and gethui()) or game:GetService("CoreGui")
+end)
+gui.Parent = ok and parent or LocalPlayer:WaitForChild("PlayerGui")
+
+local main = new("Frame", {
+	Size = UDim2.fromOffset(380, 440),
+	Position = UDim2.new(0.5, -190, 0.5, -220),
+	BackgroundColor3 = Color3.fromRGB(28, 28, 34),
+	ClipsDescendants = true,
+	BorderSizePixel = 0,
+}, gui)
+new("UICorner", { CornerRadius = UDim.new(0, 8) }, main)
+
+local titleBar = new("TextLabel", {
+	Size = UDim2.new(1, 0, 0, 32),
+	BackgroundColor3 = Color3.fromRGB(40, 40, 50),
+	BorderSizePixel = 0,
+	Text = "  Animation Scanner",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 8) }, titleBar)
+
+local closeBtn = new("TextButton", {
+	Size = UDim2.fromOffset(28, 24),
+	Position = UDim2.new(1, -32, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(170, 60, 60),
+	Text = "X",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 5) }, closeBtn)
+closeBtn.MouseButton1Click:Connect(function()
+	stopHooks()
+	gui:Destroy()
+end)
+
+local minimized = false
+local fullSize = main.Size
+local minBtn = new("TextButton", {
+	Size = UDim2.fromOffset(28, 24),
+	Position = UDim2.new(1, -64, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(90, 90, 105),
+	Text = "-",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 5) }, minBtn)
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	main.Size = minimized and UDim2.fromOffset(fullSize.X.Offset, 32) or fullSize
+	minBtn.Text = minimized and "+" or "-"
+end)
+
+new("TextLabel", {
+	Size = UDim2.fromOffset(70, 28),
+	Position = UDim2.fromOffset(10, 40),
+	BackgroundTransparency = 1,
+	Text = "Timer (s):",
+	TextColor3 = Color3.fromRGB(200, 200, 210),
+	Font = Enum.Font.Gotham,
+	TextSize = 13,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, main)
+
+local timerBox = new("TextBox", {
+	Size = UDim2.fromOffset(55, 28),
+	Position = UDim2.fromOffset(82, 40),
+	BackgroundColor3 = Color3.fromRGB(45, 45, 55),
+	Text = tostring(scanDuration),
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.Gotham,
+	TextSize = 13,
+	ClearTextOnFocus = false,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 5) }, timerBox)
+
+local scanBtn = new("TextButton", {
+	Size = UDim2.fromOffset(90, 28),
+	Position = UDim2.fromOffset(145, 40),
+	BackgroundColor3 = Color3.fromRGB(60, 140, 90),
+	Text = "Start Scan",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 5) }, scanBtn)
+
+local copyAllBtn = new("TextButton", {
+	Size = UDim2.fromOffset(80, 28),
+	Position = UDim2.fromOffset(243, 40),
+	BackgroundColor3 = Color3.fromRGB(70, 100, 170),
+	Text = "Copy All",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 5) }, copyAllBtn)
+
+local status = new("TextLabel", {
+	Size = UDim2.new(1, -20, 0, 20),
+	Position = UDim2.fromOffset(10, 74),
+	BackgroundTransparency = 1,
+	Text = "Idle - press Start Scan, then play/trigger animations.",
+	TextColor3 = Color3.fromRGB(160, 160, 175),
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, main)
+
+local list = new("ScrollingFrame", {
+	Size = UDim2.new(1, -20, 1, -106),
+	Position = UDim2.fromOffset(10, 98),
+	BackgroundColor3 = Color3.fromRGB(22, 22, 28),
+	BorderSizePixel = 0,
+	ScrollBarThickness = 5,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+}, main)
+new("UICorner", { CornerRadius = UDim.new(0, 6) }, list)
+new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+new("UIPadding", {
+	PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4),
+	PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4),
+}, list)
+
+do
+	local dragging, dragStart, startPos
+	titleBar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, dragStart, startPos = true, input.Position, main.Position
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - dragStart
+			main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+				startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+
+local function copyText(text, btn)
+	if clip then
+		clip(text)
+		if btn then
+			local old = btn.Text
+			btn.Text = "Copied!"
+			task.delay(1, function()
+				if btn.Parent then btn.Text = old end
+			end)
+		end
+	elseif btn then
+		btn.Text = "Select"
+	end
+end
+
+local function clearList()
+	for _, child in ipairs(list:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function render()
+	clearList()
+	local layout = 0
+
+	if #order == 0 then
+		new("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			Text = "No animations were played during the scan.",
+			TextColor3 = Color3.fromRGB(160, 160, 175),
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			LayoutOrder = 0,
+		}, list)
+		return
+	end
+
+	for _, name in ipairs(order) do
+		layout += 1
+		new("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 22),
+			BackgroundTransparency = 1,
+			Text = name,
+			TextColor3 = Color3.fromRGB(120, 200, 255),
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = layout,
+		}, list)
+
+		for i, id in ipairs(results[name].ids) do
+			layout += 1
+			local row = new("Frame", {
+				Size = UDim2.new(1, 0, 0, 26),
+				BackgroundTransparency = 1,
+				LayoutOrder = layout,
+			}, list)
+
+			new("TextLabel", {
+				Size = UDim2.fromOffset(120, 26),
+				BackgroundTransparency = 1,
+				Text = displayName(name, id, i) .. " -",
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextColor3 = Color3.fromRGB(200, 200, 210),
+				Font = Enum.Font.Gotham,
+				TextSize = 12,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}, row)
+
+			local idBox = new("TextBox", {
+				Size = UDim2.new(1, -185, 0, 24),
+				Position = UDim2.fromOffset(123, 1),
+				BackgroundColor3 = Color3.fromRGB(45, 45, 55),
+				Text = id,
+				TextColor3 = Color3.new(1, 1, 1),
+				Font = Enum.Font.Code,
+				TextSize = 12,
+				ClearTextOnFocus = false,
+				TextEditable = false,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}, row)
+			new("UICorner", { CornerRadius = UDim.new(0, 4) }, idBox)
+
+			local btn = new("TextButton", {
+				Size = UDim2.fromOffset(55, 24),
+				Position = UDim2.new(1, -58, 0, 1),
+				BackgroundColor3 = Color3.fromRGB(70, 100, 170),
+				Text = "Copy",
+				TextColor3 = Color3.new(1, 1, 1),
+				Font = Enum.Font.GothamBold,
+				TextSize = 12,
+			}, row)
+			new("UICorner", { CornerRadius = UDim.new(0, 4) }, btn)
+			btn.MouseButton1Click:Connect(function()
+				copyText(id, btn)
+			end)
+		end
+	end
+end
+
+local function buildText()
+	local lines = {}
+	for _, name in ipairs(order) do
+		table.insert(lines, name)
+		for i, id in ipairs(results[name].ids) do
+			table.insert(lines, ("%s - %s"):format(displayName(name, id, i), id))
+		end
+		table.insert(lines, "")
+	end
+	return table.concat(lines, "\n")
+end
+
+copyAllBtn.MouseButton1Click:Connect(function()
+	if #order > 0 then
+		copyText(buildText(), copyAllBtn)
+	end
+end)
+
+scanBtn.MouseButton1Click:Connect(function()
+	if scanning then return end
+
+	local t = tonumber(timerBox.Text)
+	if not t or t < 1 then
+		t = 10
+	end
+	scanDuration = t
+	timerBox.Text = tostring(t)
+
+	scanning = true
+	scanBtn.Text = "Scanning..."
+	scanBtn.BackgroundColor3 = Color3.fromRGB(150, 120, 40)
+	table.clear(results)
+	table.clear(order)
+	clearList()
+
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Animator") then
+			hook(obj)
+		end
+	end
+	table.insert(connections, workspace.DescendantAdded:Connect(function(obj)
+		if obj:IsA("Animator") then
+			hook(obj)
+		end
+	end))
+
+	local startTime = os.clock()
+	while os.clock() - startTime < scanDuration and gui.Parent do
+		local left = math.ceil(scanDuration - (os.clock() - startTime))
+		status.Text = ("Scanning... %ds left | %d models found"):format(left, #order)
+		task.wait(0.1)
+	end
+
+	stopHooks()
+	scanning = false
+	if not gui.Parent then return end
+
+	scanBtn.Text = "Start Scan"
+	scanBtn.BackgroundColor3 = Color3.fromRGB(60, 140, 90)
+	status.Text = ("Done - %d models found."):format(#order)
+	render()
+end)
