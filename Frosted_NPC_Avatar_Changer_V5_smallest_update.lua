@@ -5246,11 +5246,10 @@ xpcall(function()
 			if Check.ArmSize and (Check.Arm.Size - Check.ArmSize).Magnitude > 0.05 then
 				return false, "ally arm size changed"
 			end
-			local BoundsFrame, BoundsSize = Model:GetBoundingBox()
-			local CurrentFit, Grade = ScoreArmFit(BoundsFrame.Position, BoundsSize, Check.Arm)
-			if CurrentFit < 25 then
-				return false, "poor ally-arm fit (" .. Grade .. " " .. CurrentFit .. "/100)"
-			end
+			-- Do not score live arm-to-gear distance here. Attack / reload animations
+			-- can move the arm away from the gear's initial hold pose temporarily.
+			-- Initial fit is checked during SwapTools; the watchdog only verifies
+			-- stable gear integrity and the continued existence/size of the arm.
 		end
 		if Check.Anchor.Parent ~= Check.AnchorParent then
 			return false, "original Handle reparented"
@@ -5518,7 +5517,9 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Latest",
+	ChangelogEntry("Watchdog • Attack Animation Stability", "Latest",
+		"• Stops rechecking live arm-to-gear distance during combat animations, which can temporarily move the arm away from its resting hold pose.\n• Keeps initial fit validation and all structural, weld, size, physics, visual, and relative-position integrity checks.\n• Prevents normal attack / reload movement from triggering unnecessary nanobot rebuilds.", 1)
+	ChangelogEntry("Tool Changer • Initial Grip Position Correction", "Previous",
 		"• Compares the original tool's grip reference against the NPC's actual hand grip frame during initial placement.\n• Uses hand alignment only when its geometry fit is clearly better, preserving valid custom grip positions.\n• Applies to initial gear placement; existing copy-handle mode remains unchanged.", 1)
 	ChangelogEntry("Watchdog • Deep Structure & Visual Scan", "Previous",
 		"• Records every replacement descendant and checks for missing, added, renamed, or reparented components.\n• Monitors visual properties, mesh/texture settings, attachments, and component state in addition to existing weld, size, physics, and alignment checks.\n• Any detected integrity change triggers the existing targeted nanobot rebuild; healthy gear remains untouched.", 1)
