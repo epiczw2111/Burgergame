@@ -1846,8 +1846,8 @@ do
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
 		{ "Handles", "Handles" }, { "FacePresets", "Face Presets" }, { "Size", "Size" }, { "Effects", "Effects" },
-		{ "Accessories", "Accessories" },
-		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" }, { "Feedback", "Send Feedback" },
+		{ "Accessories", "Accessories" }, { "Feedback", "Send Feedback" },
+		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" },
 	}
 	local Buttons, PerPage, X = {}, 7, 4
 
@@ -1901,7 +1901,7 @@ do
 		RefreshTabNav()
 	end))
 	Track(TabNavNext.MouseButton1Click:Connect(function()
-		TabNavPage = math.min(2, TabNavPage + 1)
+		TabNavPage = math.min(math.ceil(#Items / PerPage), TabNavPage + 1)
 		RefreshTabNav()
 	end))
 
@@ -1911,7 +1911,7 @@ do
 
 	function SwitchTab(Tab)
 		CurrentTab = Tab
-		TabNavPage = Buttons[Tab].Index <= PerPage and 1 or 2
+		TabNavPage = math.ceil(Buttons[Tab].Index / PerPage)
 		RefreshTabNav()
 		for Name, Data in pairs(Buttons) do
 			local Active = Name == Tab
