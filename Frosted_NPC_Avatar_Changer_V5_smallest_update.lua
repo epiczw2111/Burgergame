@@ -4470,7 +4470,21 @@ xpcall(function()
 			return
 		end
 		if NPC then GearNoticeAt[NPC] = Now end
-		ShowToast("Tool Changer • " .. (NPC and NPC.Name .. ": " or "") .. Message, Color or Theme.Warn)
+		local Text = "Tool Changer" .. (NPC and " • " .. NPC.Name or "") .. ": " .. Message
+		task.spawn(function()
+			for Attempt = 1, 4 do
+				local Ok = pcall(function()
+					StarterGui:SetCore("SendNotification", {
+						Title = "Frosted NPC Avatar Changer",
+						Text = Text:sub(1, 240),
+						Duration = 5,
+					})
+				end)
+				if Ok then return end
+				task.wait(0.45)
+			end
+			warn("[Tool Changer] " .. Text)
+		end)
 	end
 
 	local function RestoreTools(NPC)
@@ -4797,6 +4811,51 @@ xpcall(function()
 		return Value.Rotation + Value.Position * Scale
 	end
 
+	-- Estimate the complete catalog gear bounds before touching the ally's current tool.
+	local function TemplateBounds(Template, Scale)
+		local Min = Vector3.new(math.huge, math.huge, math.huge)
+		local Max = Vector3.new(-math.huge, -math.huge, -math.huge)
+		local Sources = { { Part = Template.Handle, Offset = CFrame.new() } }
+		for _, Data in ipairs(Template.Parts) do
+			table.insert(Sources, Data)
+		end
+		for _, Data in ipairs(Sources) do
+			local Part, Offset = Data.Part, Data.Offset
+			local Half = Part.Size * Scale * 0.5
+			for X = -1, 1, 2 do
+				for Y = -1, 1, 2 do
+					for Z = -1, 1, 2 do
+						local Point = Offset:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
+						Min = Vector3.new(math.min(Min.X, Point.X), math.min(Min.Y, Point.Y), math.min(Min.Z, Point.Z))
+						Max = Vector3.new(math.max(Max.X, Point.X), math.max(Max.Y, Point.Y), math.max(Max.Z, Point.Z))
+					end
+				end
+			end
+		end
+		return (Min + Max) * 0.5, Max - Min
+	end
+
+	-- A geometry-based quality score: compares the gear's overall size and center
+	-- against the actual ally arm/hand that will hold it. This is not image recognition.
+	local function ScoreArmFit(BoundsCenterWorld, BoundsSize, Arm)
+		if not Arm or not Arm:IsA("BasePart") then
+			return 70, "arm unavailable"
+		end
+		local ArmSize = Arm.Size
+		local GearLongest = math.max(BoundsSize.X, BoundsSize.Y, BoundsSize.Z)
+		local ArmLongest = math.max(ArmSize.X, ArmSize.Y, ArmSize.Z, 0.05)
+		local SizeRatio = GearLongest / ArmLongest
+		local SizeScore = math.clamp(100 - math.max(0, SizeRatio - 3) * 12, 25, 100)
+		local LocalCenter = Arm.CFrame:PointToObjectSpace(BoundsCenterWorld)
+		local Distance = LocalCenter.Magnitude
+		local Reach = ArmSize.Magnitude * 0.75 + BoundsSize.Magnitude * 0.5
+		local PositionScore = math.clamp(100 - math.max(0, Distance - Reach) * 30, 0, 100)
+		local Score = math.floor(SizeScore * 0.65 + PositionScore * 0.35 + 0.5)
+		local Grade = Score >= 85 and "excellent" or Score >= 65 and "good"
+			or Score >= 40 and "fair" or "poor"
+		return Score, Grade
+	end
+
 	-- hides one piece of the old weapon: parts / decals go invisible, effects switch off
 	local function HideOld(Swap, Object)
 		if Swap.Hidden[Object] ~= nil then
@@ -4821,7 +4880,7 @@ xpcall(function()
 		end
 		Snapshot(NPC)
 
-		local Swap = { Added = {}, Hidden = {}, Seen = {}, Trackers = {}, Silent = Silent == true }
+		local Swap = { Added = {}, Hidden = {}, Seen = {}, Skipped = {}, Trackers = {}, Silent = Silent == true }
 		ToolSwaps[NPC] = Swap
 
 		local NPCScale = NPC:GetScale()
@@ -4829,7 +4888,7 @@ xpcall(function()
 		local Handles = FindHandles(NPC)
 		local Failed = 0
 
-		local function RegisterReplacement(Model, Anchor, Tool)
+		local function RegisterReplacement(Model, Anchor, Tool, Arm, FitScore)
 			if not Model or not Model.PrimaryPart then return end
 			table.insert(Swap.Added, Model)
 			local Core = Model.PrimaryPart
@@ -4861,6 +4920,9 @@ xpcall(function()
 				CoreSize = Core.Size,
 				Parts = Parts,
 				OriginalTool = Tool,
+				Arm = Arm,
+				ArmSize = Arm and Arm.Size or nil,
+				FitScore = FitScore,
 			}
 		end
 
@@ -4888,14 +4950,30 @@ xpcall(function()
 			end
 
 			local FinalTarget = Target * Pose
-			local Ok, Model = pcall(Attach, Template, Handle, FinalTarget, Handle, Scale)
-			if Ok and Model then
-				RegisterReplacement(Model, Handle, Tool)
-				for _, Object in ipairs(OldWeapon(NPC, Handle, Tool)) do
-					HideOld(Swap, Object)
+			local Arm = HoldingArm(NPC, Handle)
+			local LocalCenter, BoundsSize = TemplateBounds(Template, Scale)
+			local FitScore, FitGrade = ScoreArmFit((FinalTarget * CFrame.new(LocalCenter * Scale)).Position, BoundsSize * Scale, Arm)
+			if FitScore < 25 then
+				Swap.Skipped[Handle] = true
+				Failed += 1
+				if not Silent then
+					NotifyGear(NPC, "fit check rejected gear (" .. FitGrade .. ", " .. FitScore .. "/100); original kept", Theme.Warn, 5)
 				end
 			else
-				Failed += 1
+				local Ok, Model = pcall(Attach, Template, Handle, FinalTarget, Handle, Scale)
+				if Ok and Model then
+					RegisterReplacement(Model, Handle, Tool, Arm, FitScore)
+					for _, Object in ipairs(OldWeapon(NPC, Handle, Tool)) do
+						HideOld(Swap, Object)
+					end
+					if not Silent and FitScore < 55 then
+						NotifyGear(NPC, "arm fit is " .. FitGrade .. " (" .. FitScore .. "/100)", Theme.Warn, 5)
+					end
+				else
+					Failed += 1
+				end
+			end
+			--
 			end
 		end
 
@@ -4906,7 +4984,12 @@ xpcall(function()
 				local Target = HandFrame(Arm) * GripAt(Template.Grip, Scale):Inverse() * Pose
 				local Ok, Model = pcall(Attach, Template, Arm, Target, NPC, Scale)
 				if Ok and Model then
-					RegisterReplacement(Model, Arm, nil)
+					local _, BoundsSize = Model:GetBoundingBox()
+					local FitScore, FitGrade = ScoreArmFit((Model:GetBoundingBox()), BoundsSize, Arm)
+					RegisterReplacement(Model, Arm, nil, Arm, FitScore)
+					if not Silent and FitScore < 55 then
+						NotifyGear(NPC, "empty-hand fit is " .. FitGrade .. " (" .. FitScore .. "/100)", Theme.Warn, 5)
+					end
 				else
 					Failed += 1
 				end
@@ -4914,7 +4997,9 @@ xpcall(function()
 		end
 
 		if Failed > 0 then
-			if not Silent then NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad) end
+			if not Silent and next(Swap.Skipped) == nil then
+				NotifyGear(NPC, tostring(Failed) .. " replacement(s) failed to build", Theme.Bad)
+			end
 		elseif #Swap.Added > 0 then
 			-- Only notify the initial/manual apply; watchdog repairs notify separately.
 			if not Silent then NotifyGear(NPC, tostring(#Swap.Added) .. " replacement(s) applied", Theme.Good, 1.5) end
@@ -4929,15 +5014,31 @@ xpcall(function()
 		if not Model or not Model.Parent or not Model:IsDescendantOf(workspace) then
 			return false, "replacement removed"
 		end
+		if not Check then
+			return false, "replacement tracker missing"
+		end
 		if Model.Parent ~= Check.ModelParent then
 			return false, "replacement was reparented"
 		end
-		if not Check or not Check.Anchor or not Check.Anchor.Parent
+		if not Check.Anchor or not Check.Anchor.Parent
 			or not Check.Core or not Check.Core.Parent then
 			return false, "anchor or core missing"
 		end
 		if Model.PrimaryPart ~= Check.Core then
 			return false, "primary part changed"
+		end
+		if Check.Arm then
+			if not Check.Arm.Parent or not Check.Arm:IsDescendantOf(NPC) then
+				return false, "ally holding arm missing"
+			end
+			if Check.ArmSize and (Check.Arm.Size - Check.ArmSize).Magnitude > 0.05 then
+				return false, "ally arm size changed"
+			end
+			local BoundsFrame, BoundsSize = Model:GetBoundingBox()
+			local CurrentFit, Grade = ScoreArmFit(BoundsFrame.Position, BoundsSize, Check.Arm)
+			if CurrentFit < 25 then
+				return false, "poor ally-arm fit (" .. Grade .. " " .. CurrentFit .. "/100)"
+			end
 		end
 		if Check.Anchor.Parent ~= Check.AnchorParent then
 			return false, "original Handle reparented"
@@ -5003,8 +5104,33 @@ xpcall(function()
 			if Swap then
 				local CurrentHandles = FindHandles(NPC)
 				local EmptyHandArm = NPC:FindFirstChild("RightHand") or NPC:FindFirstChild("Right Arm")
-				if #Swap.Added == 0 and (#CurrentHandles > 0 or (Features.EmptyHands and EmptyHandArm)) then
+				local HasUnprocessedHandle = false
+				for _, Handle in ipairs(CurrentHandles) do
+					if not Swap.Skipped[Handle] then
+						HasUnprocessedHandle = true
+						break
+					end
+				end
+				if #Swap.Added == 0 and (HasUnprocessedHandle or (Features.EmptyHands and EmptyHandArm and #CurrentHandles == 0 and not next(Swap.Skipped))) then
 					Broken, Reason = true, "replacement missing"
+				end
+				if not Broken then
+					for Handle in pairs(Swap.Skipped) do
+						if Handle.Parent and Handle:IsDescendantOf(NPC) then
+							local Arm = HoldingArm(NPC, Handle)
+							local Scale = HandleFit(Handle)
+							local LocalCenter, BoundsSize = TemplateBounds(Templates[Features.Gear], Scale)
+							local Hold = OriginalHold(NPC, Handle)
+							if not Hold then Hold = Handle.CFrame end
+							local Target = Features.CopyHandle and Handle.CFrame
+								or Hold * GripAt(Templates[Features.Gear].Grip, Scale):Inverse()
+							local Fit = ScoreArmFit((Target * CFrame.new(LocalCenter * Scale)).Position, BoundsSize * Scale, Arm)
+							if Fit >= 25 then
+								Broken, Reason = true, "ally arm fit changed; retrying preflight"
+								break
+							end
+						end
+					end
 				end
 				for _, Model in ipairs(Swap.Added) do
 					local Valid, Why = CheckReplacement(Model, Swap.Trackers and Swap.Trackers[Model])
