@@ -6812,7 +6812,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				until Pages.IsFinished
 				return AllResults
 			end)
-			if EngineOk and type(EngineResult) == "table" then
+			if EngineOk and type(EngineResult) == "table" and #EngineResult > 0 then
 				CategoryItems = EngineResult
 			else
 				CategoryError = "engine search: " .. tostring(EngineResult)
@@ -6820,7 +6820,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				CategoryItems = HttpItems
 				if not CategoryItems then CategoryError = CategoryError .. "; " .. tostring(HttpError) end
 			end
-			if type(CategoryItems) == "table" then CatalogCache[Category.AssetType] = CategoryItems end
+			if type(CategoryItems) == "table" and #CategoryItems > 0 then CatalogCache[Category.AssetType] = CategoryItems end
 			end
 
 			if type(CategoryItems) == "table" then
