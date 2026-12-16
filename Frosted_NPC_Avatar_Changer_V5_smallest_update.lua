@@ -6472,7 +6472,7 @@ do
 	}
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
-	local EquipButton = MakeButton(AccessoriesPage, "EQUIP ON ELIGIBLE NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
+	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE ACCESSORY TO NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
@@ -7055,10 +7055,19 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			for _, NPC in ipairs(GetEligibleNPCs()) do
 				local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
 				if Humanoid then
+					-- Keep previously given catalog accessories so multiple items can be stacked.
+					-- Skip this asset if it is already present on the NPC.
+					local AlreadyEquipped = false
 					for _, Existing in ipairs(NPC:GetChildren()) do
-						if Existing:IsA("Accessory") and Existing:GetAttribute("FrostedCatalogAccessory") then
-							Existing:Destroy()
+						if Existing:IsA("Accessory")
+							and Existing:GetAttribute("FrostedCatalogAccessory")
+							and tonumber(Existing:GetAttribute("FrostedCatalogAssetId")) == tonumber(AccessoryToEquip.Id) then
+							AlreadyEquipped = true
+							break
 						end
+					end
+					if AlreadyEquipped then
+						continue
 					end
 					local Clone = SourceAccessory:Clone()
 					Clone:SetAttribute("FrostedCatalogAccessory", true)
