@@ -259,6 +259,8 @@ local function EnforceFace(NPC, Texture)
 			FaceGui.PixelsPerStud = 100
 			FaceGui.Parent = Head
 		end
+		-- Also update reused GUIs left by earlier script runs.
+		FaceGui.AlwaysOnTop = false
 
 		local FaceImage = FaceGui:FindFirstChild("FaceImage")
 		if not FaceImage then
