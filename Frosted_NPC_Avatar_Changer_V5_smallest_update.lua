@@ -1819,7 +1819,7 @@ local CurrentTab = "Home"
 local ContentHidden = false
 local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
-	Gear = MakePage("GearPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
+	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
 	Changelog = ChangelogPage, Feedback = FeedbackPage,
 }
@@ -1846,6 +1846,7 @@ do
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
 		{ "Handles", "Handles" }, { "FacePresets", "Face Presets" }, { "Size", "Size" }, { "Effects", "Effects" },
+		{ "Accessories", "Accessories" },
 		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" }, { "Feedback", "Send Feedback" },
 	}
 	local Buttons, PerPage, X = {}, 7, 4
@@ -6413,6 +6414,254 @@ xpcall(function()
 end, function(Err)
 	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. debug.traceback(tostring(Err), 2))
 end)
+
+
+-- Cosmetic accessories page. The catalog request is restricted to Roblox hair
+-- accessories (asset type 41); unrelated accessory types are never displayed.
+do
+	local AccessoriesPage = TabPages.Accessories
+	Title(AccessoriesPage, "NPC ACCESSORIES", "Browse hair cosmetics. Equip applies to NPCs in NPCFolders except EnemyFolder.")
+
+	local SearchBox = Input(AccessoriesPage, "Search hair accessories", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
+	local Grid = Create("Frame", {
+		Size = UDim2.new(1, -24, 0, 236),
+		Position = UDim2.fromOffset(12, 46),
+		BackgroundTransparency = 1,
+		Parent = AccessoriesPage,
+	}, {
+		Create("UIGridLayout", {
+			CellSize = UDim2.new(0.333, -5, 0, 72),
+			CellPadding = UDim2.fromOffset(6, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local Status = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 22),
+		Position = UDim2.fromOffset(12, 286),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextSize = 11,
+		TextColor3 = Theme.SubText,
+		Text = "Loading hair accessories...",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = AccessoriesPage,
+	})
+	local Previous = MakeButton(AccessoriesPage, "Previous", UDim2.fromOffset(12, 312), UDim2.fromOffset(94, 32), false)
+	local Next = MakeButton(AccessoriesPage, "Next", UDim2.new(1, -106, 0, 312), UDim2.fromOffset(94, 32), false)
+	local EquipButton = MakeButton(AccessoriesPage, "Equip on eligible NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
+	local SelectedLabel = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 20),
+		Position = UDim2.fromOffset(12, 394),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		TextColor3 = Theme.SubText,
+		Text = "Nothing selected",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = AccessoriesPage,
+	})
+
+	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
+	local function ClearTiles()
+		for _, Child in ipairs(Grid:GetChildren()) do
+			if Child:IsA("GuiButton") then
+				Child:Destroy()
+			end
+		end
+	end
+
+	local function RenderAccessories()
+		ClearTiles()
+		local Query = SearchBox.Text:lower()
+		local Filtered = {}
+		for _, Item in ipairs(CatalogItems) do
+			if Item.Name:lower():find(Query, 1, true) then
+				table.insert(Filtered, Item)
+			end
+		end
+		local PageCount = math.max(1, math.ceil(#Filtered / 9))
+		CurrentPage = math.clamp(CurrentPage, 1, PageCount)
+		Status.Text = string.format("Hair accessories • Page %d/%d • %d results", CurrentPage, PageCount, #Filtered)
+		for Index = (CurrentPage - 1) * 9 + 1, math.min(CurrentPage * 9, #Filtered) do
+			local Item = Filtered[Index]
+			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
+			local Tile = Create("TextButton", {
+				BackgroundColor3 = IsSelected and Theme.CardHover or Theme.Card,
+				Text = "",
+				AutoButtonColor = false,
+				LayoutOrder = Index,
+				Parent = Grid,
+			}, {
+				Corner(9),
+				Create("UIStroke", {
+					Color = IsSelected and Theme.Good or Theme.Ice,
+					Thickness = IsSelected and 2 or 1,
+					Transparency = IsSelected and 0 or 0.82,
+				}),
+			})
+			Create("ImageLabel", {
+				Size = UDim2.fromOffset(38, 38),
+				Position = UDim2.fromOffset(5, 5),
+				BackgroundTransparency = 1,
+				Image = "rbxthumb://type=Asset&id=" .. tostring(Item.Id) .. "&w=100&h=100",
+				Parent = Tile,
+			})
+			Create("TextLabel", {
+				Size = UDim2.new(1, -49, 1, -8),
+				Position = UDim2.fromOffset(45, 4),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 9,
+				TextWrapped = true,
+				Text = Item.Name,
+				TextColor3 = Theme.Text,
+				Parent = Tile,
+			})
+			Track(Tile.MouseButton1Click:Connect(function()
+				SelectedAccessory = Item
+				SelectedLabel.Text = "Selected: " .. Item.Name
+				RenderAccessories()
+			end))
+		end
+	end
+
+	local function FetchHairCatalog()
+		Status.Text = "Fetching hair cosmetics..."
+		local Ok, Result = pcall(function()
+			local Url = "https://catalog.roblox.com/v1/search/items/details?Category=11&Subcategory=20&Limit=30&SortType=3"
+			local Raw = game:HttpGet(Url)
+			return HttpService:JSONDecode(Raw)
+		end)
+		if not Ok or type(Result) ~= "table" or type(Result.data) ~= "table" then
+			Status.Text = "Catalog unavailable. Try Refresh."
+			return
+		end
+		table.clear(CatalogItems)
+		for _, Item in ipairs(Result.data) do
+			-- HairAccessory is asset type 41. Reject every other type even if
+			-- the catalog endpoint returns mixed or unexpected results.
+			if tonumber(Item.assetType) == 41 and tonumber(Item.id) and type(Item.name) == "string" then
+				table.insert(CatalogItems, { Id = tonumber(Item.id), Name = Item.name })
+			end
+		end
+		table.sort(CatalogItems, function(A, B)
+			return A.Name:lower() < B.Name:lower()
+		end)
+		CurrentPage = 1
+		RenderAccessories()
+	end
+
+	local function IsUnderEnemyFolder(Object)
+		local Parent = Object.Parent
+		while Parent and Parent ~= NPCFolders do
+			if Parent.Name == "EnemyFolder" then
+				return true
+			end
+			Parent = Parent.Parent
+		end
+		return false
+	end
+
+	local function GetEligibleNPCs()
+		local Found, Seen = {}, {}
+		for _, Object in ipairs(NPCFolders:GetDescendants()) do
+			if Object:IsA("Model") and not Seen[Object] and not IsUnderEnemyFolder(Object)
+				and Object:FindFirstChildOfClass("Humanoid") then
+				local HasModelAncestor = false
+				local Parent = Object.Parent
+				while Parent and Parent ~= NPCFolders do
+					if Parent:IsA("Model") and Parent:FindFirstChildOfClass("Humanoid") then
+						HasModelAncestor = true
+						break
+					end
+					Parent = Parent.Parent
+				end
+				if not HasModelAncestor then
+					Seen[Object] = true
+					table.insert(Found, Object)
+				end
+			end
+		end
+		return Found
+	end
+
+	local function EquipSelectedAccessory()
+		if not SelectedAccessory then
+			ShowToast("Select a hair accessory first", Theme.Warn)
+			return
+		end
+		task.spawn(function()
+			ShowToast("Loading " .. SelectedAccessory.Name .. "...")
+			local Ok, Objects = pcall(function()
+				return game:GetObjects("rbxassetid://" .. tostring(SelectedAccessory.Id))
+			end)
+			if not Ok or type(Objects) ~= "table" then
+				ShowToast("That accessory could not be loaded", Theme.Bad)
+				return
+			end
+			local SourceAccessory
+			for _, Object in ipairs(Objects) do
+				if Object:IsA("Accessory") then
+					SourceAccessory = Object
+					break
+				end
+				SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
+				if SourceAccessory then
+					break
+				end
+			end
+			if not SourceAccessory then
+				for _, Object in ipairs(Objects) do Object:Destroy() end
+				ShowToast("Catalog item was not an accessory", Theme.Bad)
+				return
+			end
+
+			local Applied = 0
+			for _, NPC in ipairs(GetEligibleNPCs()) do
+				local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+				if Humanoid then
+					for _, Existing in ipairs(NPC:GetChildren()) do
+						if Existing:IsA("Accessory") and Existing:GetAttribute("FrostedCatalogAccessory") then
+							Existing:Destroy()
+						end
+					end
+					local Clone = SourceAccessory:Clone()
+					Clone:SetAttribute("FrostedCatalogAccessory", true)
+					Clone:SetAttribute("FrostedCatalogAssetId", SelectedAccessory.Id)
+					local Added = pcall(function()
+						Humanoid:AddAccessory(Clone)
+					end)
+					if Added and Clone.Parent == NPC then
+						Applied += 1
+					else
+						Clone:Destroy()
+					end
+				end
+			end
+			for _, Object in ipairs(Objects) do Object:Destroy() end
+			ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", SelectedAccessory.Name, Applied),
+				Applied > 0 and Theme.Good or Theme.Warn)
+		end)
+	end
+
+	Track(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		CurrentPage = 1
+		RenderAccessories()
+	end))
+	Track(Previous.MouseButton1Click:Connect(function()
+		CurrentPage = math.max(1, CurrentPage - 1)
+		RenderAccessories()
+	end))
+	Track(Next.MouseButton1Click:Connect(function()
+		CurrentPage += 1
+		RenderAccessories()
+	end))
+	Track(EquipButton.MouseButton1Click:Connect(EquipSelectedAccessory))
+	local Refresh = MakeButton(AccessoriesPage, "Refresh", UDim2.new(0.5, -42, 0, 312), UDim2.fromOffset(84, 32), false)
+	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
+	task.spawn(FetchHairCatalog)
+end
+
 
 -- Frost effects: falling snow + shimmering primary buttons
 do
