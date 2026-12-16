@@ -6421,22 +6421,33 @@ do
 	local CategoryBar = Create("ScrollingFrame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0), Parent = AccessoriesPage})
 	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
 	local Grid = Create("Frame", {
-		Size = UDim2.new(1, -24, 0, 202), Position = UDim2.fromOffset(12, 82),
+		Size = UDim2.new(0.64, -18, 0, 202), Position = UDim2.fromOffset(12, 82),
 		BackgroundTransparency = 1, Parent = AccessoriesPage,
 	}, { Create("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 94), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local PreviewPanel = Create("Frame", { Size = UDim2.new(0.36, -6, 0, 202), Position = UDim2.new(0.64, 0, 0, 82), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = AccessoriesPage }, { Corner(10) })
+	local PreviewTitle = Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, Text = "LIVE NPC PREVIEW", TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Center, Parent = PreviewPanel })
+	local PreviewViewport = Create("ViewportFrame", { Size = UDim2.new(1, -12, 1, -34), Position = UDim2.fromOffset(6, 28), BackgroundColor3 = Theme.Background, BorderSizePixel = 0, Ambient = Color3.fromRGB(190, 205, 225), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-1, -1, -1), Parent = PreviewPanel }, { Corner(8) })
 	local Status = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 286), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
-	-- Extended navigation: supports up to 4,027 catalog pages, with direct page jumping.
+	-- Extended navigation: supports up to 12,700 catalog pages, with direct page jumping.
 	local First = MakeButton(AccessoriesPage, "«", UDim2.fromOffset(12, 312), UDim2.fromOffset(38, 32), false)
 	local Previous = MakeButton(AccessoriesPage, "‹", UDim2.fromOffset(54, 312), UDim2.fromOffset(38, 32), false)
 	local PageInput = Input(AccessoriesPage, "Page #", UDim2.fromOffset(96, 312), UDim2.fromOffset(54, 32))
 	local GoPage = MakeButton(AccessoriesPage, "GO", UDim2.fromOffset(154, 312), UDim2.fromOffset(38, 32), true)
 	local Next = MakeButton(AccessoriesPage, "›", UDim2.fromOffset(196, 312), UDim2.fromOffset(38, 32), false)
 	local Last = MakeButton(AccessoriesPage, "»", UDim2.fromOffset(238, 312), UDim2.fromOffset(38, 32), false)
+	local ThemeButton = MakeButton(AccessoriesPage, "THEME: FROST", UDim2.fromOffset(286, 312), UDim2.fromOffset(112, 32), false)
+	local BrowserThemes = {
+		{ Name = "FROST", Card = Color3.fromRGB(19, 28, 43), Hover = Color3.fromRGB(35, 55, 76), Accent = Color3.fromRGB(105, 205, 245), Text = Color3.fromRGB(235, 246, 255) },
+		{ Name = "CRIMSON", Card = Color3.fromRGB(39, 19, 28), Hover = Color3.fromRGB(67, 29, 43), Accent = Color3.fromRGB(255, 100, 125), Text = Color3.fromRGB(255, 238, 242) },
+		{ Name = "EMERALD", Card = Color3.fromRGB(17, 36, 31), Hover = Color3.fromRGB(29, 62, 51), Accent = Color3.fromRGB(100, 230, 175), Text = Color3.fromRGB(232, 255, 245) },
+	}
+	local BrowserThemeIndex, BrowserTheme = 1, nil
+	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "EQUIP ON ELIGIBLE NPCs", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
@@ -6446,6 +6457,8 @@ do
 	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local ActiveCategory = "All"
+	local CatalogCache, CatalogSeenIds = {}, {}
+	local CatalogFetchGeneration = 0
 	local CategoryButtons = {}
 	for _, Name in ipairs({ "All", "Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist", "Eyebrow", "Eyelash", "Layered" }) do
 		local Button = Create("TextButton", {
@@ -6469,21 +6482,23 @@ do
 				table.insert(Filtered, Item)
 			end
 		end
-		local PageCount = math.clamp(math.max(1, math.ceil(#Filtered / 4)), 1, 4027)
+		local PageCount = math.clamp(math.max(1, math.ceil(#Filtered / 4)), 1, 12700)
 		CurrentPage = math.clamp(CurrentPage, 1, PageCount)
 		PageInput.Text = tostring(CurrentPage)
-		Status.Text = string.format("%d cosmetics  •  Page %d / %d  •  Max 4,027 pages", #Filtered, CurrentPage, PageCount)
+		Status.Text = string.format("%d cosmetics  •  Page %d / %d  •  Max 12,700 pages", #Filtered, CurrentPage, PageCount)
+		PreviewPanel.BackgroundColor3 = BrowserTheme.Card
+		PreviewViewport.BackgroundColor3 = BrowserTheme.Hover
+		PreviewTitle.TextColor3 = BrowserTheme.Accent
 		for Index = (CurrentPage - 1) * 4 + 1, math.min(CurrentPage * 4, #Filtered) do
 			local Item = Filtered[Index]
 			local IsSelected = SelectedAccessory and SelectedAccessory.Id == Item.Id
-			local Tile = Create("TextButton", {
-				BackgroundColor3 = IsSelected and Theme.CardHover or Theme.Card, Text = "", AutoButtonColor = false,
-				LayoutOrder = Index, Parent = Grid,
-			}, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or Theme.Ice, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.78 }) })
+			local Tile = Create("TextButton", { BackgroundColor3 = IsSelected and BrowserTheme.Hover or BrowserTheme.Card, BackgroundTransparency = 0.08, Text = "", AutoButtonColor = false, LayoutOrder = Index, Parent = Grid }, { Corner(10), Create("UIStroke", { Color = IsSelected and Theme.Good or BrowserTheme.Accent, Thickness = IsSelected and 2 or 1, Transparency = IsSelected and 0.05 or 0.7 }) })
+			Tile.MouseEnter:Connect(function() Tween(Tile, 0.12, { BackgroundTransparency = 0 }) end)
+			Tile.MouseLeave:Connect(function() Tween(Tile, 0.16, { BackgroundTransparency = 0.08 }) end)
 			Create("ImageLabel", {
 				Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(8, 10),
 				BackgroundColor3 = Theme.CardHover, BackgroundTransparency = 0.15,
-				Image = "rbxthumb://type=Asset&id=" .. tostring(Item.Id) .. "&w=150&h=150",
+				Image = "rbxthumb://type=Asset&id=" .. tostring(Item.Id) .. "&w=420&h=420",
 				ScaleType = Enum.ScaleType.Fit, Parent = Tile,
 			}, { Corner(8) })
 			Create("TextLabel", {
@@ -6491,12 +6506,13 @@ do
 				BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10,
 				TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 				TextYAlignment = Enum.TextYAlignment.Center, Text = Item.Name,
-				TextColor3 = Theme.Text, Parent = Tile,
+				TextColor3 = BrowserTheme.Text, Parent = Tile,
 			})
 			Track(Tile.MouseButton1Click:Connect(function()
 				SelectedAccessory = Item
 				SelectedLabel.Text = "SELECTED  •  " .. Item.Category:upper() .. "  •  " .. Item.Name
 				RenderAccessories()
+				if UpdateLivePreview then task.spawn(UpdateLivePreview) end
 			end))
 		end
 		if #Filtered == 0 then Status.Text = #CatalogItems == 0 and "No catalog items loaded yet" or "No matches — try another search" end
@@ -6538,7 +6554,11 @@ do
 			{ Name = "Layered", AssetType = 72, EnumType = Enum.AvatarAssetType.DressSkirtAccessory },
 		}
 		local LoadedAny, Errors = false, {}
+		CatalogFetchGeneration += 1
+		local ThisFetch = CatalogFetchGeneration
 		table.clear(CatalogItems)
+		table.clear(CatalogSeenIds)
+		RenderAccessories()
 
 		local function ReadHttpCatalog(AssetType)
 			local Results, SeenIds = {}, {}
@@ -6599,10 +6619,13 @@ do
 			return nil, LastError or "no catalog results returned"
 		end
 		for CategoryIndex, Category in ipairs(Categories) do
-			Status.Text = string.format("Loading %s catalog  •  Category %d/%d  •  This may take a while...", Category.Name, CategoryIndex, #Categories)
+			if ThisFetch ~= CatalogFetchGeneration then return end
+			Status.Text = string.format("Fetching %s  •  %d/%d categories  •  %d loaded", Category.Name, CategoryIndex, #Categories, #CatalogItems)
 			task.wait()
-			local CategoryItems, CategoryError
-			local EngineOk, EngineResult = pcall(function()
+			local CategoryItems, CategoryError = CatalogCache[Category.AssetType], nil
+			local EngineOk, EngineResult
+			if not CategoryItems then
+			EngineOk, EngineResult = pcall(function()
 				local Params = CatalogSearchParams.new()
 				Params.AssetTypes = { Category.EnumType }
 				Params.Limit = 100
@@ -6630,16 +6653,23 @@ do
 				CategoryItems = HttpItems
 				if not CategoryItems then CategoryError = CategoryError .. "; " .. tostring(HttpError) end
 			end
+			if type(CategoryItems) == "table" then CatalogCache[Category.AssetType] = CategoryItems end
+			end
 
 			if type(CategoryItems) == "table" then
 				for _, Item in ipairs(CategoryItems) do
 					local ItemId = tonumber(Item.Id or Item.id)
 					local ItemName = Item.Name or Item.name
-					if ItemId and type(ItemName) == "string" then
+					if ItemId and type(ItemName) == "string" and not CatalogSeenIds[ItemId] then
+						CatalogSeenIds[ItemId] = true
 						table.insert(CatalogItems, { Id = ItemId, Name = ItemName, Category = Category.Name })
 					end
 				end
 				LoadedAny = true
+				if #CatalogItems > 0 then
+					table.sort(CatalogItems, function(A, B) return A.Name:lower() < B.Name:lower() end)
+					RenderAccessories()
+				end
 			else
 				table.insert(Errors, Category.Name .. ": " .. tostring(CategoryError))
 			end
@@ -6693,6 +6723,41 @@ do
 			end
 		end
 		return Found
+	end
+
+	UpdateLivePreview = function()
+		for _, Child in ipairs(PreviewViewport:GetChildren()) do Child:Destroy() end
+		if not SelectedAccessory then PreviewTitle.Text = "LIVE NPC PREVIEW  •  SELECT ITEM" return end
+		local NPC = GetEligibleNPCs()[1]
+		if not NPC then PreviewTitle.Text = "NO ELIGIBLE NPC FOUND" return end
+		local Ok, Objects = pcall(function() return game:GetObjects("rbxassetid://" .. tostring(SelectedAccessory.Id)) end)
+		if not Ok or type(Objects) ~= "table" then PreviewTitle.Text = "PREVIEW UNAVAILABLE" return end
+		local SourceAccessory
+		for _, Object in ipairs(Objects) do
+			if Object:IsA("Accessory") then SourceAccessory = Object break end
+			SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
+			if SourceAccessory then break end
+		end
+		if not SourceAccessory then for _, Object in ipairs(Objects) do Object:Destroy() end PreviewTitle.Text = "NOT AN ACCESSORY" return end
+		local CloneOk, PreviewNPC = pcall(function() NPC.Archivable = true return NPC:Clone() end)
+		if not CloneOk or not PreviewNPC then for _, Object in ipairs(Objects) do Object:Destroy() end PreviewTitle.Text = "NPC CLONE UNAVAILABLE" return end
+		for _, Descendant in ipairs(PreviewNPC:GetDescendants()) do
+			if Descendant:IsA("Script") or Descendant:IsA("LocalScript") then Descendant:Destroy() end
+		end
+		local PreviewHumanoid = PreviewNPC:FindFirstChildOfClass("Humanoid")
+		if PreviewHumanoid then pcall(function() PreviewHumanoid:AddAccessory(SourceAccessory:Clone()) end) end
+		for _, Object in ipairs(Objects) do Object:Destroy() end
+		local World = Instance.new("WorldModel")
+		World.Parent = PreviewViewport
+		PreviewNPC.Parent = World
+		local Camera = Instance.new("Camera")
+		Camera.Parent = PreviewViewport
+		PreviewViewport.CurrentCamera = Camera
+		local BoxCFrame, BoxSize = PreviewNPC:GetBoundingBox()
+		local Focus = BoxCFrame.Position + Vector3.new(0, BoxSize.Y * 0.08, 0)
+		local Distance = math.max(BoxSize.X, BoxSize.Y, BoxSize.Z) * 1.8 + 2
+		Camera.CFrame = CFrame.lookAt(Focus + Vector3.new(Distance * 0.72, BoxSize.Y * 0.12, Distance), Focus)
+		PreviewTitle.Text = "PREVIEW  •  " .. SelectedAccessory.Category:upper()
 	end
 
 	local function EquipSelectedAccessory()
@@ -6834,7 +6899,7 @@ do
 			PageInput.Text = tostring(CurrentPage)
 			return
 		end
-		CurrentPage = math.clamp(math.floor(Requested), 1, 4027)
+		CurrentPage = math.clamp(math.floor(Requested), 1, 12700)
 		RenderAccessories()
 	end
 	Track(First.MouseButton1Click:Connect(function()
@@ -6866,6 +6931,15 @@ do
 		RenderAccessories()
 	end))
 	Track(EquipButton.MouseButton1Click:Connect(EquipSelectedAccessory))
+	Track(ThemeButton.MouseButton1Click:Connect(function()
+		BrowserThemeIndex = BrowserThemeIndex % #BrowserThemes + 1
+		BrowserTheme = BrowserThemes[BrowserThemeIndex]
+		ThemeButton.Text = "THEME: " .. BrowserTheme.Name
+		ThemeButton.BackgroundColor3 = BrowserTheme.Card
+		ThemeButton.TextColor3 = BrowserTheme.Accent
+		RenderAccessories()
+		if UpdateLivePreview then task.spawn(UpdateLivePreview) end
+	end))
 	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.new(0.5, -52, 0, 312), UDim2.fromOffset(104, 32), false)
 	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
 	task.spawn(FetchHairCatalog)
