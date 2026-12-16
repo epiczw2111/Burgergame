@@ -3680,90 +3680,248 @@ do
 
 
 
+	-- FACE PRESET CREATOR: visual picker + three-slot preview
 	local PresetPanel = Create("Frame", {
 		Name = "FacePresetEditor", Size = UDim2.new(1, -24, 1, -24),
-		Position = UDim2.fromOffset(12, 12),
-		BackgroundColor3 = Theme.Panel or Theme.Card,
+		Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Panel or Theme.Card,
 		Visible = true, ZIndex = 20, Parent = FacePresetsPage,
 	}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5 }) })
+
 	Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 8),
-		BackgroundTransparency = 1, Text = "FACE PRESET STUDIO", Font = Enum.Font.GothamBold,
-		TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 6),
+		BackgroundTransparency = 1, Text = "FACE PRESET CREATOR",
+		Font = Enum.Font.GothamBold, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
 	})
-	Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 34),
-		BackgroundTransparency = 1, Text = "Build a face set using Roblox face asset IDs. Use 0 to leave a slot unchanged.",
-		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.SubText,
-		ZIndex = 21, Parent = PresetPanel,
+
+	local CreatorLeft = Create("Frame", {
+		Size = UDim2.new(0, 222, 1, -42), Position = UDim2.fromOffset(10, 38),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = PresetPanel,
 	})
+	local CreatorRight = Create("Frame", {
+		Size = UDim2.new(1, -244, 1, -42), Position = UDim2.new(0, 234, 0, 38),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = PresetPanel,
+	})
+
 	local PresetNameBox = Create("TextBox", {
-		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 60),
-		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Preset name (e.g. My NPC faces)",
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Preset name",
 		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
-		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
-		ZIndex = 21, Parent = PresetPanel,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorLeft,
 	}, { Corner(8) })
+
+	local Draft = { Name = "Mine", Normal = State.FaceId or 8560971,
+		Damaged = State.DamagedFaceId or 7131886, Dead = State.DeadFaceId or 10907551 }
+	local ActiveDraftSlot = "Normal"
 	local DraftFields = {}
-	local function MakePresetField(Slot, Y)
-		Create("TextLabel", {
-			Size = UDim2.fromOffset(92, 30), Position = UDim2.fromOffset(14, Y),
-			BackgroundTransparency = 1, Text = Slot .. " face ID",
-			Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Theme.Text, ZIndex = 21, Parent = PresetPanel,
-		})
-		local Field = Create("TextBox", {
-			Size = UDim2.new(1, -122, 0, 30), Position = UDim2.fromOffset(108, Y),
-			BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Enter asset ID (0 = none)",
-			ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
-			TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText,
-			ZIndex = 21, Parent = PresetPanel,
+	local SlotButtons = {}
+	local PreviewImages = {}
+	local PreviewSerials = { Normal = 0, Damaged = 0, Dead = 0 }
+
+	local SlotRow = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 34),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local function RefreshDraftPreview(Slot)
+		local Image = PreviewImages[Slot]
+		if not Image then return end
+		PreviewSerials[Slot] += 1
+		local Serial = PreviewSerials[Slot]
+		local Id = tonumber(Draft[Slot]) or 0
+		Image.Image = Id > 0 and ("rbxthumb://type=Asset&id=" .. tostring(Id) .. "&w=150&h=150") or ""
+		if Id > 0 then
+			task.spawn(function()
+				local Texture = GetTexture(Id)
+				if Image.Parent and PreviewSerials[Slot] == Serial and Texture then
+					Image.Image = Texture
+				end
+			end)
+		end
+	end
+
+	local function RefreshDraftFields()
+		PresetNameBox.Text = Draft.Name or ""
+		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+			if DraftFields[Slot] then DraftFields[Slot].Text = tostring(Draft[Slot] or 0) end
+			RefreshDraftPreview(Slot)
+		end
+		for Slot, Button in pairs(SlotButtons) do
+			Button.BackgroundColor3 = Slot == ActiveDraftSlot and Theme.Accent1 or Theme.Card
+		end
+	end
+
+	local function SetDraftSlot(Slot, Id)
+		Draft[Slot] = math.max(0, math.floor(tonumber(Id) or 0))
+		if DraftFields[Slot] then DraftFields[Slot].Text = tostring(Draft[Slot]) end
+		RefreshDraftPreview(Slot)
+	end
+
+	for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Button = MakeButton(SlotRow, Slot, UDim2.new(), UDim2.new(1/3, -4, 1, 0), Slot == ActiveDraftSlot)
+		Button.Size = UDim2.new(1/3, -4, 1, 0)
+		Button.Position = UDim2.new()
+		Button.TextSize = 10
+		SlotButtons[Slot] = Button
+		Button.MouseButton1Click:Connect(function()
+			ActiveDraftSlot = Slot
+			RefreshDraftFields()
+		end)
+	end
+
+	local PreviewRow = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 88), Position = UDim2.fromOffset(0, 68),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
+		local Card = Create("Frame", {
+			Size = UDim2.new(1/3, -4, 1, 0), BackgroundColor3 = Theme.Card,
+			ZIndex = 22, Parent = PreviewRow,
 		}, { Corner(8) })
-		DraftFields[Slot] = Field
+		Create("TextLabel", {
+			Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 2),
+			BackgroundTransparency = 1, Text = Slot, Font = Enum.Font.GothamBold,
+			TextSize = 9, TextColor3 = Theme.SubText, ZIndex = 23, Parent = Card,
+		})
+		PreviewImages[Slot] = Create("ImageLabel", {
+			Size = UDim2.fromOffset(56, 56), Position = UDim2.new(0.5, -28, 0, 22),
+			BackgroundColor3 = Color3.fromRGB(245, 205, 48), Image = "",
+			ScaleType = Enum.ScaleType.Fit, ZIndex = 23, Parent = Card,
+		}, { Corner(12) })
 	end
-	MakePresetField("Normal", 98)
-	MakePresetField("Damaged", 136)
-	MakePresetField("Dead", 174)
-	local function ReadDraft()
-		local Draft = { Name = PresetNameBox.Text:match("^%s*(.-)%s*$") }
-		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
-			local Raw = DraftFields[Slot].Text:match("^%s*(.-)%s*$")
-			if Raw == "" then Raw = "0" end
-			local Id = tonumber(Raw)
-			if not Id or Id < 0 or Id % 1 ~= 0 then
-				ShowToast("Enter a valid numeric " .. Slot:lower() .. " face ID", Theme.Warn)
-				return nil
-			end
-			Draft[Slot] = Id
-		end
-		if Draft.Normal == 0 and Draft.Damaged == 0 and Draft.Dead == 0 then
-			ShowToast("Add at least one face ID", Theme.Warn)
-			return nil
-		end
-		return Draft
+
+	Create("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 160),
+		BackgroundTransparency = 1, Text = "Selected slot asset ID",
+		Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Text, ZIndex = 22, Parent = CreatorLeft,
+	})
+	local IdField = Create("TextBox", {
+		Size = UDim2.new(1, -58, 0, 28), Position = UDim2.fromOffset(0, 178),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "0 = empty",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorLeft,
+	}, { Corner(7) })
+	local SetIdButton = MakeButton(CreatorLeft, "Set", UDim2.new(1, -52, 0, 178), UDim2.fromOffset(52, 28), true)
+	SetIdButton.ZIndex = 23
+	local function SyncIdField()
+		IdField.Text = tostring(Draft[ActiveDraftSlot] or 0)
 	end
-	local function FillDraft(Preset)
-		PresetNameBox.Text = Preset.Name or ""
-		for _, Slot in ipairs({ "Normal", "Damaged", "Dead" }) do
-			DraftFields[Slot].Text = tostring(Preset[Slot] or 0)
+	local function CommitIdField()
+		local Raw = IdField.Text:match("^%s*(.-)%s*$")
+		local Id = Raw == "" and 0 or tonumber(Raw)
+		if not Id or Id < 0 or Id % 1 ~= 0 then
+			ShowToast("Enter a valid non-negative face asset ID", Theme.Warn)
+			SyncIdField()
+			return
 		end
+		SetDraftSlot(ActiveDraftSlot, Id)
 	end
-	local FillCurrentButton = MakeButton(PresetPanel, "Use current faces", UDim2.fromOffset(12, 214), UDim2.new(0.5, -18, 0, 32), false)
-	FillCurrentButton.ZIndex = 22
-	local ClearDraftButton = MakeButton(PresetPanel, "Clear fields", UDim2.new(0.5, 6, 0, 214), UDim2.new(0.5, -18, 0, 32), false)
-	ClearDraftButton.ZIndex = 22
-	local PresetSave = MakeButton(PresetPanel, "Save / update preset", UDim2.fromOffset(12, 252), UDim2.new(0.5, -18, 0, 34), true)
-	PresetSave.ZIndex = 22
-	local PresetApplyDraft = MakeButton(PresetPanel, "Apply draft", UDim2.new(0.5, 6, 0, 252), UDim2.new(0.5, -18, 0, 34), false)
-	PresetApplyDraft.ZIndex = 22
+	SetIdButton.MouseButton1Click:Connect(CommitIdField)
+	IdField.FocusLost:Connect(CommitIdField)
+
+	local ActionRow1 = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 212),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	})
+	local UseCurrent = MakeButton(ActionRow1, "Use current", UDim2.fromOffset(0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	local ClearSlot = MakeButton(ActionRow1, "Clear slot", UDim2.new(0.5, 3, 0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	UseCurrent.TextSize, ClearSlot.TextSize = 10, 10
+	local ActionRow2 = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 246),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = CreatorLeft,
+	})
+	local SavePreset = MakeButton(ActionRow2, "Save preset", UDim2.fromOffset(0, 0), UDim2.new(0.5, -3, 1, 0), true)
+	local ApplyDraft = MakeButton(ActionRow2, "Apply draft", UDim2.new(0.5, 3, 0, 0), UDim2.new(0.5, -3, 1, 0), false)
+	SavePreset.TextSize, ApplyDraft.TextSize = 10, 10
+
+	local SavedLabel = Create("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 281),
+		BackgroundTransparency = 1, Text = "SAVED FACE PRESETS",
+		Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.SubText, ZIndex = 22, Parent = CreatorLeft,
+	})
 	local PresetList = Create("ScrollingFrame", {
-		Size = UDim2.new(1, -24, 1, -302), Position = UDim2.fromOffset(12, 294),
-		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
-		ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 0),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 21, Parent = PresetPanel,
-	}, { Corner(9), Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		Size = UDim2.new(1, 0, 1, -305), Position = UDim2.fromOffset(0, 301),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 4,
+		CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 22, Parent = CreatorLeft,
+	}, { Corner(8), Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local FaceSearch = Create("TextBox", {
+		Size = UDim2.new(1, 0, 0, 29), Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Search faces by name...",
+		ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 11,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, ZIndex = 22,
+		Parent = CreatorRight,
+	}, { Corner(8) })
+	local FacePickerGrid = Create("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -35), Position = UDim2.fromOffset(0, 35),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 4,
+		CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 22, Parent = CreatorRight,
+	}, { Corner(8), Create("UIGridLayout", {
+		CellSize = UDim2.fromOffset(78, 88), CellPadding = UDim2.fromOffset(5, 5),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}) })
+
+	local function RebuildCreatorFaces()
+		for _, Child in ipairs(FacePickerGrid:GetChildren()) do
+			if Child:IsA("GuiObject") and not Child:IsA("UIGridLayout") then Child:Destroy() end
+		end
+		local Query = FaceSearch.Text:lower()
+		local Count = 0
+		for _, Entry in ipairs(Faces) do
+			if Entry.Name:lower():find(Query, 1, true) then
+				Count += 1
+				local Id = tonumber(Entry.Id)
+				local Tile = Create("TextButton", {
+					BackgroundColor3 = (Draft[ActiveDraftSlot] == Id) and Theme.Accent1 or Theme.Panel or Theme.CardHover,
+					Text = "", AutoButtonColor = true, LayoutOrder = Count,
+					ZIndex = 23, Parent = FacePickerGrid,
+				}, { Corner(8), Create("UIStroke", { Color = Draft[ActiveDraftSlot] == Id and Theme.Good or Theme.Ice, Transparency = Draft[ActiveDraftSlot] == Id and 0 or 0.75, Thickness = Draft[ActiveDraftSlot] == Id and 2 or 1 }) })
+				local Thumb = Create("ImageLabel", {
+					Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0.5, -27, 0, 4),
+					BackgroundColor3 = Color3.fromRGB(245, 205, 48), Image = "",
+					ScaleType = Enum.ScaleType.Fit, ZIndex = 24, Parent = Tile,
+				}, { Corner(12) })
+				Create("TextLabel", {
+					Size = UDim2.new(1, -4, 0, 24), Position = UDim2.fromOffset(2, 61),
+					BackgroundTransparency = 1, Text = Entry.Name, Font = Enum.Font.GothamMedium,
+					TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
+					TextColor3 = Theme.Text, ZIndex = 24, Parent = Tile,
+				})
+				Tile.MouseButton1Click:Connect(function()
+					SetDraftSlot(ActiveDraftSlot, Id)
+					SyncIdField()
+					RebuildCreatorFaces()
+				end)
+				task.spawn(function()
+					local Texture = GetTexture(Id)
+					if Thumb.Parent then
+						Thumb.Image = Texture or ("rbxthumb://type=Asset&id=" .. tostring(Id) .. "&w=150&h=150")
+					end
+				end)
+			end
+		end
+		if Count == 0 then
+			Create("TextLabel", {
+				Size = UDim2.new(1, -12, 0, 36), BackgroundTransparency = 1,
+				Text = "No matching faces. Try another search.", Font = Enum.Font.Gotham,
+				TextSize = 11, TextColor3 = Theme.SubText, ZIndex = 24, Parent = FacePickerGrid,
+			})
+		end
+	end
+
+	local function FillDraft(Preset)
+		Draft = { Name = Preset.Name or "", Normal = tonumber(Preset.Normal) or 0,
+			Damaged = tonumber(Preset.Damaged) or 0, Dead = tonumber(Preset.Dead) or 0 }
+		RefreshDraftFields()
+		SyncIdField()
+		RebuildCreatorFaces()
+	end
 
 	local function RebuildFacePresetList()
 		for _, Child in ipairs(PresetList:GetChildren()) do
@@ -3771,79 +3929,78 @@ do
 		end
 		for Index, Preset in ipairs(FacePresets) do
 			local Row = Create("Frame", {
-				Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1,
-				LayoutOrder = Index, ZIndex = 22, Parent = PresetList,
+				Size = UDim2.new(1, -6, 0, 30), BackgroundTransparency = 1,
+				LayoutOrder = Index, ZIndex = 23, Parent = PresetList,
 			})
-			local Use = Create("TextButton", {
-				Size = UDim2.new(1, -104, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
-				Text = string.format("%s  |  N:%s  D:%s  Dead:%s", Preset.Name,
-					tostring(Preset.Normal or 0), tostring(Preset.Damaged or 0), tostring(Preset.Dead or 0)),
-				Font = Enum.Font.GothamMedium, TextSize = 10,
+			local Load = Create("TextButton", {
+				Size = UDim2.new(1, -56, 1, 0), BackgroundColor3 = Theme.Panel or Theme.CardHover,
+				Text = Preset.Name, Font = Enum.Font.GothamMedium, TextSize = 10,
 				TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = true, ZIndex = 23, Parent = Row,
-			}, { Corner(7) })
-			Use.MouseButton1Click:Connect(function() ApplyFacePreset(Preset) end)
-			local Edit = Create("TextButton", {
-				Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -70, 0, 0),
-				BackgroundColor3 = Theme.Accent1, Text = "Edit", Font = Enum.Font.GothamBold,
-				TextSize = 10, TextColor3 = Color3.new(1, 1, 1), ZIndex = 23, Parent = Row,
-			}, { Corner(7) })
-			Edit.MouseButton1Click:Connect(function()
-				FillDraft(Preset)
-				ShowToast("Editing " .. Preset.Name, Theme.Accent1)
-			end)
+				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
+			Load.MouseButton1Click:Connect(function() FillDraft(Preset) end)
 			local Delete = Create("TextButton", {
-				Size = UDim2.fromOffset(30, 34), Position = UDim2.new(1, -32, 0, 0),
-				BackgroundColor3 = Theme.CardHover, Text = "×", Font = Enum.Font.GothamBold,
-				TextSize = 15, TextColor3 = Theme.Bad, ZIndex = 23, Parent = Row,
-			}, { Corner(7) })
+				Size = UDim2.fromOffset(50, 30), Position = UDim2.new(1, -50, 0, 0),
+				BackgroundColor3 = Theme.CardHover, Text = "Delete", Font = Enum.Font.GothamBold,
+				TextSize = 9, TextColor3 = Theme.Bad, ZIndex = 24, Parent = Row,
+			}, { Corner(6) })
 			Delete.MouseButton1Click:Connect(function()
 				table.remove(FacePresets, Index)
 				SaveFacePresets()
 				RebuildFacePresetList()
+				ShowToast("Preset deleted", Theme.Warn)
 			end)
 		end
 	end
 
-	FillDraft({ Name = "Mine", Normal = State.FaceId or 8560971,
-		Damaged = State.DamagedFaceId or 7131886, Dead = State.DeadFaceId or 10907551 })
-	FillCurrentButton.MouseButton1Click:Connect(function()
-		FillDraft({ Name = PresetNameBox.Text, Normal = State.FaceId or 0,
+	UseCurrent.MouseButton1Click:Connect(function()
+		FillDraft({ Name = Draft.Name, Normal = State.FaceId or 0,
 			Damaged = State.DamagedFaceId or 0, Dead = State.DeadFaceId or 0 })
-		ShowToast("Copied current face slots into the editor", Theme.Good)
+		ShowToast("Copied current face slots", Theme.Good)
 	end)
-	ClearDraftButton.MouseButton1Click:Connect(function()
-		FillDraft({ Name = PresetNameBox.Text, Normal = 0, Damaged = 0, Dead = 0 })
+	ClearSlot.MouseButton1Click:Connect(function()
+		SetDraftSlot(ActiveDraftSlot, 0)
+		SyncIdField()
+		RebuildCreatorFaces()
 	end)
-	PresetSave.MouseButton1Click:Connect(function()
-		local Preset = ReadDraft()
-		if not Preset then return end
-		if Preset.Name == "" then
-			ShowToast("Enter a name for this face preset", Theme.Warn)
+	SavePreset.MouseButton1Click:Connect(function()
+		Draft.Name = PresetNameBox.Text:match("^%s*(.-)%s*$")
+		if Draft.Name == "" then
+			ShowToast("Enter a preset name first", Theme.Warn)
 			return
 		end
-		Preset.Name = Preset.Name:sub(1, 24)
+		Draft.Name = Draft.Name:sub(1, 24)
+		if (Draft.Normal or 0) == 0 and (Draft.Damaged or 0) == 0 and (Draft.Dead or 0) == 0 then
+			ShowToast("Choose at least one face before saving", Theme.Warn)
+			return
+		end
 		local Replaced = false
 		for Index, Existing in ipairs(FacePresets) do
-			if Existing.Name:lower() == Preset.Name:lower() then
-				FacePresets[Index] = Preset
+			if Existing.Name:lower() == Draft.Name:lower() then
+				FacePresets[Index] = { Name = Draft.Name, Normal = Draft.Normal, Damaged = Draft.Damaged, Dead = Draft.Dead }
 				Replaced = true
 				break
 			end
 		end
-		if not Replaced then table.insert(FacePresets, Preset) end
+		if not Replaced then
+			table.insert(FacePresets, { Name = Draft.Name, Normal = Draft.Normal, Damaged = Draft.Damaged, Dead = Draft.Dead })
+		end
 		SaveFacePresets()
 		RebuildFacePresetList()
-		ShowToast((Replaced and "Updated " or "Created ") .. Preset.Name, Theme.Good)
+		ShowToast((Replaced and "Updated " or "Created ") .. Draft.Name, Theme.Good)
 	end)
-	PresetApplyDraft.MouseButton1Click:Connect(function()
-		local Preset = ReadDraft()
-		if Preset then
-			Preset.Name = Preset.Name ~= "" and Preset.Name or "Custom draft"
-			ApplyFacePreset(Preset)
-		end
+	ApplyDraft.MouseButton1Click:Connect(function()
+		local Preset = { Name = PresetNameBox.Text ~= "" and PresetNameBox.Text or "Custom draft",
+			Normal = Draft.Normal or 0, Damaged = Draft.Damaged or 0, Dead = Draft.Dead or 0 }
+		ApplyFacePreset(Preset)
 	end)
+	PresetNameBox:GetPropertyChangedSignal("Text"):Connect(function() Draft.Name = PresetNameBox.Text end)
+	FaceSearch:GetPropertyChangedSignal("Text"):Connect(RebuildCreatorFaces)
+
+	RefreshDraftFields()
+	SyncIdField()
 	RebuildFacePresetList()
+	RebuildCreatorFaces()
 
 	local DurationBox = Create("TextBox", {
 		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
