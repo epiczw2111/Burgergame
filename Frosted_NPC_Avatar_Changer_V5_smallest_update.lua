@@ -4536,7 +4536,30 @@ xpcall(function()
 						table.insert(Parts, { Part = Part, Offset = Handle.CFrame:ToObjectSpace(Part.CFrame) })
 					end
 				end
-				Templates[Id] = { Handle = Handle, Parts = Parts, Grip = Tool and Tool.Grip or CFrame.new() }
+				local Grip = Tool and Tool.Grip or CFrame.new()
+				-- Prefer a real grip attachment when the catalog asset provides one.
+				-- Tool.Grip remains the fallback for classic gear without attachments.
+				local GripAttachment
+				for _, Child in ipairs(Handle:GetDescendants()) do
+					if Child:IsA("Attachment") and Child.Name:lower():find("grip") then
+						if not GripAttachment or Child.Name == "RightGripAttachment"
+							or Child.Name == "GripAttachment" then
+							GripAttachment = Child
+						end
+						if Child.Name == "RightGripAttachment" then
+							break
+						end
+					end
+				end
+				if GripAttachment then
+					Grip = Handle.CFrame:ToObjectSpace(GripAttachment.WorldCFrame)
+				end
+				Templates[Id] = {
+					Handle = Handle,
+					Parts = Parts,
+					Grip = Grip,
+					GripSource = GripAttachment and "attachment" or (Tool and "tool" or "default"),
+				}
 				return Templates[Id]
 			end
 		end
@@ -4636,17 +4659,32 @@ xpcall(function()
 	-- its Handle (Weld / Motor6D: Part0.CFrame * C0 == Part1.CFrame * C1). Unlike the
 	-- standard hand frame, this also matches NPCs that hold tools with custom grips.
 	local function OriginalHold(NPC, Handle)
+		-- 1) Read the actual arm-to-handle joint. This captures custom NPC grips.
 		for _, Joint in ipairs(NPC:GetDescendants()) do
 			if Joint:IsA("JointInstance") then
 				local A, B = Joint.Part0, Joint.Part1
 				if B == Handle and IsArm(A) then
-					return Handle.CFrame * Joint.C1
+					return Handle.CFrame * Joint.C1, "joint"
 				elseif A == Handle and IsArm(B) then
-					return Handle.CFrame * Joint.C0
+					return Handle.CFrame * Joint.C0, "joint"
 				end
 			end
 		end
-		return nil
+
+		-- 2) Match named grip attachments on the hand and old Handle.
+		local Arm = HoldingArm(NPC, Handle)
+		if Arm then
+			local Candidates = { "RightGripAttachment", "LeftGripAttachment", "GripAttachment" }
+			for _, Name in ipairs(Candidates) do
+				local HandlePoint = Handle:FindFirstChild(Name, true)
+				local HandPoint = Arm:FindFirstChild(Name, true)
+				if HandlePoint and HandlePoint:IsA("Attachment")
+					and HandPoint and HandPoint:IsA("Attachment") then
+					return HandPoint.WorldCFrame, "attachment"
+				end
+			end
+		end
+		return nil, "fallback"
 	end
 
 	-- where Roblox puts the grip when a tool is equipped normally
@@ -4705,8 +4743,15 @@ xpcall(function()
 				local Hold = OriginalHold(NPC, Handle)
 				if not Hold then
 					local Arm = HoldingArm(NPC, Handle)
-					Hold = Arm and HandFrame(Arm)
-						or Handle.CFrame * GripAt(Tool and Tool.Grip or CFrame.new(), NPCScale)
+					-- Classic Tools expose their grip through Tool.Grip. Use it before
+					-- the generic hand-frame estimate when no joint/attachment was found.
+					if Tool then
+						Hold = Handle.CFrame * GripAt(Tool.Grip, NPCScale)
+					elseif Arm then
+						Hold = HandFrame(Arm)
+					else
+						Hold = Handle.CFrame
+					end
 				end
 				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
 			end
