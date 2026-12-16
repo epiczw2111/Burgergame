@@ -6439,7 +6439,6 @@ do
 	local SearchBox = Input(AccessoriesPage, "Search cosmetic items...", UDim2.fromOffset(12, 6), UDim2.new(1, -68, 0, 34))
 	local PresetsButton = MakeButton(AccessoriesPage, "P", UDim2.new(1, -48, 0, 6), UDim2.fromOffset(36, 34), true)
 	PresetsButton.Name = "AccessoryPresetsButton"
-	PresetsButton.ToolTip = "Open accessory presets"
 	local CategoryBar = Create("ScrollingFrame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0), Parent = AccessoriesPage})
 	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
 	local Grid = Create("Frame", {
