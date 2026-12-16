@@ -4813,6 +4813,21 @@ xpcall(function()
 		return Value.Rotation + Value.Position * Scale
 	end
 
+	-- Compare the replacement's grip-relative up direction with the original gear.
+	-- If the catalog model is strongly upside-down relative to the original held pose,
+	-- rotate it around the grip's local X axis while keeping the grip point aligned.
+	local function CorrectGearFacing(Hold, OriginalHandle, Template)
+		if not Hold or not OriginalHandle or not Template or not Template.Grip then
+			return Hold, false
+		end
+		local OriginalUp = Hold:VectorToObjectSpace(OriginalHandle.CFrame.UpVector)
+		local ReplacementUp = Template.Grip:VectorToObjectSpace(Vector3.yAxis)
+		if OriginalUp:Dot(ReplacementUp) < -0.5 then
+			return Hold * CFrame.Angles(math.pi, 0, 0), true
+		end
+		return Hold, false
+	end
+
 	-- Estimate the complete catalog gear bounds before touching the ally's current tool.
 	local function TemplateBounds(Template, Scale)
 		local Min = Vector3.new(math.huge, math.huge, math.huge)
@@ -4950,6 +4965,7 @@ xpcall(function()
 						Hold = Handle.CFrame
 					end
 				end
+				Hold = CorrectGearFacing(Hold, Handle, Template)
 				Target = Hold * GripAt(Template.Grip, Scale):Inverse()
 			end
 
@@ -5256,8 +5272,10 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
-	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Latest",
-		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 1)
+	ChangelogEntry("Tool Changer • Automatic Facing Correction", "Latest",
+		"• Detects when replacement gear's up direction is strongly opposite to the original held gear.\n• Rotates only the replacement around its grip point to correct an upside-down pose.\n• Leaves gear orientation unchanged when the original pose does not clearly indicate an upward-facing direction.", 1)
+	ChangelogEntry("Tool Changer • Nanobot Watchdog", "Previous",
+		"• Scans ally gear every 1.5 seconds.\n• Repairs detected replacement, weld, alignment, and arm-fit faults automatically.\n• Leaves healthy gear untouched and stays idle when no errors are found.\n• Prevents overlapping repair attempts per NPC.\n• Uses CoreGui notifications for repair results.", 2)
 	ChangelogEntry("Tool Changer • Fit Assessment", "Previous",
 		"• Checks replacement gear bounds against the ally's holding arm before swapping.\n• Rechecks arm fit during watchdog scans.\n• Keeps the original gear when the preflight fit check rejects a replacement.", 2)
 	ChangelogEntry("Name Tags & Avatar Changer", "Previous",
