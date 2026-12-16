@@ -1809,6 +1809,7 @@ local PresetsPage = MakePage("PresetsPage")
 local UserPresetsPage = MakePage("UserPresetsPage")
 local HandlesPage = MakePage("HandlesPage")
 local ChangelogPage = MakePage("ChangelogPage")
+local FeedbackPage = MakePage("FeedbackPage")
 Body.Visible = true
 
 local CurrentTab = "Home"
@@ -1817,7 +1818,7 @@ local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
-	Changelog = ChangelogPage,
+	Changelog = ChangelogPage, Feedback = FeedbackPage,
 }
 local SwitchTab
 
@@ -1842,9 +1843,9 @@ do
 		{ "Home", "Home" }, { "Presets", "Presets" }, { "UserPresets", "User Presets" },
 		{ "Faces", "Faces" }, { "Saved", "Saved" }, { "Gear", "Tool Changer" },
 		{ "Handles", "Handles" }, { "Size", "Size" }, { "Effects", "Effects" },
-		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" },
+		{ "Tags", "Name Tags" }, { "Settings", "Settings" }, { "Changelog", "Changelog" }, { "Feedback", "Send Feedback" },
 	}
-	local Buttons, PerPage, X = {}, 6, 4
+	local Buttons, PerPage, X = {}, 7, 4
 
 	for Index, Item in ipairs(Items) do
 		local Width = math.ceil(TextWidth(Item[2])) + 28
@@ -5537,6 +5538,116 @@ xpcall(function()
 		"• Checks replacement gear bounds against the ally's holding arm before swapping.\n• Rechecks arm fit during watchdog scans.\n• Keeps the original gear when the preflight fit check rejects a replacement.", 2)
 	ChangelogEntry("Name Tags & Avatar Changer", "Previous",
 		"• Reattaches name tags when NPC heads are replaced and adjusts their height when head size changes.\n• Adds retry handling for incomplete NPC spawns and cancels stale appearance requests.", 3)
+
+	-- PERSONAL FEEDBACK COMPOSER
+	-- This prepares a message for the user to copy into ChatGPT; it does not
+	-- transmit anything automatically or expose a webhook / external endpoint.
+	Title(FeedbackPage, "SEND FEEDBACK", "Write what happened, prepare a clear message, then paste it into your ChatGPT conversation.")
+	local FeedbackInput = Create("TextBox", {
+		Name = "FeedbackInput",
+		Size = UDim2.new(1, -24, 0, 112),
+		Position = UDim2.fromOffset(12, 64),
+		BackgroundColor3 = Theme.Card,
+		Text = "",
+		PlaceholderText = "Describe the issue, suggestion, or change you want...",
+		PlaceholderColor3 = Theme.Muted,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		TextColor3 = Theme.Text,
+		Parent = FeedbackPage,
+	}, {
+		Corner(10),
+		Create("UIPadding", {
+			PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+		}),
+	})
+	local FormalFeedback = true
+	local FormalToggle = MakeToggle("Formal message (clear, polite format)", 184, true, function(Value)
+		FormalFeedback = Value
+	end, FeedbackPage)
+	local PrepareFeedback = MakeButton(FeedbackPage, "Prepare Feedback", UDim2.fromOffset(12, 226), UDim2.new(1, -24, 0, 36), true)
+	local FeedbackOutput = Create("TextBox", {
+		Name = "PreparedFeedback",
+		Size = UDim2.new(1, -24, 0, 126),
+		Position = UDim2.fromOffset(12, 270),
+		BackgroundColor3 = Theme.Card,
+		Text = "",
+		PlaceholderText = "Your prepared feedback will appear here.",
+		PlaceholderColor3 = Theme.Muted,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextEditable = false,
+		Font = Enum.Font.Gotham,
+		TextSize = 11,
+		TextColor3 = Theme.Text,
+		Parent = FeedbackPage,
+	}, {
+		Corner(10),
+		Create("UIPadding", {
+			PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+		}),
+	})
+	local CopyFeedback = MakeButton(FeedbackPage, "Copy Message", UDim2.fromOffset(12, 406), UDim2.new(1, -24, 0, 34), false)
+	local FeedbackHint = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 28),
+		Position = UDim2.fromOffset(12, 444),
+		BackgroundTransparency = 1,
+		Text = "Personal tool • Nothing is sent automatically. Paste the prepared message into ChatGPT.",
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.SubText,
+		Parent = FeedbackPage,
+	})
+	PrepareFeedback.MouseButton1Click:Connect(function()
+		local Message = FeedbackInput.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if Message == "" then
+			ShowToast("Write your feedback first", Theme.Warn)
+			return
+		end
+		if FormalFeedback then
+			FeedbackOutput.Text = "Hello ChatGPT,\n\nI would like to provide feedback regarding the Frosted NPC Avatar Changer.\n\nFeedback:\n" .. Message .. "\n\nPlease review the details above and help identify an appropriate solution. Thank you."
+		else
+			FeedbackOutput.Text = Message
+		end
+		ShowToast(FormalFeedback and "Formal feedback prepared" or "Feedback prepared", Theme.Good)
+	end)
+	CopyFeedback.MouseButton1Click:Connect(function()
+		if FeedbackOutput.Text == "" then
+			ShowToast("Prepare your feedback first", Theme.Warn)
+			return
+		end
+		local Copied = false
+		local Ok = pcall(function()
+			if type(setclipboard) == "function" then
+				setclipboard(FeedbackOutput.Text)
+				Copied = true
+			elseif type(toclipboard) == "function" then
+				toclipboard(FeedbackOutput.Text)
+				Copied = true
+			end
+		end)
+		if Ok and Copied then
+			ShowToast("Feedback copied • paste it into ChatGPT", Theme.Good)
+		else
+			FeedbackOutput:CaptureFocus()
+			FeedbackOutput.CursorPosition = #FeedbackOutput.Text + 1
+			FeedbackOutput.SelectionStart = 1
+			ShowToast("Select the prepared text and copy it manually", Theme.Warn, 5)
+		end
+	end)
+
 
 	local GearPage = TabPages.Gear
 	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
