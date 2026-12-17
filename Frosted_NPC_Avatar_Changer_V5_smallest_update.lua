@@ -6346,29 +6346,43 @@ xpcall(function()
 			return ClothingTemplateCache[CacheKey]
 		end
 
-		-- Marketplace catalog IDs identify clothing models, not the texture image.
-		-- Read the classic clothing XML through Roblox Asset Delivery and extract
-		-- the ShirtTemplate/PantsTemplate image ID without server-only InsertService.
-		local AssetUrl = "https://assetdelivery.roblox.com/v1/asset?id=" .. tostring(math.floor(CatalogId))
-		local Xml = game:HttpGet(AssetUrl)
-		if type(Xml) ~= "string" or #Xml == 0 then
-			error("Roblox returned no asset data for catalog ID " .. tostring(CatalogId))
+		-- Load the catalog clothing asset through Roblox's asset loader.
+		-- This avoids the Asset Delivery HTTP endpoint, which returned 401
+		-- in the user's client/executor environment.
+		local Loaded
+		local Ok, Result = pcall(function()
+			return game:GetObjects("rbxassetid://" .. tostring(math.floor(CatalogId)))
+		end)
+		if not Ok or type(Result) ~= "table" then
+			error("Roblox could not load catalog asset " .. tostring(CatalogId) .. " with GetObjects: " .. tostring(Result))
+		end
+		Loaded = Result
+
+		local TemplateId
+		for _, Root in ipairs(Loaded) do
+			local ClothingObject
+			if Root:IsA(ClassName) then
+				ClothingObject = Root
+			else
+				ClothingObject = Root:FindFirstChildWhichIsA(ClassName, true)
+			end
+			if ClothingObject then
+				TemplateId = tostring(ClothingObject[PropertyName]):match("%d+")
+				if TemplateId then break end
+			end
 		end
 
-		local PropertyBlock = Xml:match('<Content name="' .. PropertyName .. '".-</Content>')
-		local TemplateId = PropertyBlock and PropertyBlock:match("id=(%d+)")
-		if not TemplateId then
-			-- Fallback for XML variants that use a different Content tag layout.
-			TemplateId = Xml:match("<url>[^<]-[?&]id=(%d+)</url>")
+		for _, Root in ipairs(Loaded) do
+			pcall(function() Root:Destroy() end)
 		end
+
 		if not TemplateId then
-			error("Could not find " .. PropertyName .. " texture ID in catalog asset " .. tostring(CatalogId))
+			error("Catalog asset " .. tostring(CatalogId) .. " loaded, but contained no classic " .. ClassName .. " template")
 		end
 
 		ClothingTemplateCache[CacheKey] = TemplateId
 		return TemplateId
 	end
-
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then
 			return false, "NPC is not in FriendlyFolder"
@@ -6417,12 +6431,12 @@ xpcall(function()
 		ClothingApplyTokens[NPC] = Token
 		task.spawn(function()
 			local LastError = "Unknown clothing error"
-			for Attempt = 1, 4 do
+			for Attempt = 1, 2 do
 				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return end
 				local Applied, ApplyError = ApplyAutoClothing(NPC)
 				if Applied then return end
 				LastError = tostring(ApplyError or LastError)
-				if Attempt < 4 then task.wait(1.25) end
+				if Attempt < 2 then task.wait(1.25) end
 			end
 			if ClothingApplyTokens[NPC] == Token and NPC.Parent == FriendlyFolder then
 				ShowToast("Clothing failed: " .. LastError:sub(1, 90), Theme.Bad)
