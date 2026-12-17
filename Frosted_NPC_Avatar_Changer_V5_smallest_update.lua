@@ -7643,13 +7643,15 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						local Clone = SourceAccessory:Clone()
 						PartialClone = Clone
-						-- Use the Avatar Changer's shared accessory scaler, based on
-						-- this NPC's actual current scale relative to its saved base scale.
-						BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
-						local AccessoryScale = math.clamp(NPC:GetScale() / BaseScale[NPC], 0.25, 6)
+						-- Reuse the Avatar Changer's scaler and recover the true base scale
+						-- from the NPC attribute if this NPC was resized before this session.
+						local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
+						BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
+						pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
+						local CurrentScale = NPC:GetScale()
+						local AccessoryScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.25, 6)
 						if not ScaleCatalogAccessory(Clone, AccessoryScale) then
-							Clone:Destroy()
-							return
+							error("Avatar Changer accessory scaling failed")
 						end
 						Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
 						Clone:SetAttribute("FrostedCatalogAccessory", true)
