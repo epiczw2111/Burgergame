@@ -1126,6 +1126,25 @@ local function RemoveAccessoryJoints(Handle)
 	end
 end
 
+-- Accessory fitting is based on MEASURED geometry, not on an assumed model scale.
+-- Geometry() returns the size the accessory actually renders at: the SpecialMesh scale for
+-- file meshes (their part Size is ignored when rendering), Size x Scale for primitive meshes,
+-- and Size for MeshParts. It is recorded while the accessory is still unscaled
+-- ("FrostedNaturalGeom") so the current scale can always be re-measured later.
+local AccessoryFit = {}
+function AccessoryFit.Geometry(Accessory)
+	local Handle = Accessory:FindFirstChild("Handle")
+	if not (Handle and Handle:IsA("BasePart")) then return nil end
+	local Mesh = Handle:FindFirstChildWhichIsA("DataModelMesh")
+	if Mesh and Mesh:IsA("SpecialMesh") and Mesh.MeshType == Enum.MeshType.FileMesh then
+		return Mesh.Scale
+	elseif Mesh then
+		local Size, Scale = Handle.Size, Mesh.Scale
+		return Vector3.new(Size.X * Scale.X, Size.Y * Scale.Y, Size.Z * Scale.Z)
+	end
+	return Handle.Size
+end
+
 local function ApplyAccessories(NPC, Appearance, NPCScale)
 	for _, Object in ipairs(NPC:GetChildren()) do
 		if Object:IsA("Accessory") then
@@ -1169,6 +1188,14 @@ local function ApplyAccessories(NPC, Appearance, NPCScale)
 		if not TargetAttachment then
 			Accessory:Destroy()
 			continue
+		end
+
+		-- Record the unscaled geometry first so later size changes can be measured against it.
+		local Natural = AccessoryFit.Geometry(Accessory)
+		if Natural then
+			Accessory:SetAttribute("FrostedNaturalGeom", Natural)
+			Accessory:SetAttribute("FrostedWatchdogAccessory", true)
+			Accessory:SetAttribute("FrostedAccessoryScale", NPCScale)
 		end
 
 		for _, Descendant in ipairs(Accessory:GetDescendants()) do
@@ -5060,20 +5087,83 @@ xpcall(function()
 		return Ok
 	end
 
+	-- Where the NPC's body really is, per accessory: the body part the accessory's Handle
+	-- attachment lands on. Roblox R15 parts carry an OriginalSize value, so Size / OriginalSize
+	-- is that part's true proportion (model scale x body scales). Without it, fall back to the
+	-- model scale. Returns the factor and where it came from, for diagnostics.
+	function AccessoryFit.TargetScale(NPC, Accessory)
+		local Handle = Accessory:FindFirstChild("Handle")
+		local HandleAttachment = Handle and Handle:FindFirstChildWhichIsA("Attachment")
+		local Body
+		if HandleAttachment then
+			for _, Candidate in ipairs(NPC:GetDescendants()) do
+				if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
+					and Candidate.Parent:IsA("BasePart")
+					and not Candidate:IsDescendantOf(Accessory)
+					and not Candidate.Parent:FindFirstAncestorWhichIsA("Accessory") then
+					Body = Candidate.Parent
+					break
+				end
+			end
+		end
+		if Body then
+			local Original = Body:FindFirstChild("OriginalSize")
+			if Original and Original:IsA("Vector3Value") then
+				local O, S = Original.Value, Body.Size
+				if O.X > 0 and O.Y > 0 and O.Z > 0 then
+					local Factor = ((S.X / O.X) * (S.Y / O.Y) * (S.Z / O.Z)) ^ (1 / 3)
+					return math.clamp(Factor, 0.05, 20), "body part " .. Body.Name .. " Size/OriginalSize"
+				end
+			end
+		end
+		return math.clamp(NPC:GetScale(), 0.05, 20), "model scale (no OriginalSize on the attach part)"
+	end
+
+	-- Measure first, then correct only the difference, then verify. Accessories that were not
+	-- recorded as unscaled (native game accessories) are never touched.
+	function AccessoryFit.Fit(NPC, Accessory)
+		local Natural = Accessory:GetAttribute("FrostedNaturalGeom")
+		local Now = AccessoryFit.Geometry(Accessory)
+		if typeof(Natural) ~= "Vector3" or not Now then
+			return false, "no recorded natural geometry (not a managed accessory)"
+		end
+		if Natural.X == 0 or Natural.Y == 0 or Natural.Z == 0 then
+			return false, "degenerate natural geometry"
+		end
+		local Current = math.abs((Now.X / Natural.X) * (Now.Y / Natural.Y) * (Now.Z / Natural.Z)) ^ (1 / 3)
+		if Current <= 0 then return false, "accessory measures as zero size" end
+		local Target, Source = AccessoryFit.TargetScale(NPC, Accessory)
+		local Factor = Target / Current
+		if math.abs(Factor - 1) <= 0.01 then
+			Accessory:SetAttribute("FrostedAccessoryScale", Target)
+			return true, "already fits"
+		end
+		if not ScaleCatalogAccessory(Accessory, Factor) then
+			return false, "scaling errored"
+		end
+		local After = AccessoryFit.Geometry(Accessory)
+		local Measured = After and math.abs((After.X / Natural.X) * (After.Y / Natural.Y) * (After.Z / Natural.Z)) ^ (1 / 3) or 0
+		Accessory:SetAttribute("FrostedAccessoryScale", Target)
+		if math.abs(Measured / Target - 1) > 0.05 then
+			warn(string.format("[Frosted NPC Avatar Changer] %s on %s: measured scale %.3f, wanted %.3f (%s)",
+				Accessory.Name, NPC.Name, Measured, Target, Source))
+			return false, "scale did not verify"
+		end
+		return true, string.format("scaled x%.3f (measured %.3f -> %.3f, from %s)", Factor, Current, Measured, Source)
+	end
+
 	local function ResizeNPC(NPC)
 		Snapshot(NPC)
 		BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
 		pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
 		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
-		-- Match accessories to the NPC's actual resulting model scale, not just
-		-- the GUI multiplier (the NPC may already have a non-default base scale).
-		local TargetAccessoryScale = math.clamp(NPC:GetScale(), 0.25, 6)
+		-- Model:ScaleTo may or may not have already scaled accessories, so do not assume:
+		-- measure each managed accessory and correct only the remaining difference.
 		for _, Accessory in ipairs(NPC:GetChildren()) do
 			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedWatchdogAccessory") then
-				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
-				local Ratio = TargetAccessoryScale / math.max(PreviousScale, 0.001)
-				if math.abs(Ratio - 1) > 0.001 and ScaleCatalogAccessory(Accessory, Ratio) then
-					Accessory:SetAttribute("FrostedAccessoryScale", TargetAccessoryScale)
+				local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
+				if not Fitted then
+					warn("[Frosted NPC Avatar Changer] Accessory fit failed for " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. tostring(Info))
 				end
 			end
 		end
@@ -7783,7 +7873,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						local Clone = SourceAccessory:Clone()
 						PartialClone = Clone
-						-- The NPC ChildAdded watchdog applies the correct scale after parenting.
+						-- The NPC ChildAdded watchdog fits the accessory after parenting. The clone is
+						-- pristine here, so its geometry is the reference "natural" size.
+						Clone:SetAttribute("FrostedNaturalGeom", AccessoryFit.Geometry(Clone))
 						Clone:SetAttribute("FrostedAccessoryScale", 1)
 						Clone:SetAttribute("FrostedWatchdogAccessory", true)
 						Clone:SetAttribute("FrostedCatalogAccessory", true)
@@ -7931,27 +8023,17 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					end
 					task.wait(0.15)
 					if not Accessory.Parent or Accessory.Parent ~= NPC then return end
-					if not Accessory:GetAttribute("FrostedWatchdogAccessory") then
-						Accessory:SetAttribute("FrostedWatchdogAccessory", true)
-						Accessory:SetAttribute("FrostedAccessoryScale", 1)
-					end
-					-- Use the same multiplier that ResizeNPC applies to the model.
-					-- The saved base scale keeps naturally large/small rigs consistent.
-					local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
-					BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
-					pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
-					-- Inspect the NPC model's current scale after it has finished resizing.
-					-- This also handles allies that were already oversized before the
-					-- accessory watchdog was attached.
-					local TargetScale = math.clamp(NPC:GetScale(), 0.25, 6)
-					local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
-					local Ratio = TargetScale / math.max(PreviousScale, 0.001)
-					if math.abs(Ratio - 1) > 0.001 then
-						if ScaleCatalogAccessory(Accessory, Ratio) then
-							Accessory:SetAttribute("FrostedAccessoryScale", TargetScale)
-						else
-							warn("[Frosted NPC Avatar Changer] Could not scale accessory: " .. Accessory.Name)
-						end
+					-- Only accessories recorded as unscaled are fitted; native accessories that the
+					-- game dressed the NPC with already match its body and must not be rescaled.
+					if typeof(Accessory:GetAttribute("FrostedNaturalGeom")) ~= "Vector3" then return end
+					local BaseOk = pcall(function()
+						BaseScale[NPC] = BaseScale[NPC] or tonumber(NPC:GetAttribute("FrostedBaseScale")) or NPC:GetScale()
+						NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC])
+					end)
+					if not BaseOk then warn("[Frosted NPC Avatar Changer] Could not record base scale for " .. NPC.Name) end
+					local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
+					if not Fitted then
+						warn("[Frosted NPC Avatar Changer] Accessory fit failed for " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. tostring(Info))
 					end
 				end, SafeTraceback)
 				AccessoryScalePending[Accessory] = nil
