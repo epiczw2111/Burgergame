@@ -5039,9 +5039,9 @@ xpcall(function()
 		pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
 		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
 		for _, Accessory in ipairs(NPC:GetChildren()) do
-			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
+			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedWatchdogAccessory") then
 				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
-				local Ratio = Features.Scale / PreviousScale
+				local Ratio = Features.Scale / math.max(PreviousScale, 0.001)
 				if math.abs(Ratio - 1) > 0.001 and ScaleCatalogAccessory(Accessory, Ratio) then
 					Accessory:SetAttribute("FrostedAccessoryScale", Features.Scale)
 				end
@@ -7645,14 +7645,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						local Clone = SourceAccessory:Clone()
 						PartialClone = Clone
-						-- Match ResizeNPC: catalog accessories use the same Features.Scale multiplier.
-						local AccessoryScale = math.clamp(Features.Scale, 0.3, 6)
-						if math.abs(AccessoryScale - 1) > 0.001 then
-							if not ScaleCatalogAccessory(Clone, AccessoryScale) then
-								error("Avatar Changer accessory scaling failed")
-							end
-						end
-						Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
+						-- The NPC ChildAdded watchdog applies the correct scale after parenting.
+						Clone:SetAttribute("FrostedAccessoryScale", 1)
+						Clone:SetAttribute("FrostedWatchdogAccessory", true)
 						Clone:SetAttribute("FrostedCatalogAccessory", true)
 						Clone:SetAttribute("FrostedCatalogAssetId", AccessoryToEquip.Id)
 						Clone:SetAttribute("FrostedCatalogCategory", AccessoryToEquip.Category or "Accessory")
@@ -7771,6 +7766,34 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			return
 		end
 		PersistentAccessoryHooks[NPC] = true
+		local function MatchAccessoryToAlly(Accessory)
+			if not Accessory:IsA("Accessory") then return end
+			task.defer(function()
+				if not Accessory.Parent or Accessory.Parent ~= NPC then return end
+				if not Accessory:GetAttribute("FrostedWatchdogAccessory") then
+					Accessory:SetAttribute("FrostedWatchdogAccessory", true)
+					Accessory:SetAttribute("FrostedAccessoryScale", 1)
+				end
+				local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
+				BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
+				pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
+				local CurrentScale = NPC:GetScale()
+				local TargetScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.3, 6)
+				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
+				local Ratio = TargetScale / math.max(PreviousScale, 0.001)
+				if math.abs(Ratio - 1) > 0.001 then
+					if ScaleCatalogAccessory(Accessory, Ratio) then
+						Accessory:SetAttribute("FrostedAccessoryScale", TargetScale)
+					else
+						warn("[Frosted NPC Avatar Changer] Could not scale accessory: " .. Accessory.Name)
+					end
+				end
+			end)
+		end
+		Track(NPC.ChildAdded:Connect(MatchAccessoryToAlly))
+		for _, ExistingAccessory in ipairs(NPC:GetChildren()) do
+			MatchAccessoryToAlly(ExistingAccessory)
+		end
 		Track(NPC.ChildRemoved:Connect(function(Child)
 			if not Child:IsA("Accessory") or not Child:GetAttribute("FrostedCatalogAccessory") then return end
 			local AssetId = tonumber(Child:GetAttribute("FrostedCatalogAssetId"))
