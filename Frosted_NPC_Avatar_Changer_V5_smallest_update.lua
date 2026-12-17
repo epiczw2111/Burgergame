@@ -7117,23 +7117,14 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end
 
 	local function GetEligibleNPCs()
-		local Found, Seen = {}, {}
-		for _, Object in ipairs(NPCFolders:GetDescendants()) do
-			if Object:IsA("Model") and not Seen[Object] and not IsUnderEnemyFolder(Object)
-				and Object:FindFirstChildOfClass("Humanoid") then
-				local HasModelAncestor = false
-				local Parent = Object.Parent
-				while Parent and Parent ~= NPCFolders do
-					if Parent:IsA("Model") and Parent:FindFirstChildOfClass("Humanoid") then
-						HasModelAncestor = true
-						break
-					end
-					Parent = Parent.Parent
-				end
-				if not HasModelAncestor then
-					Seen[Object] = true
-					table.insert(Found, Object)
-				end
+		-- The avatar changer's actual target list is FriendlyFolder. Scanning all
+			-- NPCFolders descendants can incorrectly reject valid allies when the game
+			-- nests their Models under another Humanoid Model.
+		local Found = {}
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and NPC:FindFirstChildOfClass("Humanoid")
+				and not IsUnderEnemyFolder(NPC) then
+				table.insert(Found, NPC)
 			end
 		end
 		return Found
