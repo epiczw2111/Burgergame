@@ -6337,6 +6337,7 @@ xpcall(function()
 
 	local AutoClothingEnabled = false
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
+	local ClothingWatchers = setmetatable({}, { __mode = "k" })
 
 
 	local function ApplyAutoClothing(NPC)
@@ -6381,19 +6382,35 @@ xpcall(function()
 
 	local function QueueAutoClothing(NPC)
 		if not AutoClothingEnabled or not NPC or not NPC:IsA("Model") then return end
+
+		-- Games may add their default outfit after the NPC enters FriendlyFolder.
+		-- Watch for those late Shirt/Pants instances and re-apply our client outfit.
+		if not ClothingWatchers[NPC] then
+			ClothingWatchers[NPC] = NPC.ChildAdded:Connect(function(Child)
+				if (Child:IsA("Shirt") or Child:IsA("Pants"))
+					and Child.Name ~= "FrostedClientShirt"
+					and Child.Name ~= "FrostedClientPants" then
+					task.delay(0.35, function()
+						if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
+							QueueAutoClothing(NPC)
+						end
+					end)
+				end
+			end)
+		end
+
 		local Token = {}
 		ClothingApplyTokens[NPC] = Token
 		task.spawn(function()
-			local LastError = "Unknown clothing error"
-			for Attempt = 1, 2 do
+			-- Reapply in several passes because some games finish dressing NPCs
+			-- after parenting them into FriendlyFolder.
+			for _, Delay in ipairs({0.35, 1.1, 2.4}) do
+				task.wait(Delay)
 				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return end
 				local Applied, ApplyError = ApplyAutoClothing(NPC)
-				if Applied then return end
-				LastError = tostring(ApplyError or LastError)
-				if Attempt < 2 then task.wait(1.25) end
-			end
-			if ClothingApplyTokens[NPC] == Token and NPC.Parent == FriendlyFolder then
-				ShowToast("Clothing failed: " .. LastError:sub(1, 90), Theme.Bad)
+				if not Applied then
+					warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC.Name .. ": " .. tostring(ApplyError))
+				end
 			end
 		end)
 	end
