@@ -6529,10 +6529,31 @@ do
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
-		Text = "Choose an item to preview its name here", TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "SELECT LIST: 0/8  •  click catalog items to add", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
-	local ChangelogButton = MakeButton(AccessoriesPage, "▤  FULL CHANGELOG", UDim2.fromOffset(12, 420), UDim2.fromOffset(156, 30), false)
+	local SelectListButton = MakeButton(AccessoriesPage, "▤  SELECT LIST (0/8)", UDim2.fromOffset(12, 420), UDim2.fromOffset(156, 30), false)
+	local SelectListPanel = Create("Frame", {
+		Name = "AccessorySelectList", Size = UDim2.new(1, -48, 1, -78), Position = UDim2.fromOffset(24, 38),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 35, Parent = AccessoriesPage,
+	}, { Corner(12), Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.3 }) })
+	Create("TextLabel", {
+		Size = UDim2.new(1, -60, 0, 32), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1,
+		Text = "ACCESSORY SELECT LIST  •  MAX 8", Font = Enum.Font.GothamBlack, TextSize = 15,
+		TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 36, Parent = SelectListPanel,
+	})
+	local SelectListClose = MakeButton(SelectListPanel, "✕", UDim2.new(1, -44, 0, 8), UDim2.fromOffset(32, 28), false)
+	SelectListClose.ZIndex = 37
+	local SelectListScroll = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -28, 1, -58), Position = UDim2.fromOffset(14, 48),
+		BackgroundColor3 = Theme.Background, BorderSizePixel = 0, ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 36, Parent = SelectListPanel,
+	}, { Corner(8) })
+	Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = SelectListScroll })
+	Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = SelectListScroll })
+	local RefreshSelectList
+	local ChangelogButton = MakeButton(AccessoriesPage, "▤  FULL CHANGELOG", UDim2.fromOffset(176, 420), UDim2.fromOffset(156, 30), false)
 	local ChangelogPanel = Create("Frame", {
 		Name = "AccessoryChangelog", Size = UDim2.new(1, -48, 1, -70), Position = UDim2.fromOffset(24, 35),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = AccessoriesPage,
@@ -6761,6 +6782,55 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
 	local CatalogFetchGeneration = 0
+	RefreshSelectList = function()
+		for _, Child in ipairs(SelectListScroll:GetChildren()) do
+			if Child:IsA("GuiObject") and not Child:IsA("UIListLayout") and not Child:IsA("UIPadding") then Child:Destroy() end
+		end
+		local Items = {}
+		for _, Item in pairs(SelectedAccessories) do table.insert(Items, Item) end
+		table.sort(Items, function(A, B) return tostring(A.Name):lower() < tostring(B.Name):lower() end)
+		local Count = #Items
+		SelectListButton.Text = "▤  SELECT LIST (" .. Count .. "/8)"
+		SelectedLabel.Text = "SELECT LIST: " .. Count .. "/8  •  click catalog items to add/remove"
+		if Count == 0 then
+			Create("TextLabel", {
+				Size = UDim2.new(1, -8, 0, 38), BackgroundTransparency = 1,
+				Text = "Your selected accessories will appear here. Click catalog tiles to add them.",
+				Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, TextColor3 = Theme.SubText,
+				LayoutOrder = 1, ZIndex = 37, Parent = SelectListScroll,
+			})
+		end
+		for Index, Item in ipairs(Items) do
+			local Row = Create("Frame", {
+				Size = UDim2.new(1, -8, 0, 42), BackgroundColor3 = Theme.Card,
+				BorderSizePixel = 0, LayoutOrder = Index, ZIndex = 37, Parent = SelectListScroll,
+			}, { Corner(8) })
+			Create("TextLabel", {
+				Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(10, 0),
+				BackgroundTransparency = 1, Text = Index .. ".  " .. Item.Name,
+				Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 38, Parent = Row,
+			})
+			local Remove = MakeButton(Row, "✕", UDim2.new(1, -38, 0, 7), UDim2.fromOffset(30, 28), false)
+			Remove.ZIndex = 39
+			Remove.MouseButton1Click:Connect(function()
+				SelectedAccessories[tostring(Item.Id)] = nil
+				if SelectedAccessory and tostring(SelectedAccessory.Id) == tostring(Item.Id) then
+					SelectedAccessory = nil
+					for _, Picked in pairs(SelectedAccessories) do SelectedAccessory = Picked break end
+				end
+				RefreshSelectList()
+				RenderAccessories()
+				if UpdateLivePreview then task.spawn(UpdateLivePreview) end
+			end)
+		end
+	end
+	Track(SelectListButton.MouseButton1Click:Connect(function()
+		RefreshSelectList()
+		SelectListPanel.Visible = true
+	end))
+	Track(SelectListClose.MouseButton1Click:Connect(function() SelectListPanel.Visible = false end)
 	local CategoryButtons = {}
 	for _, Name in ipairs({ "All", "Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist", "Eyebrow", "Eyelash", "Layered" }) do
 		local Button = Create("TextButton", {
@@ -6821,13 +6891,16 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						for _, Picked in pairs(SelectedAccessories) do SelectedAccessory = Picked break end
 					end
 				else
+					local Count = 0
+					for _ in pairs(SelectedAccessories) do Count += 1 end
+					if Count >= 8 then
+					ShowToast("Select list is full (8/8). Remove one first.", Theme.Warn)
+					return
+					end
 					SelectedAccessories[Key] = Item
 					SelectedAccessory = Item
 				end
-				local Count = 0
-				for _ in pairs(SelectedAccessories) do Count += 1 end
-				SelectedLabel.Text = Count > 0 and (tostring(Count) .. " ACCESSORY/ACCESSORIES SELECTED  •  click tiles to toggle")
-					or "NO ACCESSORIES SELECTED  •  click a catalog item"
+				RefreshSelectList()
 				RenderAccessories()
 				if UpdateLivePreview then task.spawn(UpdateLivePreview) end
 			end))
@@ -7358,6 +7431,16 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				SelectedPresetIndex = Index
 				RefreshPresetList()
 				local Items = Preset.Accessories or (Preset.Accessory and { Preset.Accessory } or {})
+				table.clear(SelectedAccessories)
+				SelectedAccessory = nil
+				for _, Item in ipairs(Items) do
+					if tonumber(Item.Id) and #Items <= 8 then
+						SelectedAccessories[tostring(Item.Id)] = Item
+						SelectedAccessory = Item
+					end
+				end
+				RefreshSelectList()
+				RenderAccessories()
 				PresetHint.Text = "Selected: " .. Preset.Name .. "  •  " .. tostring(#Items) .. " accessory/accessories"
 			end)
 		end
@@ -7412,6 +7495,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		EquipSelectedAccessory(Items)
 	end))
 	RefreshPresetList()
+	RefreshSelectList()
 
 	Track(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		CurrentPage = 1
