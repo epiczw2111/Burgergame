@@ -6312,8 +6312,8 @@ xpcall(function()
 	local ClothingPage = TabPages.Clothing
 	Title(ClothingPage, "NPC CLOTHING ADDER", "Apply any shirt and pants IDs; future friendly NPC spawns will keep that outfit. EnemyFolder is excluded.")
 
-	local AutoClothingShirtId = 17888662009
-	local AutoClothingPantsId = 17888647183
+	local AutoClothingShirtId = 17417478853
+	local AutoClothingPantsId = 17417459733
 	local PresetLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
 		BackgroundTransparency = 1, Text = "PRESET: WCRS (GLOVES)",
@@ -6346,39 +6346,25 @@ xpcall(function()
 			return ClothingTemplateCache[CacheKey]
 		end
 
-		-- Catalog item IDs are not texture IDs. Load the public classic-clothing
-		-- asset locally and read the actual ShirtTemplate/PantsTemplate value.
-		local Loaded
-		local Ok, Result = pcall(function()
-			return game:GetObjects("rbxassetid://" .. tostring(math.floor(CatalogId)))
-		end)
-		if not Ok or type(Result) ~= "table" then
-			error("Could not resolve catalog clothing ID " .. tostring(CatalogId) .. ": " .. tostring(Result))
-		end
-		Loaded = Result
-
-		local TemplateId
-		for _, Root in ipairs(Loaded) do
-			local ClothingObject
-			if Root:IsA(ClassName) then
-				ClothingObject = Root
-			else
-				ClothingObject = Root:FindFirstChildWhichIsA(ClassName, true)
-			end
-			if ClothingObject then
-				local Template = ClothingObject[PropertyName]
-				TemplateId = tostring(Template):match("%d+")
-				if TemplateId then break end
-			end
+		-- Marketplace catalog IDs identify clothing models, not the texture image.
+		-- Read the classic clothing XML through Roblox Asset Delivery and extract
+		-- the ShirtTemplate/PantsTemplate image ID without server-only InsertService.
+		local AssetUrl = "https://assetdelivery.roblox.com/v1/asset?id=" .. tostring(math.floor(CatalogId))
+		local Xml = game:HttpGet(AssetUrl)
+		if type(Xml) ~= "string" or #Xml == 0 then
+			error("Roblox returned no asset data for catalog ID " .. tostring(CatalogId))
 		end
 
-		for _, Root in ipairs(Loaded) do
-			pcall(function() Root:Destroy() end)
-		end
-
+		local PropertyBlock = Xml:match('<Content name="' .. PropertyName .. '".-</Content>')
+		local TemplateId = PropertyBlock and PropertyBlock:match("id=(%d+)")
 		if not TemplateId then
-			error("Catalog ID " .. tostring(CatalogId) .. " did not contain a classic " .. ClassName .. " template")
+			-- Fallback for XML variants that use a different Content tag layout.
+			TemplateId = Xml:match("<url>[^<]-[?&]id=(%d+)</url>")
 		end
+		if not TemplateId then
+			error("Could not find " .. PropertyName .. " texture ID in catalog asset " .. tostring(CatalogId))
+		end
+
 		ClothingTemplateCache[CacheKey] = TemplateId
 		return TemplateId
 	end
@@ -6445,8 +6431,8 @@ xpcall(function()
 	end
 
 	PresetButton.MouseButton1Click:Connect(function()
-		AutoClothingShirtId = 17888662009
-		AutoClothingPantsId = 17888647183
+		AutoClothingShirtId = 17417478853
+		AutoClothingPantsId = 17417459733
 		ShirtBox.Text = tostring(AutoClothingShirtId)
 		PantsBox.Text = tostring(AutoClothingPantsId)
 		ShowToast("WCRS preset loaded", Theme.Good)
