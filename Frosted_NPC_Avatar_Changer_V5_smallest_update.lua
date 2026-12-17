@@ -7206,7 +7206,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		task.spawn(function()
 			local AppliedTotal = 0
 			local WorkerOk, WorkerError = xpcall(function()
-			if not Quiet then ShowToast("Loading " .. AccessoryToEquip.Name .. "...")
+			if not Quiet then ShowToast("Loading " .. AccessoryToEquip.Name .. "...") end
 			local Ok, Objects = pcall(function()
 				return game:GetObjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
 			end)
