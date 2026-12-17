@@ -427,6 +427,101 @@ local Locks = setmetatable({}, { __mode = "k" })
 local DamageUntil = setmetatable({}, { __mode = "k" })
 local DamageTokens = setmetatable({}, { __mode = "k" })
 
+-- Damaged sound: independent of the appearance lock. The old code lived inside RefreshLock,
+-- which returns early when no skin/face override is set or Lock is off, so the sound never played.
+local DamageSound = { Watched = {}, Status = {}, Elapsed = 0 }
+
+function DamageSound.Play(NPC)
+	local Id = tostring(State.DamagedSoundId or ""):match("%d+")
+	if not Id then return end
+	local Head = NPC:FindFirstChild("Head")
+	if not Head or not Head:IsA("BasePart") then return end
+	local Sound = Head:FindFirstChild("FrostedDamagedSound")
+	if Sound and not Sound:IsA("Sound") then
+		Sound:Destroy()
+		Sound = nil
+	end
+	if not Sound then
+		Sound = Instance.new("Sound")
+		Sound.Name = "FrostedDamagedSound"
+		Sound.Volume = 0.7
+		Sound.Parent = Head
+	end
+	local Wanted = "rbxassetid://" .. Id
+	if Sound.SoundId ~= Wanted then
+		Sound.SoundId = Wanted
+	end
+	-- Play() is ignored while already playing, so repeated hits must restart it explicitly.
+	if Sound.IsPlaying then Sound:Stop() end
+	Sound.TimePosition = 0
+	Sound:Play()
+	if DamageSound.Status[Id] == nil then
+		DamageSound.Status[Id] = "pending"
+		task.spawn(function()
+			local Ok, Err = pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync({ Sound }, function(Asset, Fetch)
+					if Fetch == Enum.AssetFetchStatus.Success then
+						DamageSound.Status[Id] = "ok"
+					else
+						DamageSound.Status[Id] = "failed"
+						warn("[Frosted NPC Avatar Changer] Damaged sound " .. tostring(Asset) .. " did not load (" .. tostring(Fetch) ..
+							"). The ID may be invalid, not audio, private, moderated, or not permitted for this experience.")
+					end
+				end)
+			end)
+			if not Ok then
+				DamageSound.Status[Id] = nil -- allow a retry on the next hit
+				warn("[Frosted NPC Avatar Changer] Damaged sound preload error: " .. tostring(Err))
+			end
+		end)
+	end
+end
+
+function DamageSound.Unwatch(NPC)
+	local Data = DamageSound.Watched[NPC]
+	if Data then
+		pcall(function() Data.Conn:Disconnect() end) -- already-disconnected connections may throw on some executors
+		DamageSound.Watched[NPC] = nil
+	end
+end
+
+function DamageSound.Watch(NPC)
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+	if not Humanoid then return end
+	local Existing = DamageSound.Watched[NPC]
+	if Existing and Existing.Humanoid == Humanoid then return end
+	DamageSound.Unwatch(NPC)
+	local Last = Humanoid.Health
+	local Conn = Humanoid.HealthChanged:Connect(function(Health)
+		local Previous = Last
+		Last = Health
+		if Health < Previous and Health > 0 then
+			local Ok, Err = pcall(DamageSound.Play, NPC)
+			if not Ok then warn("[Frosted NPC Avatar Changer] Damaged sound failed: " .. tostring(Err)) end
+		end
+	end)
+	DamageSound.Watched[NPC] = { Conn = Conn, Humanoid = Humanoid }
+end
+
+function DamageSound.Sweep()
+	if FriendlyFolder then
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			pcall(DamageSound.Watch, NPC)
+		end
+	end
+	for NPC, Data in pairs(DamageSound.Watched) do
+		if not NPC.Parent or not Data.Humanoid.Parent then
+			DamageSound.Unwatch(NPC)
+		end
+	end
+end
+
+function DamageSound.Clear()
+	for NPC in pairs(DamageSound.Watched) do
+		DamageSound.Unwatch(NPC)
+	end
+end
+
 local function SameColor(A, B)
 	return math.abs(A.R - B.R) + math.abs(A.G - B.G) + math.abs(A.B - B.B) < 0.01
 end
@@ -694,20 +789,7 @@ local function RefreshLock(NPC)
 				DamageTokens[NPC] = (DamageTokens[NPC] or 0) + 1
 				local Token = DamageTokens[NPC]
 				DamageUntil[NPC] = os.clock() + math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60)
-				if State.DamagedSoundId ~= "" then
-					local SoundHead = NPC:FindFirstChild("Head")
-					if SoundHead then
-						local Sound = SoundHead:FindFirstChild("FrostedDamagedSound")
-						if not Sound then
-							Sound = Instance.new("Sound")
-							Sound.Name = "FrostedDamagedSound"
-							Sound.Volume = 0.7
-							Sound.Parent = SoundHead
-						end
-						Sound.SoundId = "rbxassetid://" .. State.DamagedSoundId
-						Sound:Play()
-					end
-				end
+				-- Damaged sound is handled by DamageSound.Watch (independent of lock/face/skin settings).
 				task.delay(math.clamp(tonumber(State.DamagedFaceDuration) or 3, 0.1, 60), function()
 					if DamageTokens[NPC] == Token and NPC.Parent then
 						pcall(Enforce, NPC, Lock)
@@ -719,6 +801,14 @@ local function RefreshLock(NPC)
 		end))
 	end
 end
+
+Track(RunService.Heartbeat:Connect(function(Delta)
+	DamageSound.Elapsed += Delta
+	if DamageSound.Elapsed >= 0.5 then
+		DamageSound.Elapsed = 0
+		pcall(DamageSound.Sweep)
+	end
+end))
 
 local LockTimer = 0
 Track(RunService.Heartbeat:Connect(function(Delta)
@@ -890,8 +980,32 @@ local function RestoreNPC(NPC)
 		end
 	end
 
+	local RestoreHead = NPC:FindFirstChild("Head")
+	if RestoreHead and Snap.HeadSpecialMeshTextureId ~= nil then
+		local HeadMesh = RestoreHead:FindFirstChildOfClass("SpecialMesh")
+		if HeadMesh then
+			pcall(function() HeadMesh.TextureId = Snap.HeadSpecialMeshTextureId end) -- property can be locked on some meshes
+		end
+	end
+
 	RestoreFace(NPC)
 	return true
+end
+
+-- Error recovery for ONE npc: restores only that NPC from its existing snapshot. It can not
+-- throw and it can not recurse into itself, so it is safe to call from any error handler.
+local NPCRecovery = { Active = setmetatable({}, { __mode = "k" }) }
+function NPCRecovery.Run(NPC)
+	if typeof(NPC) ~= "Instance" or not NPC.Parent or NPCRecovery.Active[NPC] then
+		return false
+	end
+	NPCRecovery.Active[NPC] = true
+	local Ok, Result = pcall(RestoreNPC, NPC)
+	NPCRecovery.Active[NPC] = nil
+	if not Ok then
+		warn("[Frosted NPC Avatar Changer] Recovery restore failed for " .. NPC.Name .. ": " .. tostring(Result))
+	end
+	return Ok and Result == true
 end
 
 local function SaveOriginalFace(Head)
@@ -1313,16 +1427,27 @@ local function ApplyAppearanceReliable(NPC, Appearance, Attempts)
 	end
 	AvatarApplyTokens[NPC] = (AvatarApplyTokens[NPC] or 0) + 1
 	local Token = AvatarApplyTokens[NPC]
+	local LastErr
 	for Attempt = 1, math.clamp(tonumber(Attempts) or 3, 1, 5) do
 		if not NPC.Parent or AvatarApplyTokens[NPC] ~= Token or not Appearance then
 			return false
 		end
-		local Ok, Applied = pcall(ApplyAppearance, NPC, Appearance)
+		local Ok, Applied = xpcall(ApplyAppearance, function(E)
+			return SafeTraceback(tostring(E), 2) -- keep the original error + traceback
+		end, NPC, Appearance)
 		if Ok and Applied then
 			return true
 		end
+		if not Ok then LastErr = Applied end
 		if Attempt < (Attempts or 3) then
 			task.wait(0.3)
+		end
+	end
+	if LastErr then
+		warn("[Frosted NPC Avatar Changer] Avatar apply failed on " .. NPC.Name .. ":\n" .. tostring(LastErr))
+		-- Only this NPC, and only if no newer apply has taken over: undo the half-applied state.
+		if NPC.Parent and AvatarApplyTokens[NPC] == Token then
+			NPCRecovery.Run(NPC)
 		end
 	end
 	return false
@@ -1359,6 +1484,9 @@ local function RestoreAll()
 		local Ok, Result = pcall(RestoreNPC, NPC)
 		if Ok and Result then
 			Done += 1
+		elseif not Ok then
+			-- One broken NPC must not stop the others.
+			warn("[Frosted NPC Avatar Changer] Restore failed for " .. NPC.Name .. ": " .. tostring(Result))
 		end
 	end
 	return Done
@@ -2686,18 +2814,29 @@ local ToastLabel = Create("TextLabel", {
 
 local ToastId = 0
 local ToastTween
+-- Toast slide positions (offset from the bottom of Main): shown = -78, hidden = 50.
 local function ShowToast(Text, Color, Duration)
+	local Message = tostring(Text or "")
+	if not Message:find("%S") then return end -- never show a blank toast
 	ToastId += 1
 	local MyId = ToastId
-	ToastLabel.Text = tostring(Text or "")
+	local Hold = math.clamp(tonumber(Duration) or 2.6, 0.5, 30)
+	-- Cancel the previous slide first so its half-finished position can be read.
+	if ToastTween then ToastTween:Cancel() end
+	local AlreadyShown = Toast.Position.Y.Offset <= -78 + 8
+	ToastLabel.Text = Message
 	ToastLabel.TextColor3 = Color or Theme.Text
 	StampTime()
 	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
 	if ToastStroke then Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 }) end
-	if ToastTween then ToastTween:Cancel() end
-	Toast.Position = UDim2.new(0, 20, 1, -78)
+	-- Entrance: start below the window and slide up. (It used to be placed at the visible
+	-- position first, so the tween had nothing to animate.) A toast already on screen is kept.
+	if not AlreadyShown then
+		Toast.Position = UDim2.new(0, 20, 1, 50)
+	end
 	ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Quint)
-	task.delay(tonumber(Duration) or 2.6, function()
+	task.delay(Hold, function()
+		-- Only the newest toast may hide the bar; older timers are ignored.
 		if MyId == ToastId and Toast.Parent then
 			if ToastTween then ToastTween:Cancel() end
 			ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, 50) }, Enum.EasingStyle.Quint)
@@ -2803,41 +2942,50 @@ function RunApply(Query, KnownUserId, KnownName)
 	SetBusy(true)
 
 	task.spawn(function()
-		local UserId, Name, Err = KnownUserId, KnownName, nil
-		if not UserId then
-			UserId, Name, Err = ResolveUser(Query)
-		end
+		-- Guard the whole async job so State.Busy can never get stuck after an unexpected error.
+		local Done, JobErr = xpcall(function()
+			local UserId, Name, Err = KnownUserId, KnownName, nil
+			if not UserId then
+				UserId, Name, Err = ResolveUser(Query)
+			end
 
-		if not UserId then
+			if not UserId then
+				SetBusy(false)
+				SetStatus("Not found", Theme.Bad)
+				ShowToast("\u{2716}  " .. (Err or "Lookup failed"), Theme.Bad)
+				return
+			end
+
+			local Model = LoadAppearance(UserId)
+			if not Model then
+				SetBusy(false)
+				SetStatus("Load failed", Theme.Bad)
+				ShowToast("\u{2716}  Couldn't load that avatar", Theme.Bad)
+				return
+			end
+
+			State.Current = { UserId = UserId, Name = Name, Model = Model }
+
+			local Count = ApplyToAll()
+
+			UpdatePreview(UserId, Name)
+			AddHistory(Name)
+			UpdateFooter()
+			UpdateStar()
+			RebuildSaved()
+			RebuildPresets()
+			RebuildUserPresets()
+
 			SetBusy(false)
-			SetStatus("Not found", Theme.Bad)
-			ShowToast("\u{2716}  " .. (Err or "Lookup failed"), Theme.Bad)
-			return
-		end
-
-		local Model = LoadAppearance(UserId)
-		if not Model then
+			SetStatus("Applied", Theme.Good)
+			ShowToast(string.format("\u{2714}  @%s applied to %d NPC(s)", Name, Count), Theme.Good)
+		end, function(E) return SafeTraceback(tostring(E), 2) end)
+		if not Done then
+			warn("[Frosted NPC Avatar Changer] Apply job failed:\n" .. tostring(JobErr))
 			SetBusy(false)
-			SetStatus("Load failed", Theme.Bad)
-			ShowToast("\u{2716}  Couldn't load that avatar", Theme.Bad)
-			return
+			SetStatus("Error", Theme.Bad)
+			ShowToast("\u{2716}  Apply failed (see output)", Theme.Bad)
 		end
-
-		State.Current = { UserId = UserId, Name = Name, Model = Model }
-
-		local Count = ApplyToAll()
-
-		UpdatePreview(UserId, Name)
-		AddHistory(Name)
-		UpdateFooter()
-		UpdateStar()
-		RebuildSaved()
-		RebuildPresets()
-		RebuildUserPresets()
-
-		SetBusy(false)
-		SetStatus("Applied", Theme.Good)
-		ShowToast(string.format("\u{2714}  @%s applied to %d NPC(s)", Name, Count), Theme.Good)
 	end)
 end
 
@@ -4084,7 +4232,35 @@ do
 		local Id = SoundBox.Text:match("%d+")
 		State.DamagedSoundId = Id or ""
 		SoundBox.Text = State.DamagedSoundId
-		ShowToast(State.DamagedSoundId ~= "" and "Damaged sound ID saved" or "Damaged sound disabled", Theme.Accent1)
+		if State.DamagedSoundId == "" then
+			ShowToast("Damaged sound disabled", Theme.Accent1)
+			return
+		end
+		local Checking = State.DamagedSoundId
+		ShowToast("Damaged sound ID saved (checking...)", Theme.Accent1)
+		task.spawn(function()
+			local Probe = Instance.new("Sound")
+			local Failed, Reason = false, nil
+			local Ok, Err = pcall(function()
+				Probe.SoundId = "rbxassetid://" .. Checking
+				game:GetService("ContentProvider"):PreloadAsync({ Probe }, function(_, Fetch)
+					if Fetch ~= Enum.AssetFetchStatus.Success then
+						Failed, Reason = true, tostring(Fetch)
+					end
+				end)
+			end)
+			pcall(function() Probe:Destroy() end) -- probe is unparented; destroy is best-effort
+			if State.DamagedSoundId ~= Checking then return end -- user changed it meanwhile
+			if not Ok then
+				warn("[Frosted NPC Avatar Changer] Damaged sound check error: " .. tostring(Err))
+				ShowToast("Could not check the sound ID", Theme.Warn)
+			elseif Failed then
+				warn("[Frosted NPC Avatar Changer] Damaged sound " .. Checking .. " failed to load: " .. tostring(Reason))
+				ShowToast("Sound " .. Checking .. " failed to load (invalid, private or not permitted)", Theme.Bad)
+			else
+				ShowToast("Damaged sound " .. Checking .. " loaded OK", Theme.Good)
+			end
+		end)
 	end))
 
 	function RebuildFaces()
@@ -4635,6 +4811,7 @@ local function Unload()
 	for NPC in pairs(Locks) do
 		ClearLock(NPC)
 	end
+	DamageSound.Clear()
 	for _, Connection in ipairs(Connections) do
 		pcall(function()
 			Connection:Disconnect()
@@ -4772,6 +4949,34 @@ xpcall(function()
 		end))
 		return Box
 	end
+
+	-- Accessory ID inserter dock. It is created here (right after the helpers, before any
+	-- other V5 section can fail) and docked to the BOTTOM of the Accessories page with
+	-- scale/anchor sizing, so it never depends on the y-position of other controls, never
+	-- overlaps the browser rows above it, and stays inside the page at every window scale.
+	-- The real click handler is connected later in the Accessories section; until then the
+	-- button reports that the browser is not ready instead of silently doing nothing.
+	local AccessoryIdDock = Create("Frame", {
+		Name = "AccessoryIdDock",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -4),
+		Size = UDim2.new(1, -24, 0, 36),
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+		Parent = TabPages.Accessories,
+	})
+	local AccessoryIdBox = Input(AccessoryIdDock, "Accessory asset ID...", UDim2.fromOffset(0, 3), UDim2.new(1, -128, 0, 30))
+	AccessoryIdBox.Name = "AccessoryIdBox"
+	AccessoryIdBox.ZIndex = 21
+	local InsertAccessoryIdButton = MakeButton(AccessoryIdDock, "＋ INSERT ID", UDim2.new(1, -120, 0, 3), UDim2.fromOffset(120, 30), true)
+	InsertAccessoryIdButton.Name = "InsertAccessoryIdButton"
+	InsertAccessoryIdButton.ZIndex = 21
+	local AccessoryIdHandlerReady = false
+	Track(InsertAccessoryIdButton.MouseButton1Click:Connect(function()
+		if not AccessoryIdHandlerReady then
+			ShowToast("Accessory browser is not ready yet", Theme.Warn)
+		end
+	end))
 
 	---------------- SIZE ----------------
 	-- Appearance code must run at the NPC's normal scale
@@ -5964,6 +6169,8 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
+	ChangelogEntry("Reliability \u{2022} Inserter, Sound, Toasts & Recovery", "New",
+		"\u{2022} Accessory ID inserter now lives in a bottom dock on the Accessories page, built before other sections can fail, never overlapping other controls; insert handler is error-guarded.\n\u{2022} Damaged sound now plays independently of the appearance lock, restarts on repeated hits, preloads and reports load failures.\n\u{2022} Toasts slide in properly, ignore blank text and stale timers.\n\u{2022} Failed avatar applies restore only the affected NPC from its snapshot; Apply can no longer stay stuck on WORKING; accessory equips isolate each NPC.", 0)
 	ChangelogEntry("Avatar Changer • Unparented Template Fix", "Latest",
 		"• Allows avatar models returned by Roblox's user-avatar model API to be used as unparented templates.\n• Removes invalid Parent checks that rejected valid loaded avatar models before applying them to NPCs.\n• Keeps NPC validation, retry handling, and stale-request cancellation.", 1)
 	ChangelogEntry("Tool Changer • Preserve Original Gear Orientation", "Previous",
@@ -6531,11 +6738,8 @@ do
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 320), UDim2.new(1, -24, 0, 38), true)
-	-- ID inserter shares the bottom action row with Select List and Full Changelog.
-	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(340, 390), UDim2.fromOffset(170, 30))
-	AccessoryIdBox.ZIndex = 30
-	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.fromOffset(516, 390), UDim2.fromOffset(112, 30), true)
-	InsertAccessoryIdButton.ZIndex = 30
+	-- AccessoryIdBox / InsertAccessoryIdButton live in AccessoryIdDock (bottom of this page,
+	-- created right after the Input helper); only their handler is connected further below.
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 362), BackgroundTransparency = 1, Visible = false,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
@@ -7225,111 +7429,123 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			PersistentAccessorySelections[tonumber(AccessoryToEquip.Id)] = AccessoryToEquip
 			local Applied = 0
 			for _, NPC in ipairs(GetEligibleNPCs()) do
-				HookPersistentAccessoryNPC(NPC)
-				local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
-				if Humanoid then
-					-- Keep previously given catalog accessories so multiple items can be stacked.
-					-- Skip this asset if it is already present on the NPC.
-					local AlreadyEquipped = false
-					for _, Existing in ipairs(NPC:GetChildren()) do
-						if Existing:IsA("Accessory")
-							and Existing:GetAttribute("FrostedCatalogAccessory")
-							and tonumber(Existing:GetAttribute("FrostedCatalogAssetId")) == tonumber(AccessoryToEquip.Id) then
-							AlreadyEquipped = true
-							break
+				-- Each NPC is isolated: one failure is logged and its half-built accessory removed,
+				-- and the remaining NPCs still receive the item.
+				local PartialClone
+				local NpcOk, NpcErr = xpcall(function()
+					HookPersistentAccessoryNPC(NPC)
+					local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+					if Humanoid then
+						-- Keep previously given catalog accessories so multiple items can be stacked.
+						-- Skip this asset if it is already present on the NPC.
+						local AlreadyEquipped = false
+						for _, Existing in ipairs(NPC:GetChildren()) do
+							if Existing:IsA("Accessory")
+								and Existing:GetAttribute("FrostedCatalogAccessory")
+								and tonumber(Existing:GetAttribute("FrostedCatalogAssetId")) == tonumber(AccessoryToEquip.Id) then
+								AlreadyEquipped = true
+								break
+							end
 						end
-					end
-					if AlreadyEquipped then
-						continue
-					end
-					local Clone = SourceAccessory:Clone()
-					-- Apply the current size-slider multiplier and remember it so
-					-- later ally resizing can scale this accessory again.
-					local AccessoryScale = math.clamp(Features.Scale, 0.25, 6)
-					if math.abs(AccessoryScale - 1) > 0.001 then
-						if not ScaleCatalogAccessory(Clone, AccessoryScale) then
+						if AlreadyEquipped then
+							return
+						end
+						local Clone = SourceAccessory:Clone()
+						PartialClone = Clone
+						-- Apply the current size-slider multiplier and remember it so
+						-- later ally resizing can scale this accessory again.
+						local AccessoryScale = math.clamp(Features.Scale, 0.25, 6)
+						if math.abs(AccessoryScale - 1) > 0.001 then
+							if not ScaleCatalogAccessory(Clone, AccessoryScale) then
+								Clone:Destroy()
+								return
+							end
+						end
+						Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
+						Clone:SetAttribute("FrostedCatalogAccessory", true)
+						Clone:SetAttribute("FrostedCatalogAssetId", AccessoryToEquip.Id)
+						Clone:SetAttribute("FrostedCatalogCategory", AccessoryToEquip.Category or "Accessory")
+						local Handle = Clone:FindFirstChild("Handle")
+						if Handle and Handle:IsA("BasePart") then
+							Handle.Anchored = false
+							Handle.CanCollide = false
+							Handle.Massless = true
+						end
+						local AddOk = pcall(function()
+							Humanoid:AddAccessory(Clone)
+						end)
+						local Attached = false
+						if AddOk and Clone.Parent == NPC then
+							task.wait()
+							if Handle and Handle.Parent == Clone then
+								for _, Joint in ipairs(NPC:GetDescendants()) do
+									if (Joint:IsA("Weld") or Joint:IsA("WeldConstraint") or Joint:IsA("Motor6D"))
+										and (Joint.Part0 == Handle or Joint.Part1 == Handle) then
+										Attached = true
+										break
+									end
+								end
+							end
+						end
+						-- Client-side AddAccessory can parent an item without making its weld.
+						-- Match Handle attachments explicitly when Roblox did not create one.
+						if not Attached and Handle and Handle:IsA("BasePart") then
+							for _, HandleAttachment in ipairs(Handle:GetChildren()) do
+								if HandleAttachment:IsA("Attachment") then
+									local BodyAttachment
+								for _, Candidate in ipairs(NPC:GetDescendants()) do
+									if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
+										and not Candidate:IsDescendantOf(Clone)
+										and Candidate.Parent and Candidate.Parent:IsA("BasePart") then
+										BodyAttachment = Candidate
+										break
+									end
+								end
+								if BodyAttachment then
+										Clone.Parent = NPC
+										Handle.CFrame = BodyAttachment.Parent.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
+										local Weld = Instance.new("Weld")
+										Weld.Name = "AccessoryWeld"
+										Weld.Part0 = BodyAttachment.Parent
+										Weld.Part1 = Handle
+										Weld.C0 = BodyAttachment.CFrame
+										Weld.C1 = HandleAttachment.CFrame
+										Weld.Parent = Handle
+										Attached = true
+										break
+									end
+								end
+							end
+						end
+						-- Legacy rigid hats may have no Handle Attachment; use their
+						-- authored Accessory.AttachmentPoint on the NPC's head.
+						if not Attached and Handle and Handle:IsA("BasePart") then
+							local Head = NPC:FindFirstChild("Head")
+							if Head and Head:IsA("BasePart") then
+								local Offset = Clone.AttachmentPoint
+							Handle.CFrame = Head.CFrame * Offset
+								local Weld = Instance.new("Weld")
+								Weld.Name = "AccessoryWeld"
+								Weld.Part0 = Head
+								Weld.Part1 = Handle
+								Weld.C0 = Offset
+								Weld.C1 = CFrame.identity
+								Weld.Parent = Handle
+								Clone.Parent = NPC
+								Attached = true
+							end
+						end
+						if Attached and Clone.Parent == NPC then
+							Applied += 1
+						else
 							Clone:Destroy()
-							continue
 						end
 					end
-					Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
-					Clone:SetAttribute("FrostedCatalogAccessory", true)
-					Clone:SetAttribute("FrostedCatalogAssetId", AccessoryToEquip.Id)
-					Clone:SetAttribute("FrostedCatalogCategory", AccessoryToEquip.Category or "Accessory")
-					local Handle = Clone:FindFirstChild("Handle")
-					if Handle and Handle:IsA("BasePart") then
-						Handle.Anchored = false
-						Handle.CanCollide = false
-						Handle.Massless = true
-					end
-					local AddOk = pcall(function()
-						Humanoid:AddAccessory(Clone)
-					end)
-					local Attached = false
-					if AddOk and Clone.Parent == NPC then
-						task.wait()
-						if Handle and Handle.Parent == Clone then
-							for _, Joint in ipairs(NPC:GetDescendants()) do
-								if (Joint:IsA("Weld") or Joint:IsA("WeldConstraint") or Joint:IsA("Motor6D"))
-									and (Joint.Part0 == Handle or Joint.Part1 == Handle) then
-									Attached = true
-									break
-								end
-							end
-						end
-					end
-					-- Client-side AddAccessory can parent an item without making its weld.
-					-- Match Handle attachments explicitly when Roblox did not create one.
-					if not Attached and Handle and Handle:IsA("BasePart") then
-						for _, HandleAttachment in ipairs(Handle:GetChildren()) do
-							if HandleAttachment:IsA("Attachment") then
-								local BodyAttachment
-							for _, Candidate in ipairs(NPC:GetDescendants()) do
-								if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
-									and not Candidate:IsDescendantOf(Clone)
-									and Candidate.Parent and Candidate.Parent:IsA("BasePart") then
-									BodyAttachment = Candidate
-									break
-								end
-							end
-							if BodyAttachment then
-									Clone.Parent = NPC
-									Handle.CFrame = BodyAttachment.Parent.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
-									local Weld = Instance.new("Weld")
-									Weld.Name = "AccessoryWeld"
-									Weld.Part0 = BodyAttachment.Parent
-									Weld.Part1 = Handle
-									Weld.C0 = BodyAttachment.CFrame
-									Weld.C1 = HandleAttachment.CFrame
-									Weld.Parent = Handle
-									Attached = true
-									break
-								end
-							end
-						end
-					end
-					-- Legacy rigid hats may have no Handle Attachment; use their
-					-- authored Accessory.AttachmentPoint on the NPC's head.
-					if not Attached and Handle and Handle:IsA("BasePart") then
-						local Head = NPC:FindFirstChild("Head")
-						if Head and Head:IsA("BasePart") then
-							local Offset = Clone.AttachmentPoint
-						Handle.CFrame = Head.CFrame * Offset
-							local Weld = Instance.new("Weld")
-							Weld.Name = "AccessoryWeld"
-							Weld.Part0 = Head
-							Weld.Part1 = Handle
-							Weld.C0 = Offset
-							Weld.C1 = CFrame.identity
-							Weld.Parent = Handle
-							Clone.Parent = NPC
-							Attached = true
-						end
-					end
-					if Attached and Clone.Parent == NPC then
-						Applied += 1
-					else
-						Clone:Destroy()
+				end, SafeTraceback)
+				if not NpcOk then
+					warn("[Frosted NPC Avatar Changer] Accessory failed on " .. NPC.Name .. ": " .. tostring(NpcErr))
+					if PartialClone then
+						pcall(function() PartialClone:Destroy() end) -- remove only the unfinished accessory
 					end
 				end
 			end
@@ -7345,8 +7561,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				if not Quiet then ShowToast("Accessory error: " .. tostring(WorkerError):sub(1, 110), Theme.Bad) end
 			end
 			if Completion then
-				Completion:Fire(AppliedTotal)
-				task.defer(function() Completion:Destroy() end)
+				-- Deferred so the caller has already reached Completion.Event:Wait() even when
+				-- this worker finished without yielding (otherwise the queue would hang forever).
+				task.defer(function()
+					Completion:Fire(AppliedTotal)
+					task.defer(function() Completion:Destroy() end)
+				end)
 			end
 		end)
 		return Completion
@@ -7561,7 +7781,10 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		-- accessory finishes attaching before the next one starts.
 		EquipSelectedAccessory(Queue)
 	end))
+	AccessoryIdHandlerReady = true
+	local AccessoryIdBusy = false
 	Track(InsertAccessoryIdButton.MouseButton1Click:Connect(function()
+		if AccessoryIdBusy then return end
 		local AssetId = tonumber(AccessoryIdBox.Text:match("%d+"))
 		if not AssetId or AssetId <= 0 or AssetId % 1 ~= 0 then
 			ShowToast("Enter a valid accessory asset ID", Theme.Warn)
@@ -7578,43 +7801,63 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			ShowToast("Select list is full (8/8). Remove one first.", Theme.Warn)
 			return
 		end
+		AccessoryIdBusy = true
 		InsertAccessoryIdButton.Text = "CHECKING..."
 		InsertAccessoryIdButton.Active = false
 		task.spawn(function()
-			local Ok, Objects = pcall(function()
-				return game:GetObjects("rbxassetid://" .. Key)
-			end)
-			local SourceAccessory
-			if Ok and type(Objects) == "table" then
-				for _, Object in ipairs(Objects) do
-					if Object:IsA("Accessory") then
-						SourceAccessory = Object
-						break
+			-- The whole async body is guarded so a failure can never leave the button stuck on CHECKING...
+			local Done, Err = xpcall(function()
+				local Ok, Objects = pcall(function()
+					return game:GetObjects("rbxassetid://" .. Key)
+				end)
+				local SourceAccessory
+				if Ok and type(Objects) == "table" then
+					for _, Object in ipairs(Objects) do
+						if Object:IsA("Accessory") then
+							SourceAccessory = Object
+							break
+						end
+						SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
+						if SourceAccessory then break end
 					end
-					SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
-					if SourceAccessory then break end
 				end
-			end
-			local AccessoryName = SourceAccessory and SourceAccessory.Name or nil
-			if type(Objects) == "table" then
-				for _, Object in ipairs(Objects) do
-					pcall(function() Object:Destroy() end)
+				local AccessoryName = SourceAccessory and SourceAccessory.Name or nil
+				if type(Objects) == "table" then
+					for _, Object in ipairs(Objects) do
+						pcall(function() Object:Destroy() end) -- best-effort cleanup of the probe objects
+					end
 				end
+				InsertAccessoryIdButton.Text = "＋ INSERT ID"
+				InsertAccessoryIdButton.Active = true
+				AccessoryIdBusy = false
+				if not AccessoryName then
+					-- Load failure reason is unknown from here: bad ID, not an Accessory, or no permission.
+					ShowToast("Asset " .. Key .. " could not be loaded as an Accessory", Theme.Bad)
+					return
+				end
+				-- Re-check: the list may have changed while the asset was loading.
+				local Now = 0
+				for _ in pairs(SelectedAccessories) do Now += 1 end
+				if SelectedAccessories[Key] or Now >= 8 then
+					ShowToast("Select list changed; accessory not added", Theme.Warn)
+					return
+				end
+				local Item = { Id = AssetId, Name = AccessoryName, Category = "Accessory" }
+				SelectedAccessories[Key] = Item
+				SelectedAccessory = Item
+				AccessoryIdBox.Text = ""
+				RefreshSelectList()
+				RenderAccessories()
+				if UpdateLivePreview then task.spawn(UpdateLivePreview) end
+				ShowToast("Inserted " .. AccessoryName .. " into the select list", Theme.Good)
+			end, function(E) return SafeTraceback(tostring(E), 2) end)
+			if not Done then
+				warn("[Frosted NPC Avatar Changer] Accessory ID insert failed:\n" .. tostring(Err))
+				InsertAccessoryIdButton.Text = "＋ INSERT ID"
+				InsertAccessoryIdButton.Active = true
+				AccessoryIdBusy = false
+				ShowToast("Accessory insert failed", Theme.Bad)
 			end
-			InsertAccessoryIdButton.Text = "＋ INSERT ID"
-			InsertAccessoryIdButton.Active = true
-			if not AccessoryName then
-				ShowToast("That asset could not be loaded as an Accessory", Theme.Bad)
-				return
-			end
-			local Item = { Id = AssetId, Name = AccessoryName, Category = "Accessory" }
-			SelectedAccessories[Key] = Item
-			SelectedAccessory = Item
-			AccessoryIdBox.Text = ""
-			RefreshSelectList()
-			RenderAccessories()
-			if UpdateLivePreview then task.spawn(UpdateLivePreview) end
-			ShowToast("Inserted " .. AccessoryName .. " into the select list", Theme.Good)
 		end)
 	end))
 	Track(ThemeButton.MouseButton1Click:Connect(function()
@@ -7633,12 +7876,11 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		Grid.Size = SplitLayout and UDim2.new(0.64, -18, 0, 150) or UDim2.new(1, -24, 0, 150)
 		Grid.ZIndex = 1
 		PreviewPanel.ZIndex = 1
-		AccessoryIdBox.ZIndex = 30
-		InsertAccessoryIdButton.ZIndex = 30
 		LayoutButton.Text = SplitLayout and "LAYOUT: SPLIT" or "LAYOUT: FULL"
 		RenderAccessories()
 	end))
-	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.fromOffset(410, 312), UDim2.fromOffset(104, 32), false)
+	-- Sits in the navigation row between THEME and LAYOUT (it used to overlap the equip button).
+	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.fromOffset(406, 280), UDim2.fromOffset(104, 32), false)
 	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
 	task.spawn(FetchHairCatalog)
 end
