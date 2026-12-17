@@ -6531,11 +6531,11 @@ do
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 320), UDim2.new(1, -24, 0, 38), true)
-	-- Dedicated visible ID row beneath the accessory preview; status is moved below.
-	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(12, 240), UDim2.new(0.68, -18, 0, 34))
-	AccessoryIdBox.ZIndex = 20
-	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 240), UDim2.new(0.32, -18, 0, 34), true)
-	InsertAccessoryIdButton.ZIndex = 20
+	-- ID inserter shares the bottom action row with Select List and Full Changelog.
+	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(340, 390), UDim2.fromOffset(170, 30))
+	AccessoryIdBox.ZIndex = 30
+	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.fromOffset(516, 390), UDim2.fromOffset(112, 30), true)
+	InsertAccessoryIdButton.ZIndex = 30
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 362), BackgroundTransparency = 1, Visible = false,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
