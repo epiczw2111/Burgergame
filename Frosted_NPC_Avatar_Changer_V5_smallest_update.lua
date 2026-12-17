@@ -6370,7 +6370,7 @@ xpcall(function()
 		})
 	end
 	ChangelogEntry("Accessories \u{2022} Attachments, Preset Delete & Owner Tools", "New",
-		"\u{2022} Accessories now attach only to real body attachments (never to another accessory's Handle); wrong welds are detected and rebuilt.\n\u{2022} Accessory presets can be deleted (two-step confirm); the built-in WCRS preset is protected.\n\u{2022} New OWNER tab, unlocked with a code: attachment inspector/repair, re-fit, remove catalog accessories, debug logging.", -1)
+		"\u{2022} Accessories now attach only to real body attachments (never to another accessory's Handle); wrong welds are detected and rebuilt.\n\u{2022} Accessory presets can be deleted (two-step confirm); the built-in WCRS preset is protected.\n\u{2022} Accessories page: REPAIR ATTACHMENTS, RE-FIT SIZE and REMOVE ALL buttons for everyone.\n\u{2022} OWNER tab (code) now holds only the sensitive tools: diagnostics dump, debug logging and erasing saved presets.", -1)
 	ChangelogEntry("Reliability \u{2022} Inserter, Sound, Toasts & Recovery", "New",
 		"\u{2022} Accessory ID inserter now lives in a bottom dock on the Accessories page, built before other sections can fail, never overlapping other controls; insert handler is error-guarded.\n\u{2022} Damaged sound now plays independently of the appearance lock, restarts on repeated hits, preloads and reports load failures.\n\u{2022} Toasts slide in properly, ignore blank text and stale timers.\n\u{2022} Failed avatar applies restore only the affected NPC from its snapshot; Apply can no longer stay stuck on WORKING; accessory equips isolate each NPC.", 0)
 	ChangelogEntry("Avatar Changer • Unparented Template Fix", "Latest",
@@ -7503,6 +7503,27 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	DeletePresetButton.ZIndex = 42
 	local DeleteArmedFor
 	local RefreshPresetList
+	-- Used by the code-locked Owner tab: removes every user-saved preset and its save file.
+	AccessoryFit.WipeSavedPresets = function()
+		local Removed = 0
+		for Index = #AccessoryPresets, 1, -1 do
+			if not AccessoryPresets[Index].Builtin then
+				table.remove(AccessoryPresets, Index)
+				Removed += 1
+			end
+		end
+		SelectedPresetIndex = nil
+		local FileOk
+		if type(isfile) == "function" and type(delfile) == "function" then
+			FileOk = pcall(function()
+				if isfile(AccessoryPresetFile) then delfile(AccessoryPresetFile) end
+			end)
+		else
+			FileOk = SaveAccessoryPresets() -- no delfile: overwrite with the (now empty) user list
+		end
+		if RefreshPresetList then RefreshPresetList() end
+		return Removed, FileOk
+	end
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
 	local CatalogFetchGeneration = 0
@@ -8498,9 +8519,131 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 end
 
 
--- OWNER TOOLS: hidden behind a code. Only a salted SHA-256 of the code is stored here, never the
--- code itself. NOTE: this is a soft lock for casual users; anyone who can edit this script can
--- remove it, so do not rely on it to protect anything that matters.
+-- ACCESSORY MAINTENANCE TOOLS: open to everyone (no code). They sit in the free band of the
+-- Accessories page between the Select List row (y 390-420) and the ID dock at the bottom.
+do
+	local Page = TabPages.Accessories
+	local Bar = Create("Frame", {
+		Name = "AccessoryToolsBar",
+		Position = UDim2.fromOffset(12, 430), Size = UDim2.new(1, -24, 0, 32),
+		BackgroundTransparency = 1, Parent = Page,
+	}, {
+		Create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 8),
+		}),
+	})
+	local function Tool(Text, Order, Primary)
+		local Button = MakeButton(Bar, Text, UDim2.new(), UDim2.new(1 / 3, -6, 1, 0), Primary)
+		Button.LayoutOrder = Order
+		return Button
+	end
+	local RepairButton = Tool("REPAIR ATTACHMENTS", 1, true)
+	local RefitButton = Tool("RE-FIT SIZE", 2, false)
+	local RemoveButton = Tool("REMOVE ALL", 3, false)
+	local Status = Create("TextLabel", {
+		Name = "AccessoryToolsStatus",
+		Position = UDim2.fromOffset(12, 468), Size = UDim2.new(1, -24, 0, 44),
+		BackgroundTransparency = 1, Text = "Repair attachments, re-fit accessory size or remove catalog accessories on all friendly NPCs.",
+		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = Page,
+	})
+
+	local function Run(Name, Callback)
+		local Ok, Err = xpcall(Callback, function(E) return SafeTraceback(tostring(E), 2) end)
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] " .. Name .. " failed:\n" .. tostring(Err))
+			Status.Text = Name .. " failed (see output)."
+			ShowToast(Name .. " failed (see output)", Theme.Bad)
+		end
+	end
+	local function Finish(Summary, Lines)
+		print("[Frosted accessories] " .. Summary .. "\n" .. table.concat(Lines, "\n"))
+		Status.Text = Summary .. (#Lines > 0 and "  Details are in the output." or "")
+	end
+	local function IsManaged(Accessory)
+		return typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3"
+	end
+
+	Track(RepairButton.MouseButton1Click:Connect(function()
+		Run("Attachment repair", function()
+			local Lines, Checked, Repaired, Wrong = {}, 0, 0, 0
+			EachNPC(function(NPC)
+				for _, Accessory in ipairs(NPC:GetChildren()) do
+					if Accessory:IsA("Accessory") then
+						Checked += 1
+						-- Only accessories this script created are rebuilt; the game's own are only reported.
+						local VState, Detail = AccessoryFit.Verify(NPC, Accessory, IsManaged(Accessory))
+						if VState == "repaired" then
+							Repaired += 1
+							table.insert(Lines, "REPAIRED " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
+						elseif VState == "wrong" then
+							Wrong += 1
+							table.insert(Lines, "WRONG (not ours, untouched) " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
+						end
+					end
+				end
+				return true
+			end)
+			Finish(string.format("Checked %d accessories: %d repaired, %d wrong but not ours.", Checked, Repaired, Wrong), Lines)
+			ShowToast(string.format("Attachments: %d checked, %d repaired", Checked, Repaired), Repaired > 0 and Theme.Good or Theme.Accent1)
+		end)
+	end))
+
+	Track(RefitButton.MouseButton1Click:Connect(function()
+		Run("Accessory re-fit", function()
+			local Lines, Done, Failed = {}, 0, 0
+			EachNPC(function(NPC)
+				for _, Accessory in ipairs(NPC:GetChildren()) do
+					if Accessory:IsA("Accessory") and IsManaged(Accessory) then
+						local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
+						AccessoryFit.Verify(NPC, Accessory, true)
+						if Fitted then Done += 1 else Failed += 1 end
+						table.insert(Lines, (Fitted and "ok " or "FAILED ") .. NPC.Name .. " / " .. Accessory.Name .. ": " .. tostring(Info))
+					end
+				end
+				return true
+			end)
+			Finish(string.format("Re-fit %d accessories, %d failed.", Done, Failed), Lines)
+			ShowToast(string.format("Re-fit %d accessories (%d failed)", Done, Failed), Failed > 0 and Theme.Warn or Theme.Good)
+		end)
+	end))
+
+	local RemoveArmedAt = 0
+	Track(RemoveButton.MouseButton1Click:Connect(function()
+		Run("Accessory removal", function()
+			if os.clock() - RemoveArmedAt > 4 then
+				RemoveArmedAt = os.clock()
+				RemoveButton.Text = "CONFIRM?"
+				task.delay(4.1, function()
+					if os.clock() - RemoveArmedAt > 4 then RemoveButton.Text = "REMOVE ALL" end
+				end)
+				return
+			end
+			RemoveArmedAt = 0
+			RemoveButton.Text = "REMOVE ALL"
+			-- Forget the persistent selections first, or the persistence hook would re-equip them.
+			if AccessoryFit.ClearPersistent then AccessoryFit.ClearPersistent() end
+			local Removed = 0
+			EachNPC(function(NPC)
+				for _, Accessory in ipairs(NPC:GetChildren()) do
+					if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
+						Accessory:Destroy()
+						Removed += 1
+					end
+				end
+				return true
+			end)
+			Finish("Removed " .. tostring(Removed) .. " catalog accessories from friendly NPCs.", {})
+			ShowToast("Removed " .. tostring(Removed) .. " catalog accessories", Theme.Good)
+		end)
+	end))
+end
+
+-- OWNER TOOLS: only the sensitive, code-level tools live here, behind a code. Only a salted
+-- SHA-256 of the code is stored in this script, never the code itself. NOTE: this is a soft lock
+-- for casual users; anyone who can edit this script can remove it, so do not rely on it to
+-- protect anything that matters.
 do
 	local OwnerPage = TabPages.Owner
 	local OwnerSalt = "ff39110013172127"
@@ -8557,7 +8700,7 @@ do
 		end
 		return table.concat(Out)
 	end
-	Title(OwnerPage, "OWNER TOOLS", "Locked. Enter the owner code to unlock these tools for this session.")
+	Title(OwnerPage, "OWNER TOOLS", "Locked. Diagnostics, debug logging and data-wipe tools; enter the owner code to unlock for this session.")
 
 	-- Locked view
 	local LockFrame = Create("Frame", {
@@ -8578,11 +8721,10 @@ do
 		Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62),
 		BackgroundTransparency = 1, Visible = false, Parent = OwnerPage,
 	})
-	local InspectButton = MakeButton(ToolsFrame, "INSPECT + REPAIR ALLY ACCESSORY ATTACHMENTS", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 36), true)
-	local RefitButton = MakeButton(ToolsFrame, "RE-FIT ALL ACCESSORIES TO NPC SIZE", UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 36), false)
-	local ClearButton = MakeButton(ToolsFrame, "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES", UDim2.fromOffset(12, 90), UDim2.new(1, -24, 0, 36), false)
-	local DebugButton = MakeButton(ToolsFrame, "DEBUG LOGGING: OFF", UDim2.fromOffset(12, 132), UDim2.new(0.5, -16, 0, 34), false)
-	local RelockButton = MakeButton(ToolsFrame, "RELOCK", UDim2.new(0.5, 4, 0, 132), UDim2.new(0.5, -16, 0, 34), false)
+	local DebugButton = MakeButton(ToolsFrame, "DEBUG LOGGING: OFF", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34), false)
+	local DiagButton = MakeButton(ToolsFrame, "DUMP FULL DIAGNOSTICS TO OUTPUT", UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 36), true)
+	local WipeButton = MakeButton(ToolsFrame, "ERASE SAVED ACCESSORY PRESETS", UDim2.fromOffset(12, 90), UDim2.new(1, -24, 0, 36), false)
+	local RelockButton = MakeButton(ToolsFrame, "RELOCK", UDim2.fromOffset(12, 132), UDim2.new(1, -24, 0, 34), false)
 	local Report = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 1, -184), Position = UDim2.fromOffset(12, 176),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
@@ -8657,91 +8799,60 @@ do
 		end
 	end
 
-	local function ShowReport(Lines)
-		print("[Frosted owner]\n" .. table.concat(Lines, "\n"))
+	Track(DebugButton.MouseButton1Click:Connect(Guard(function()
+		State.OwnerDebug = not State.OwnerDebug
+		DebugButton.Text = State.OwnerDebug and "DEBUG LOGGING: ON" or "DEBUG LOGGING: OFF"
+	end)))
+
+	-- Read-only snapshot of every friendly NPC: scale, health, clothing templates, accessories
+	-- and what each accessory is welded to. Never modifies anything.
+	Track(DiagButton.MouseButton1Click:Connect(Guard(function()
+		local Lines = {}
+		local NPCCount = EachNPC(function(NPC)
+			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+			local Shirt, Pants = NPC:FindFirstChildOfClass("Shirt"), NPC:FindFirstChildOfClass("Pants")
+			table.insert(Lines, string.format("%s | scale %.3f | health %s | shirt %s | pants %s",
+				NPC.Name, NPC:GetScale(), Humanoid and string.format("%.0f/%.0f", Humanoid.Health, Humanoid.MaxHealth) or "none",
+				Shirt and Shirt.ShirtTemplate or "none", Pants and Pants.PantsTemplate or "none"))
+			for _, Accessory in ipairs(NPC:GetChildren()) do
+				if Accessory:IsA("Accessory") then
+					local VState, Detail = AccessoryFit.Verify(NPC, Accessory, false)
+					table.insert(Lines, string.format("    %s [%s] %s: %s", Accessory.Name,
+						typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3" and "ours" or "game", VState, Detail))
+				end
+			end
+			return true
+		end)
+		table.insert(Lines, 1, string.format("Friendly NPCs: %d | busy=%s | damagedSound=%s | autoClothingOff=%s",
+			NPCCount, tostring(State.Busy), tostring(State.DamagedSoundId), tostring(State.ClothingAutoOff)))
+		print("[Frosted diagnostics]\n" .. table.concat(Lines, "\n"))
 		local Shown = {}
 		for Index = 1, math.min(#Lines, 14) do Shown[Index] = Lines[Index] end
 		if #Lines > 14 then table.insert(Shown, "... " .. tostring(#Lines - 14) .. " more line(s) in the output") end
 		Report.Text = table.concat(Shown, "\n")
-	end
-
-	Track(InspectButton.MouseButton1Click:Connect(Guard(function()
-		local Lines, Checked, Repaired, Wrong = {}, 0, 0, 0
-		EachNPC(function(NPC)
-			for _, Accessory in ipairs(NPC:GetChildren()) do
-				if Accessory:IsA("Accessory") then
-					Checked += 1
-					-- Only accessories this script created (recorded natural geometry) are repaired;
-					-- the game's own accessories are reported but never modified.
-					local Managed = typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3"
-					local VState, Detail = AccessoryFit.Verify(NPC, Accessory, Managed)
-					if VState == "repaired" then
-						Repaired += 1
-						table.insert(Lines, "REPAIRED " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
-					elseif VState == "wrong" then
-						Wrong += 1
-						table.insert(Lines, "WRONG (not ours, untouched) " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
-					elseif VState == "skipped" then
-						table.insert(Lines, "skipped " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
-					end
-				end
-			end
-			return true
-		end)
-		table.insert(Lines, 1, string.format("Checked %d accessories: %d repaired, %d wrong but not ours.", Checked, Repaired, Wrong))
-		ShowReport(Lines)
-		ShowToast(string.format("Attachments: %d checked, %d repaired", Checked, Repaired), Repaired > 0 and Theme.Good or Theme.Accent1)
+		ShowToast("Diagnostics printed to output", Theme.Good)
 	end)))
 
-	Track(RefitButton.MouseButton1Click:Connect(Guard(function()
-		local Lines, Done, Failed = {}, 0, 0
-		EachNPC(function(NPC)
-			for _, Accessory in ipairs(NPC:GetChildren()) do
-				if Accessory:IsA("Accessory") and typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3" then
-					local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
-					AccessoryFit.Verify(NPC, Accessory, true)
-					if Fitted then Done += 1 else Failed += 1 end
-					table.insert(Lines, (Fitted and "ok " or "FAILED ") .. NPC.Name .. " / " .. Accessory.Name .. ": " .. tostring(Info))
-				end
-			end
-			return true
-		end)
-		table.insert(Lines, 1, string.format("Re-fit %d accessories, %d failed.", Done, Failed))
-		ShowReport(Lines)
-		ShowToast(string.format("Re-fit %d accessories (%d failed)", Done, Failed), Failed > 0 and Theme.Warn or Theme.Good)
-	end)))
-
-	local ClearArmedAt = 0
-	Track(ClearButton.MouseButton1Click:Connect(Guard(function()
-		if os.clock() - ClearArmedAt > 4 then
-			ClearArmedAt = os.clock()
-			ClearButton.Text = "PRESS AGAIN TO CONFIRM"
+	local WipeArmedAt = 0
+	Track(WipeButton.MouseButton1Click:Connect(Guard(function()
+		if os.clock() - WipeArmedAt > 4 then
+			WipeArmedAt = os.clock()
+			WipeButton.Text = "PRESS AGAIN TO ERASE"
 			task.delay(4.1, function()
-				if os.clock() - ClearArmedAt > 4 then ClearButton.Text = "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES" end
+				if os.clock() - WipeArmedAt > 4 then WipeButton.Text = "ERASE SAVED ACCESSORY PRESETS" end
 			end)
 			return
 		end
-		ClearArmedAt = 0
-		ClearButton.Text = "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES"
-		-- Forget the persistent selections first, or the persistence hook would re-equip them.
-		if AccessoryFit.ClearPersistent then AccessoryFit.ClearPersistent() end
-		local Removed = 0
-		EachNPC(function(NPC)
-			for _, Accessory in ipairs(NPC:GetChildren()) do
-				if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
-					Accessory:Destroy()
-					Removed += 1
-				end
-			end
-			return true
-		end)
-		ShowReport({ "Removed " .. tostring(Removed) .. " catalog accessories from friendly NPCs." })
-		ShowToast("Removed " .. tostring(Removed) .. " catalog accessories", Theme.Good)
-	end)))
-
-	Track(DebugButton.MouseButton1Click:Connect(Guard(function()
-		State.OwnerDebug = not State.OwnerDebug
-		DebugButton.Text = State.OwnerDebug and "DEBUG LOGGING: ON" or "DEBUG LOGGING: OFF"
+		WipeArmedAt = 0
+		WipeButton.Text = "ERASE SAVED ACCESSORY PRESETS"
+		if not AccessoryFit.WipeSavedPresets then
+			Report.Text = "The accessory browser did not start, so there is nothing to erase."
+			return
+		end
+		local Removed, FileOk = AccessoryFit.WipeSavedPresets()
+		Report.Text = string.format("Erased %d saved preset(s)%s. The built-in preset is kept.", Removed,
+			FileOk and "" or "; the save file could not be removed")
+		ShowToast("Erased " .. tostring(Removed) .. " saved preset(s)", FileOk and Theme.Good or Theme.Warn)
 	end)))
 end
 
