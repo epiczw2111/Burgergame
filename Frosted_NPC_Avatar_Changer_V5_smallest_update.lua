@@ -6536,8 +6536,9 @@ do
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
-	local AccessoryIdBox = Input(AccessoriesPage, "Enter accessory asset ID...", UDim2.fromOffset(12, 456), UDim2.new(0.68, -18, 0, 34))
-	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 456), UDim2.new(0.32, -18, 0, 34), true)
+	-- Place the inserter alongside the catalog status row so it stays visible.
+	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(12, 286), UDim2.new(0.68, -18, 0, 34))
+	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 286), UDim2.new(0.32, -18, 0, 34), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
