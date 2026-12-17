@@ -7643,14 +7643,13 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						local Clone = SourceAccessory:Clone()
 						PartialClone = Clone
-						-- Apply the current size-slider multiplier and remember it so
-						-- later ally resizing can scale this accessory again.
-						local AccessoryScale = math.clamp(Features.Scale, 0.25, 6)
-						if math.abs(AccessoryScale - 1) > 0.001 then
-							if not ScaleCatalogAccessory(Clone, AccessoryScale) then
-								Clone:Destroy()
-								return
-							end
+						-- Use the Avatar Changer's shared accessory scaler, based on
+						-- this NPC's actual current scale relative to its saved base scale.
+						BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
+						local AccessoryScale = math.clamp(NPC:GetScale() / BaseScale[NPC], 0.25, 6)
+						if not ScaleCatalogAccessory(Clone, AccessoryScale) then
+							Clone:Destroy()
+							return
 						end
 						Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
 						Clone:SetAttribute("FrostedCatalogAccessory", true)
