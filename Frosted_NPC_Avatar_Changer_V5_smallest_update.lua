@@ -6338,6 +6338,7 @@ xpcall(function()
 	local AutoClothingEnabled = false
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 	local ClothingWatchers = setmetatable({}, { __mode = "k" })
+	local ClothingPropertyWatchers = setmetatable({}, { __mode = "k" })
 
 
 	local function ApplyAutoClothing(NPC)
@@ -6383,14 +6384,37 @@ xpcall(function()
 	local function QueueAutoClothing(NPC)
 		if not AutoClothingEnabled or not NPC or not NPC:IsA("Model") then return end
 
-		-- Games may add their default outfit after the NPC enters FriendlyFolder.
-		-- Watch for those late Shirt/Pants instances and re-apply our client outfit.
+		-- Some games overwrite ShirtTemplate/PantsTemplate on an existing
+		-- instance instead of adding a new clothing object. Watch both cases.
+		local function WatchClothingInstance(Child)
+			if not (Child:IsA("Shirt") or Child:IsA("Pants")) then return end
+			if ClothingPropertyWatchers[Child] then return end
+			ClothingPropertyWatchers[Child] = true
+			local Property = Child:IsA("Shirt") and "ShirtTemplate" or "PantsTemplate"
+			Child:GetPropertyChangedSignal(Property):Connect(function()
+				if not AutoClothingEnabled or NPC.Parent ~= FriendlyFolder then return end
+				local Expected = "rbxassetid://" .. tostring(Child:IsA("Shirt") and math.floor(AutoClothingShirtId) or math.floor(AutoClothingPantsId))
+				if Child.Name == "FrostedClientShirt" or Child.Name == "FrostedClientPants" then
+					if Child[Property] == Expected then return end
+				end
+				task.delay(0.15, function()
+					if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
+						QueueAutoClothing(NPC)
+					end
+				end)
+			end)
+		end
+
+		for _, Child in ipairs(NPC:GetChildren()) do
+			WatchClothingInstance(Child)
+		end
+
+		-- Also catch clothing objects inserted after the NPC is spawned.
 		if not ClothingWatchers[NPC] then
 			ClothingWatchers[NPC] = NPC.ChildAdded:Connect(function(Child)
-				if (Child:IsA("Shirt") or Child:IsA("Pants"))
-					and Child.Name ~= "FrostedClientShirt"
-					and Child.Name ~= "FrostedClientPants" then
-					task.delay(0.35, function()
+				if Child:IsA("Shirt") or Child:IsA("Pants") then
+					WatchClothingInstance(Child)
+					task.delay(0.25, function()
 						if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
 							QueueAutoClothing(NPC)
 						end
