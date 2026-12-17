@@ -6340,6 +6340,15 @@ xpcall(function()
 	local ClothingWatchers = setmetatable({}, { __mode = "k" })
 	local ClothingPropertyWatchers = setmetatable({}, { __mode = "k" })
 
+	-- Catalog item IDs are not the same as classic clothing template content IDs.
+	-- Assign the catalog URL so Roblox can resolve the underlying template.
+	local function GetClothingCatalogUrl(IsShirt)
+		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
+		if IsShirt then
+			return "https://www.roblox.com/catalog/" .. tostring(AssetId) .. "/Dominion-Defense-Force-ALT"
+		end
+		return "https://www.roblox.com/catalog/" .. tostring(AssetId) .. "/Dominion-Defense-Force"
+	end
 
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then
@@ -6365,12 +6374,12 @@ xpcall(function()
 
 			local Shirt = Instance.new("Shirt")
 			Shirt.Name = "FrostedClientShirt"
-			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingShirtId))
+			Shirt.ShirtTemplate = GetClothingCatalogUrl(true)
 			Shirt.Parent = NPC
 
 			local Pants = Instance.new("Pants")
 			Pants.Name = "FrostedClientPants"
-			Pants.PantsTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingPantsId))
+			Pants.PantsTemplate = GetClothingCatalogUrl(false)
 			Pants.Parent = NPC
 		end)
 		if not Ok then
@@ -6393,7 +6402,7 @@ xpcall(function()
 			local Property = Child:IsA("Shirt") and "ShirtTemplate" or "PantsTemplate"
 			Child:GetPropertyChangedSignal(Property):Connect(function()
 				if not AutoClothingEnabled or NPC.Parent ~= FriendlyFolder then return end
-				local Expected = "rbxassetid://" .. tostring(Child:IsA("Shirt") and math.floor(AutoClothingShirtId) or math.floor(AutoClothingPantsId))
+				local Expected = GetClothingCatalogUrl(Child:IsA("Shirt"))
 				if Child.Name == "FrostedClientShirt" or Child.Name == "FrostedClientPants" then
 					if Child[Property] == Expected then return end
 				end
