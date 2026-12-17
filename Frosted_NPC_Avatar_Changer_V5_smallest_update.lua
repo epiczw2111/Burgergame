@@ -5018,13 +5018,25 @@ xpcall(function()
 					Part.CFrame = Origin * CFrame.new(Relative.Position * Factor) * (Relative - Relative.Position)
 				end
 			end
-			-- SpecialMesh geometry and attachments need their own scaling pass.
+			-- Scale mesh geometry and attachment frames, including accessories
+			-- that were already parented and welded before ChildAdded fired.
 			for _, Object in ipairs(Accessory:GetDescendants()) do
 				if Object:IsA("Attachment") then
 					Object.CFrame = CFrame.new(Object.Position * Factor) * (Object.CFrame - Object.Position)
 				elseif Object:IsA("DataModelMesh") then
 					Object.Scale = Object.Scale * Factor
 					Object.Offset = Object.Offset * Factor
+				elseif Object:IsA("JointInstance") then
+					-- The body-side weld frame must remain fixed; scale the
+					-- accessory-side frame so the Handle stays aligned.
+					local Part0InAccessory = Object.Part0 and Object.Part0:IsDescendantOf(Accessory)
+					local Part1InAccessory = Object.Part1 and Object.Part1:IsDescendantOf(Accessory)
+					if Part0InAccessory then
+						Object.C0 = CFrame.new(Object.C0.Position * Factor) * (Object.C0 - Object.C0.Position)
+					end
+					if Part1InAccessory then
+						Object.C1 = CFrame.new(Object.C1.Position * Factor) * (Object.C1 - Object.C1.Position)
+					end
 				end
 			end
 			local Point = Accessory.AttachmentPoint
