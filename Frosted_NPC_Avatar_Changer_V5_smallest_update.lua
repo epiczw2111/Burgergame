@@ -6338,6 +6338,51 @@ xpcall(function()
 	local AutoClothingEnabled = false
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 
+	local ClothingTemplateCache = {}
+
+	local function ResolveClothingTemplate(CatalogId, ClassName, PropertyName)
+		local CacheKey = ClassName .. ":" .. tostring(CatalogId)
+		if ClothingTemplateCache[CacheKey] then
+			return ClothingTemplateCache[CacheKey]
+		end
+
+		-- Catalog item IDs are not texture IDs. Load the public classic-clothing
+		-- asset locally and read the actual ShirtTemplate/PantsTemplate value.
+		local Loaded
+		local Ok, Result = pcall(function()
+			return game:GetObjects("rbxassetid://" .. tostring(math.floor(CatalogId)))
+		end)
+		if not Ok or type(Result) ~= "table" then
+			error("Could not resolve catalog clothing ID " .. tostring(CatalogId) .. ": " .. tostring(Result))
+		end
+		Loaded = Result
+
+		local TemplateId
+		for _, Root in ipairs(Loaded) do
+			local ClothingObject
+			if Root:IsA(ClassName) then
+				ClothingObject = Root
+			else
+				ClothingObject = Root:FindFirstChildWhichIsA(ClassName, true)
+			end
+			if ClothingObject then
+				local Template = ClothingObject[PropertyName]
+				TemplateId = tostring(Template):match("%d+")
+				if TemplateId then break end
+			end
+		end
+
+		for _, Root in ipairs(Loaded) do
+			pcall(function() Root:Destroy() end)
+		end
+
+		if not TemplateId then
+			error("Catalog ID " .. tostring(CatalogId) .. " did not contain a classic " .. ClassName .. " template")
+		end
+		ClothingTemplateCache[CacheKey] = TemplateId
+		return TemplateId
+	end
+
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then
 			return false, "NPC is not in FriendlyFolder"
@@ -6351,9 +6396,12 @@ xpcall(function()
 		task.wait(0.25)
 
 		local Ok, Err = pcall(function()
+			-- Resolve marketplace/catalog IDs to the separate texture IDs first.
+			local ShirtTemplateId = ResolveClothingTemplate(AutoClothingShirtId, "Shirt", "ShirtTemplate")
+			local PantsTemplateId = ResolveClothingTemplate(AutoClothingPantsId, "Pants", "PantsTemplate")
 			Snapshot(NPC)
 
-			-- Client-side classic clothing: no server-only Humanoid description APIs.
+			-- Client-side classic clothing; no server-only Humanoid description APIs.
 			local OldShirt = NPC:FindFirstChildOfClass("Shirt")
 			if OldShirt then OldShirt:Destroy() end
 			local OldPants = NPC:FindFirstChildOfClass("Pants")
@@ -6361,17 +6409,13 @@ xpcall(function()
 
 			local Shirt = Instance.new("Shirt")
 			Shirt.Name = "FrostedClientShirt"
-			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingShirtId))
+			Shirt.ShirtTemplate = "rbxassetid://" .. ShirtTemplateId
 			Shirt.Parent = NPC
 
 			local Pants = Instance.new("Pants")
 			Pants.Name = "FrostedClientPants"
-			Pants.PantsTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingPantsId))
+			Pants.PantsTemplate = "rbxassetid://" .. PantsTemplateId
 			Pants.Parent = NPC
-
-			if Shirt.ShirtTemplate == "" or Pants.PantsTemplate == "" then
-				error("Clothing template properties were not set")
-			end
 		end)
 		if not Ok then
 			local Message = tostring(Err)
