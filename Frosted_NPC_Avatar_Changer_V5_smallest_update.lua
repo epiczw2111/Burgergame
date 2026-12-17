@@ -6782,6 +6782,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
 	local CatalogFetchGeneration = 0
+	local RenderAccessories
 	RefreshSelectList = function()
 		for _, Child in ipairs(SelectListScroll:GetChildren()) do
 			if Child:IsA("GuiObject") and not Child:IsA("UIListLayout") and not Child:IsA("UIPadding") then Child:Destroy() end
@@ -6846,7 +6847,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			if Child:IsA("GuiButton") then Child:Destroy() end
 		end
 	end
-	local function RenderAccessories()
+	RenderAccessories = function()
 		ClearTiles()
 		local Query, Filtered = SearchBox.Text:lower(), {}
 		for _, Item in ipairs(CatalogItems) do
