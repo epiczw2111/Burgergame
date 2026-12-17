@@ -7897,7 +7897,7 @@ do
 			end
 		end))
 	end, function(Err)
-		warn("[Frosted NPC Avatar Changer] Animation Scanner failed to start:\n" .. debug.traceback(tostring(Err), 2))
+		warn("[Frosted NPC Avatar Changer] Animation Scanner failed to start:\n" .. SafeTraceback(tostring(Err), 2))
 	end)
 end
 
@@ -8162,7 +8162,7 @@ if Config.ApplyOnStart and Config.StartUserId then
 end
 
 end, function(Err)
-	return debug.traceback(tostring(Err), 2)
+	return SafeTraceback(tostring(Err), 2)
 end) -- end of main xpcall
 
 if ScriptOk then
