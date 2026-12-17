@@ -6414,11 +6414,13 @@ xpcall(function()
 			ClothingWatchers[NPC] = NPC.ChildAdded:Connect(function(Child)
 				if Child:IsA("Shirt") or Child:IsA("Pants") then
 					WatchClothingInstance(Child)
-					task.delay(0.25, function()
-						if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
-							QueueAutoClothing(NPC)
-						end
-					end)
+					if Child.Name ~= "FrostedClientShirt" and Child.Name ~= "FrostedClientPants" then
+						task.delay(0.25, function()
+							if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
+								QueueAutoClothing(NPC)
+							end
+						end)
+					end
 				end
 			end)
 		end
