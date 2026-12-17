@@ -5036,9 +5036,9 @@ xpcall(function()
 			for _, Object in ipairs(Accessory:GetDescendants()) do
 				if Object:IsA("Attachment") then
 					Object.CFrame = CFrame.new(Object.Position * Factor) * (Object.CFrame - Object.Position)
-				elseif Object:IsA("SpecialMesh") or Object:IsA("BlockMesh") or Object:IsA("CylinderMesh") then
-					-- Explicit legacy mesh handling: these objects hold the visible
-					-- geometry scale independently of the Handle's BasePart.Size.
+				elseif Object:IsA("DataModelMesh") then
+					-- Scale the actual mesh geometry (SpecialMesh, BlockMesh,
+					-- CylinderMesh), not merely the Handle's BasePart.Size.
 					Object.Scale = Object.Scale * Factor
 					Object.Offset = Object.Offset * Factor
 				elseif Object:IsA("JointInstance") then
@@ -5065,12 +5065,15 @@ xpcall(function()
 		BaseScale[NPC] = BaseScale[NPC] or NPC:GetScale()
 		pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
 		NPC:ScaleTo(BaseScale[NPC] * Features.Scale)
+		-- Match accessories to the NPC's actual resulting model scale, not just
+		-- the GUI multiplier (the NPC may already have a non-default base scale).
+		local TargetAccessoryScale = math.clamp(NPC:GetScale(), 0.25, 6)
 		for _, Accessory in ipairs(NPC:GetChildren()) do
 			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedWatchdogAccessory") then
 				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
-				local Ratio = Features.Scale / math.max(PreviousScale, 0.001)
+				local Ratio = TargetAccessoryScale / math.max(PreviousScale, 0.001)
 				if math.abs(Ratio - 1) > 0.001 and ScaleCatalogAccessory(Accessory, Ratio) then
-					Accessory:SetAttribute("FrostedAccessoryScale", Features.Scale)
+					Accessory:SetAttribute("FrostedAccessoryScale", TargetAccessoryScale)
 				end
 			end
 		end
@@ -7829,10 +7832,10 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
 					BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
 					pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
-					-- Features.Scale is the authoritative multiplier used by ResizeNPC.
-					-- GetScale()/base can be stale for NPCs whose scale was set externally
-					-- or before this watchdog attached.
-					local TargetScale = math.clamp(tonumber(Features.Scale) or 1, 0.25, 6)
+					-- Inspect the NPC model's current scale after it has finished resizing.
+					-- This also handles allies that were already oversized before the
+					-- accessory watchdog was attached.
+					local TargetScale = math.clamp(NPC:GetScale(), 0.25, 6)
 					local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
 					local Ratio = TargetScale / math.max(PreviousScale, 0.001)
 					if math.abs(Ratio - 1) > 0.001 then
