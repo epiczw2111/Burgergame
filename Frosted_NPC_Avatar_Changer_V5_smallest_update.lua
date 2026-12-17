@@ -7648,6 +7648,28 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end))
 
 	RefreshPresetList = function()
+		-- Safety-net the built-in preset at render time so it cannot be hidden
+		-- by saved-preset loading or a later list refresh.
+		local HasWCRSOrden = false
+		for _, ExistingPreset in ipairs(AccessoryPresets) do
+			if type(ExistingPreset) == "table" and ExistingPreset.Name == "WCRS Orden" then
+				HasWCRSOrden = true
+				break
+			end
+		end
+		if not HasWCRSOrden then
+			table.insert(AccessoryPresets, 1, {
+				Name = "WCRS Orden",
+				Accessories = {
+					{ Id = 12308676356, Name = "WCRS Orden Helmet", Category = "Accessory" },
+					{ Id = 12309417998, Name = "WCRS Orden Goggles", Category = "Accessory" },
+					{ Id = 12310114348, Name = "WCRS Orden Vest", Category = "Accessory" },
+					{ Id = 16270492547, Name = "WCRS Orden Hoodie", Category = "Accessory" },
+					{ Id = 12383310673, Name = "WCRS Orden Belt", Category = "Accessory" },
+					{ Id = 6589575583, Name = "WCRS Orden Headset", Category = "Accessory" },
+				},
+			})
+		end
 		for _, Child in ipairs(PresetList:GetChildren()) do
 			if Child:IsA("GuiButton") then Child:Destroy() end
 		end
