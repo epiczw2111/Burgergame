@@ -6345,23 +6345,17 @@ xpcall(function()
 			return
 		end
 		local Count = EachNPC(function(NPC)
-			if not NPC:FindFirstChildOfClass("Humanoid") then return false end
+			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+			if not Humanoid then return false end
 			Snapshot(NPC)
-			local Shirt = NPC:FindFirstChildOfClass("Shirt")
-			if not Shirt then
-				Shirt = Instance.new("Shirt")
-				Shirt.Parent = NPC
-			end
-			local Pants = NPC:FindFirstChildOfClass("Pants")
-			if not Pants then
-				Pants = Instance.new("Pants")
-				Pants.Parent = NPC
-			end
-			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(ShirtId)
-			Pants.PantsTemplate = "rbxassetid://" .. tostring(PantsId)
+			-- Catalog clothing IDs belong on HumanoidDescription, not directly in ShirtTemplate/PantsTemplate.
+			local Description = Humanoid:GetAppliedDescription()
+			Description.Shirt = ShirtId
+			Description.Pants = PantsId
+			Humanoid:ApplyDescription(Description)
 			return true
 		end)
-		ShowToast("Clothing applied to " .. tostring(Count) .. " friendly NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
+		ShowToast("WCRS clothing applied to " .. tostring(Count) .. " friendly NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
 	end)
 
 	local GearPage = TabPages.Gear
