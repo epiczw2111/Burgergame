@@ -6371,15 +6371,75 @@ xpcall(function()
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 	local ClothingWatchers = setmetatable({}, { __mode = "k" })
 	local ClothingPropertyWatchers = setmetatable({}, { __mode = "k" })
+	local ClothingTemplateCache = {}   -- "Shirt:<assetId>" -> real template content id
+	local ClothingResolving = {}       -- single-flight guard while a template is being resolved
+	-- Fallback ONLY: texture ids for the two default Dominion items, used if the asset
+	-- itself cannot be loaded. The configured asset ids above are never changed.
+	local ClothingKnownTextures = {
+		Shirt = { [17417478853] = "rbxassetid://17417478832" },
+		Pants = { [17417459733] = "rbxassetid://17417459614" },
+	}
 
-	-- Catalog item IDs are not the same as classic clothing template content IDs.
-	-- Assign the catalog URL so Roblox can resolve the underlying template.
-	local function GetClothingCatalogUrl(IsShirt)
+	local function ClothingOn()
+		return AutoClothingEnabled and not State.ClothingAutoOff
+	end
+
+	-- ROOT CAUSE of the naked NPCs: 17417478853 / 17417459733 are the ASSET ids of the
+	-- Shirt / Pants catalog items, not the ids of the texture image. ShirtTemplate and
+	-- PantsTemplate need the IMAGE id, so a catalog URL or rbxassetid://<item id> points at
+	-- something that is not an image, the template renders blank and the body looks bare,
+	-- with no error. The real template is stored inside the Shirt/Pants object, so load
+	-- that object and read its template.
+	local function ResolveClothingTemplate(IsShirt)
+		local Class = IsShirt and "Shirt" or "Pants"
+		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
 		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
-		if IsShirt then
-			return "https://www.roblox.com/catalog/" .. tostring(AssetId) .. "/Dominion-Defense-Force-ALT"
+		local Key = Class .. ":" .. tostring(AssetId)
+		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
+		if ClothingResolving[Key] then
+			local Waited = 0
+			while ClothingResolving[Key] and Waited < 15 do
+				Waited += task.wait(0.1)
+			end
+			return ClothingTemplateCache[Key], "template resolution timed out or failed"
 		end
-		return "https://www.roblox.com/catalog/" .. tostring(AssetId) .. "/Dominion-Defense-Force"
+		ClothingResolving[Key] = true
+		local Template, Why
+		local Ok, Objects = pcall(function()
+			return game:GetObjects("rbxassetid://" .. tostring(AssetId))
+		end)
+		if not Ok then
+			Why = "GetObjects error: " .. tostring(Objects)
+		elseif type(Objects) ~= "table" or #Objects == 0 then
+			Why = "GetObjects returned nothing (asset missing, not public, or not loadable here)"
+		else
+			for _, Object in ipairs(Objects) do
+				local Item = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
+				if Item and type(Item[Property]) == "string" and Item[Property] ~= "" then
+					Template = Item[Property]
+					break
+				end
+			end
+			if not Template then
+				Why = "asset " .. tostring(AssetId) .. " contains no " .. Class .. " with a " .. Property
+			end
+			for _, Object in ipairs(Objects) do
+				pcall(function() Object:Destroy() end) -- probe objects; destroy is best-effort
+			end
+		end
+		if not Template then
+			local Known = ClothingKnownTextures[Class][AssetId]
+			if Known then
+				warn("[Frosted NPC Avatar Changer] " .. Class .. " " .. tostring(AssetId) .. " could not be loaded (" ..
+					tostring(Why) .. "); using the known texture " .. Known)
+				Template = Known
+			else
+				warn("[Frosted NPC Avatar Changer] Cannot resolve " .. Class .. " " .. tostring(AssetId) .. ": " .. tostring(Why))
+			end
+		end
+		if Template then ClothingTemplateCache[Key] = Template end
+		ClothingResolving[Key] = nil
+		return Template, Why
 	end
 
 	local function ApplyAutoClothing(NPC)
@@ -6390,56 +6450,82 @@ xpcall(function()
 		if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder then
 			return false, "Humanoid was not ready"
 		end
-
 		NPC:WaitForChild("Head", 5)
-		task.wait(0.25)
 
+		-- Resolve before touching the NPC: a failure here must never strip its clothes.
+		local ShirtTemplate, ShirtWhy = ResolveClothingTemplate(true)
+		local PantsTemplate, PantsWhy = ResolveClothingTemplate(false)
+		if not ShirtTemplate or not PantsTemplate then
+			return false, "template not resolved (shirt: " .. tostring(ShirtWhy) .. "; pants: " .. tostring(PantsWhy) .. ")"
+		end
+		if not NPC.Parent or NPC.Parent ~= FriendlyFolder then return false, "NPC left FriendlyFolder" end
+
+		local Step = "start"
 		local Ok, Err = pcall(function()
+			Step = "snapshot"
 			Snapshot(NPC)
-
-			-- Client-side classic clothing. Roblox's ContentId resolver accepts
-			-- the catalog page URL directly; no asset-download request is needed.
-			local OldShirt = NPC:FindFirstChildOfClass("Shirt")
-			if OldShirt then OldShirt:Destroy() end
-			local OldPants = NPC:FindFirstChildOfClass("Pants")
-			if OldPants then OldPants:Destroy() end
-
-			local Shirt = Instance.new("Shirt")
-			Shirt.Name = "FrostedClientShirt"
-			Shirt.ShirtTemplate = GetClothingCatalogUrl(true)
-			Shirt.Parent = NPC
-
-			local Pants = Instance.new("Pants")
-			Pants.Name = "FrostedClientPants"
-			Pants.PantsTemplate = GetClothingCatalogUrl(false)
-			Pants.Parent = NPC
+			for _, Spec in ipairs({
+				{ Class = "Shirt", Property = "ShirtTemplate", Template = ShirtTemplate, Name = "FrostedClientShirt" },
+				{ Class = "Pants", Property = "PantsTemplate", Template = PantsTemplate, Name = "FrostedClientPants" },
+			}) do
+				-- Keep one managed instance; remove the game's own (and any duplicates).
+				local Managed
+				for _, Child in ipairs(NPC:GetChildren()) do
+					if Child:IsA(Spec.Class) then
+						if Child.Name == Spec.Name and not Managed then
+							Managed = Child
+						else
+							Step = "remove old " .. Spec.Class
+							Child:Destroy()
+						end
+					end
+				end
+				if not Managed then
+					Step = "create " .. Spec.Class
+					Managed = Instance.new(Spec.Class)
+					Managed.Name = Spec.Name
+				end
+				if Managed[Spec.Property] ~= Spec.Template then
+					Step = "assign " .. Spec.Property
+					Managed[Spec.Property] = Spec.Template
+				end
+				if Managed.Parent ~= NPC then
+					Step = "parent " .. Spec.Class
+					Managed.Parent = NPC
+				end
+				Step = "verify " .. Spec.Property
+				if Managed[Spec.Property] ~= Spec.Template then
+					error(Spec.Property .. " read back as '" .. tostring(Managed[Spec.Property]) .. "'")
+				end
+			end
 		end)
 		if not Ok then
-			local Message = tostring(Err)
-			warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC.Name .. ": " .. Message)
+			local Message = "step '" .. Step .. "': " .. tostring(Err)
+			warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC:GetFullName() .. " - " .. Message)
 			return false, Message
 		end
 		return true
 	end
 
 	local function QueueAutoClothing(NPC)
-		if not AutoClothingEnabled or not NPC or not NPC:IsA("Model") then return end
+		if not ClothingOn() or not NPC or not NPC:IsA("Model") then return end
 
-		-- Some games overwrite ShirtTemplate/PantsTemplate on an existing
-		-- instance instead of adding a new clothing object. Watch both cases.
+		-- The game may overwrite the template on an instance or replace/remove the instance.
+		-- Only a template that differs from the resolved one triggers a reapply, so our own
+		-- writes can never loop.
 		local function WatchClothingInstance(Child)
 			if not (Child:IsA("Shirt") or Child:IsA("Pants")) then return end
 			if ClothingPropertyWatchers[Child] then return end
 			ClothingPropertyWatchers[Child] = true
-			local Property = Child:IsA("Shirt") and "ShirtTemplate" or "PantsTemplate"
+			local IsShirt = Child:IsA("Shirt")
+			local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
 			Child:GetPropertyChangedSignal(Property):Connect(function()
-				if not AutoClothingEnabled or NPC.Parent ~= FriendlyFolder then return end
-				local Expected = GetClothingCatalogUrl(Child:IsA("Shirt"))
-				if Child.Name == "FrostedClientShirt" or Child.Name == "FrostedClientPants" then
-					if Child[Property] == Expected then return end
-				end
+				if not ClothingOn() or NPC.Parent ~= FriendlyFolder then return end
+				local Expected = ClothingTemplateCache[(IsShirt and "Shirt:" or "Pants:") ..
+					tostring(math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId))]
+				if Expected and Child[Property] == Expected then return end
 				task.delay(0.15, function()
-					if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
+					if ClothingOn() and NPC.Parent == FriendlyFolder then
 						QueueAutoClothing(NPC)
 					end
 				end)
@@ -6450,33 +6536,43 @@ xpcall(function()
 			WatchClothingInstance(Child)
 		end
 
-		-- Also catch clothing objects inserted after the NPC is spawned.
 		if not ClothingWatchers[NPC] then
-			ClothingWatchers[NPC] = NPC.ChildAdded:Connect(function(Child)
-				if Child:IsA("Shirt") or Child:IsA("Pants") then
-					WatchClothingInstance(Child)
-					if Child.Name ~= "FrostedClientShirt" and Child.Name ~= "FrostedClientPants" then
-						task.delay(0.25, function()
-							if AutoClothingEnabled and NPC.Parent == FriendlyFolder then
-								QueueAutoClothing(NPC)
-							end
-						end)
+			local function Requeue(Delay)
+				task.delay(Delay, function()
+					if ClothingOn() and NPC.Parent == FriendlyFolder then
+						QueueAutoClothing(NPC)
 					end
-				end
-			end)
+				end)
+			end
+			ClothingWatchers[NPC] = {
+				NPC.ChildAdded:Connect(function(Child)
+					if Child:IsA("Shirt") or Child:IsA("Pants") then
+						WatchClothingInstance(Child)
+						if Child.Name ~= "FrostedClientShirt" and Child.Name ~= "FrostedClientPants" then
+							Requeue(0.25)
+						end
+					end
+				end),
+				-- Our own clothing being deleted by the game also needs a reapply.
+				NPC.ChildRemoved:Connect(function(Child)
+					if Child.Name == "FrostedClientShirt" or Child.Name == "FrostedClientPants" then
+						Requeue(0.25)
+					end
+				end),
+			}
 		end
 
 		local Token = {}
 		ClothingApplyTokens[NPC] = Token
 		task.spawn(function()
-			-- Reapply in several passes because some games finish dressing NPCs
-			-- after parenting them into FriendlyFolder.
+			-- The game can finish dressing the NPC after it is parented, so retry until one
+			-- pass succeeds, then stop. Applying is idempotent, so extra passes are cheap.
 			for _, Delay in ipairs({0.35, 1.1, 2.4}) do
 				task.wait(Delay)
-				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return end
+				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder or not ClothingOn() then return end
 				local Applied, ApplyError = ApplyAutoClothing(NPC)
 				if not Applied then
-					warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC.Name .. ": " .. tostring(ApplyError))
+					warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC:GetFullName() .. ": " .. tostring(ApplyError))
 				end
 			end
 		end)
@@ -6499,12 +6595,22 @@ xpcall(function()
 		end
 		AutoClothingShirtId = ShirtId
 		AutoClothingPantsId = PantsId
-		AutoClothingEnabled = true
-		local Count = EachNPC(function(NPC)
-			QueueAutoClothing(NPC)
-			return true
+		task.spawn(function()
+			-- Resolve first so a bad ID is reported instead of silently producing bare NPCs.
+			local ShirtTemplate, ShirtWhy = ResolveClothingTemplate(true)
+			local PantsTemplate, PantsWhy = ResolveClothingTemplate(false)
+			if not ShirtTemplate or not PantsTemplate then
+				ShowToast("Clothing ID could not be loaded: " .. tostring(not ShirtTemplate and ShirtWhy or PantsWhy):sub(1, 70), Theme.Bad)
+				return
+			end
+			State.ClothingAutoOff = false
+			AutoClothingEnabled = true
+			local Count = EachNPC(function(NPC)
+				QueueAutoClothing(NPC)
+				return true
+			end)
+			ShowToast("Clothing queued for " .. tostring(Count) .. " friendly NPC(s); auto-apply enabled", Count > 0 and Theme.Good or Theme.Warn)
 		end)
-		ShowToast("Clothing queued for " .. tostring(Count) .. " friendly NPC(s); auto-apply enabled", Count > 0 and Theme.Good or Theme.Warn)
 	end)
 
 	-- Keep the selected outfit on every friendly NPC that spawns after this script starts.
@@ -6862,6 +6968,8 @@ xpcall(function()
 
 	local OldRestoreAll, OldUnload = RestoreAll, Unload
 	RestoreAll = function()
+		-- Restore must win: stop the clothing watchers from re-dressing NPCs until Apply is pressed again.
+		State.ClothingAutoOff = true
 		ClearExtras()
 		return OldRestoreAll()
 	end
