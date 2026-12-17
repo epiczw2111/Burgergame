@@ -306,6 +306,16 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
+-- Safe traceback fallback for executors that omit debug.traceback.
+local function SafeTraceback(Err, Level)
+	local DebugLibrary = debug
+	if DebugLibrary and type(DebugLibrary.traceback) == "function" then
+		local Ok, Result = pcall(DebugLibrary.traceback, tostring(Err), Level or 2)
+		if Ok and Result then return Result end
+	end
+	return tostring(Err)
+end
+
 -- Everything runs inside xpcall so startup errors include a traceback.
 local ScriptOk, ScriptErr = xpcall(function()
 
@@ -7339,7 +7349,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", AccessoryToEquip.Name, Applied),
 					Applied > 0 and Theme.Good or Theme.Warn)
 			end
-			end, debug.traceback)
+			end, SafeTraceback)
 			if not WorkerOk then
 				warn("[Frosted NPC Avatar Changer] Accessory equip failed: " .. tostring(WorkerError))
 				if not Quiet then ShowToast("Accessory error: " .. tostring(WorkerError):sub(1, 110), Theme.Bad) end
@@ -7586,7 +7596,7 @@ end
 
 
 end, function(Err)
-	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. debug.traceback(tostring(Err), 2))
+	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. SafeTraceback(tostring(Err), 2))
 end)
 
 
