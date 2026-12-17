@@ -6338,51 +6338,7 @@ xpcall(function()
 	local AutoClothingEnabled = false
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 
-	local ClothingTemplateCache = {}
 
-	local function ResolveClothingTemplate(CatalogId, ClassName, PropertyName)
-		local CacheKey = ClassName .. ":" .. tostring(CatalogId)
-		if ClothingTemplateCache[CacheKey] then
-			return ClothingTemplateCache[CacheKey]
-		end
-
-		-- Load the catalog clothing asset through Roblox's asset loader.
-		-- This avoids the Asset Delivery HTTP endpoint, which returned 401
-		-- in the user's client/executor environment.
-		local Loaded
-		local Ok, Result = pcall(function()
-			return game:GetObjects("rbxassetid://" .. tostring(math.floor(CatalogId)))
-		end)
-		if not Ok or type(Result) ~= "table" then
-			error("Roblox could not load catalog asset " .. tostring(CatalogId) .. " with GetObjects: " .. tostring(Result))
-		end
-		Loaded = Result
-
-		local TemplateId
-		for _, Root in ipairs(Loaded) do
-			local ClothingObject
-			if Root:IsA(ClassName) then
-				ClothingObject = Root
-			else
-				ClothingObject = Root:FindFirstChildWhichIsA(ClassName, true)
-			end
-			if ClothingObject then
-				TemplateId = tostring(ClothingObject[PropertyName]):match("%d+")
-				if TemplateId then break end
-			end
-		end
-
-		for _, Root in ipairs(Loaded) do
-			pcall(function() Root:Destroy() end)
-		end
-
-		if not TemplateId then
-			error("Catalog asset " .. tostring(CatalogId) .. " loaded, but contained no classic " .. ClassName .. " template")
-		end
-
-		ClothingTemplateCache[CacheKey] = TemplateId
-		return TemplateId
-	end
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then
 			return false, "NPC is not in FriendlyFolder"
@@ -6396,12 +6352,10 @@ xpcall(function()
 		task.wait(0.25)
 
 		local Ok, Err = pcall(function()
-			-- Resolve marketplace/catalog IDs to the separate texture IDs first.
-			local ShirtTemplateId = ResolveClothingTemplate(AutoClothingShirtId, "Shirt", "ShirtTemplate")
-			local PantsTemplateId = ResolveClothingTemplate(AutoClothingPantsId, "Pants", "PantsTemplate")
 			Snapshot(NPC)
 
-			-- Client-side classic clothing; no server-only Humanoid description APIs.
+			-- Client-side classic clothing. Roblox's ContentId resolver accepts
+			-- the catalog page URL directly; no asset-download request is needed.
 			local OldShirt = NPC:FindFirstChildOfClass("Shirt")
 			if OldShirt then OldShirt:Destroy() end
 			local OldPants = NPC:FindFirstChildOfClass("Pants")
@@ -6409,12 +6363,12 @@ xpcall(function()
 
 			local Shirt = Instance.new("Shirt")
 			Shirt.Name = "FrostedClientShirt"
-			Shirt.ShirtTemplate = "rbxassetid://" .. ShirtTemplateId
+			Shirt.ShirtTemplate = "https://www.roblox.com/catalog/" .. tostring(math.floor(AutoClothingShirtId))
 			Shirt.Parent = NPC
 
 			local Pants = Instance.new("Pants")
 			Pants.Name = "FrostedClientPants"
-			Pants.PantsTemplate = "rbxassetid://" .. PantsTemplateId
+			Pants.PantsTemplate = "https://www.roblox.com/catalog/" .. tostring(math.floor(AutoClothingPantsId))
 			Pants.Parent = NPC
 		end)
 		if not Ok then
