@@ -1,0 +1,22 @@
+name: Check Luau syntax
+
+on:
+  push:
+    paths:
+      - "Frosted_NPC_Avatar_Changer_V5_smallest_update.lua"
+      - ".github/workflows/check-luau-syntax.yml"
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Luau compiler
+        run: |
+          curl -L https://github.com/luau-lang/luau/releases/download/0.750/luau-ubuntu.zip -o luau.zip
+          unzip luau.zip -d luau-bin
+          chmod +x luau-bin/luau-compile
+      - name: Compile avatar changer
+        run: luau-bin/luau-compile Frosted_NPC_Avatar_Changer_V5_smallest_update.lua > /dev/null
