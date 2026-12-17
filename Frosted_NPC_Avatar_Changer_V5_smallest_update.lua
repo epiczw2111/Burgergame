@@ -5006,15 +5006,28 @@ xpcall(function()
 	-- Scale catalog accessories independently because Model:ScaleTo may not
 	-- resize accessory parts that were added after the model's first scale operation.
 	local function ScaleCatalogAccessory(Accessory, Factor)
-		local Handle = Accessory:FindFirstChild("Handle")
-		if not Handle or not Handle:IsA("BasePart") or Factor <= 0 then return false end
-		local Origin = Handle.CFrame
+		if not Accessory or Factor <= 0 then return false end
+		-- Use the accessory's mesh-bearing part as the scaling origin when possible;
+		-- do not assume the Handle's dimensions represent the visible mesh.
+		local OriginPart
+		for _, Object in ipairs(Accessory:GetDescendants()) do
+			if Object:IsA("MeshPart") then
+				OriginPart = Object
+				break
+			elseif Object:IsA("BasePart") and not OriginPart then
+				OriginPart = Object
+			end
+		end
+		if not OriginPart then return false end
+		local Origin = OriginPart.CFrame
 		local Ok = pcall(function()
-			-- Scale every physical piece around the Handle, preserving its rotation.
+			-- Scale physical mesh parts and their relative placement around the mesh origin.
 			for _, Part in ipairs(Accessory:GetDescendants()) do
 				if Part:IsA("BasePart") then
 					local Relative = Origin:ToObjectSpace(Part.CFrame)
-					Part.Size = Part.Size * Factor
+					if Part:IsA("MeshPart") or not Part:FindFirstChildWhichIsA("DataModelMesh") then
+						Part.Size = Part.Size * Factor
+					end
 					Part.CFrame = Origin * CFrame.new(Relative.Position * Factor) * (Relative - Relative.Position)
 				end
 			end
@@ -7786,9 +7799,21 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				local Ok, Err = xpcall(function()
 					-- ChildAdded can fire before Humanoid:AddAccessory finishes creating
 					-- the AccessoryWeld. Wait for the Handle and let Roblox finish attaching it.
-					local Handle = Accessory:FindFirstChild("Handle") or Accessory:WaitForChild("Handle", 3)
-					if not Handle or not Handle:IsA("BasePart") then
-						warn("[Frosted NPC Avatar Changer] Accessory has no usable Handle: " .. Accessory.Name)
+					-- Wait for actual visible mesh geometry, not for Handle size.
+					local Deadline = os.clock() + 3
+					local HasMesh = false
+					repeat
+						for _, Object in ipairs(Accessory:GetDescendants()) do
+							if Object:IsA("MeshPart") or Object:IsA("DataModelMesh") then
+								HasMesh = true
+								break
+							end
+						end
+						if HasMesh then break end
+						task.wait(0.1)
+					until os.clock() >= Deadline or not Accessory.Parent
+					if not HasMesh then
+						warn("[Frosted NPC Avatar Changer] No visible mesh geometry found: " .. Accessory.Name)
 						return
 					end
 					task.wait(0.15)
