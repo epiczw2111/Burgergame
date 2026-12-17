@@ -6310,7 +6310,7 @@ xpcall(function()
 
 
 	local ClothingPage = TabPages.Clothing
-	Title(ClothingPage, "NPC CLOTHING ADDER", "WCRS clothing is automatically applied to existing and newly spawned friendly NPCs. EnemyFolder is excluded.")
+	Title(ClothingPage, "NPC CLOTHING ADDER", "Apply any shirt and pants IDs; future friendly NPC spawns will keep that outfit. EnemyFolder is excluded.")
 
 	local AutoClothingShirtId = 17888662009
 	local AutoClothingPantsId = 17888647183
@@ -6329,11 +6329,13 @@ xpcall(function()
 	Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 278),
 		BackgroundTransparency = 1,
-		Text = "WCRS clothing is active by default. Custom IDs entered here become the automatic outfit after Apply.",
+		Text = "Automatic clothing starts after you press Apply. Newly spawned friendly NPCs will then wear the IDs you applied.",
 		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Theme.SubText, Parent = ClothingPage,
 	})
+
+	local AutoClothingEnabled = false
 
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then return false end
@@ -6367,6 +6369,7 @@ xpcall(function()
 		end
 		AutoClothingShirtId = ShirtId
 		AutoClothingPantsId = PantsId
+		AutoClothingEnabled = true
 		local Count = EachNPC(function(NPC)
 			return ApplyAutoClothing(NPC)
 		end)
@@ -6377,16 +6380,11 @@ xpcall(function()
 	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
 		if not NPC:IsA("Model") then return end
 		task.spawn(function()
-			ApplyAutoClothing(NPC)
+			if AutoClothingEnabled then
+				ApplyAutoClothing(NPC)
+			end
 		end)
 	end))
-
-	-- Also outfit friendly NPCs that were already present when the GUI loaded.
-	task.spawn(function()
-		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-			ApplyAutoClothing(NPC)
-		end
-	end)
 
 	local GearPage = TabPages.Gear
 	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
