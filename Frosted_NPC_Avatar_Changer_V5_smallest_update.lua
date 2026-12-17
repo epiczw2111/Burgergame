@@ -6945,6 +6945,21 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end
 
 	LoadAccessoryPresets()
+
+	-- Built-in WCRS Orden accessory set.
+	-- Keep this out of the saved-preset loader to avoid duplicate entries.
+	table.insert(AccessoryPresets, 1, {
+		Name = "WCRS Orden",
+		Accessories = {
+			{ Id = 12308676356, Name = "WCRS Orden Helmet", Category = "Accessory" },
+			{ Id = 12309417998, Name = "WCRS Orden Goggles", Category = "Accessory" },
+			{ Id = 12310114348, Name = "WCRS Orden Vest", Category = "Accessory" },
+			{ Id = 16270492547, Name = "WCRS Orden Hoodie", Category = "Accessory" },
+			{ Id = 12383310673, Name = "WCRS Orden Belt", Category = "Accessory" },
+			{ Id = 6589575583, Name = "WCRS Orden Headset", Category = "Accessory" },
+		},
+	})
+
 	local SelectedPresetIndex
 	local PresetPanel = Create("Frame", {
 		Name = "AccessoryPresetsPanel",
