@@ -1994,6 +1994,7 @@ local PresetsPage = MakePage("PresetsPage")
 local FacePresetsPage = MakePage("FacePresetsPage")
 local UserPresetsPage = MakePage("UserPresetsPage")
 local HandlesPage = MakePage("HandlesPage")
+local ClothingPage = MakePage("ClothingPage")
 local ChangelogPage = MakePage("ChangelogPage")
 local FeedbackPage = MakePage("FeedbackPage")
 Body.Visible = true
@@ -2002,7 +2003,7 @@ local CurrentTab = "Home"
 local ContentHidden = false
 local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
-	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Size = MakePage("SizePage"),
+	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,
 }
@@ -2019,7 +2020,7 @@ do
 	local Items = {
 		{ "Home", "⌂  OVERVIEW" }, { "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" },
 		{ "Faces", "◉  FACES" }, { "Saved", "▣  SAVED" }, { "Gear", "✣  TOOL CHANGER" },
-		{ "Handles", "⬡  HANDLES" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
+		{ "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Feedback", "✉  FEEDBACK" },
 		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" },
 		{ "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Changelog", "≡  CHANGELOG" },
@@ -6307,6 +6308,61 @@ xpcall(function()
 		end
 	end)
 
+
+	local ClothingPage = TabPages.Clothing
+	Title(ClothingPage, "NPC CLOTHING ADDER", "Apply classic shirt and pants IDs to friendly NPCs. EnemyFolder is excluded.")
+
+	local PresetLabel = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
+		BackgroundTransparency = 1, Text = "PRESET: DOMINIAN",
+		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.Ice,
+		TextXAlignment = Enum.TextXAlignment.Left, Parent = ClothingPage,
+	})
+	local ShirtBox = Input(ClothingPage, "Shirt ID", UDim2.fromOffset(12, 98), UDim2.new(1, -24, 0, 34))
+	local PantsBox = Input(ClothingPage, "Pants ID", UDim2.fromOffset(12, 140), UDim2.new(1, -24, 0, 34))
+	local PresetButton = MakeButton(ClothingPage, "LOAD DOMINIAN PRESET", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 36), false)
+	local ApplyButton = MakeButton(ClothingPage, "APPLY CLOTHING TO FRIENDLY NPCs", UDim2.fromOffset(12, 230), UDim2.new(1, -24, 0, 38), true)
+	Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 278),
+		BackgroundTransparency = 1,
+		Text = "Enter catalog clothing IDs, or load the built-in Dominian preset. Applying replaces the NPC's current classic shirt and pants.",
+		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Theme.SubText, Parent = ClothingPage,
+	})
+
+	PresetButton.MouseButton1Click:Connect(function()
+		ShirtBox.Text = "17417478853"
+		PantsBox.Text = "17417459733"
+		ShowToast("Dominian preset loaded", Theme.Good)
+	end)
+
+	ApplyButton.MouseButton1Click:Connect(function()
+		local ShirtId = tonumber(ShirtBox.Text:match("%d+"))
+		local PantsId = tonumber(PantsBox.Text:match("%d+"))
+		if not ShirtId or not PantsId then
+			ShowToast("Enter valid Shirt and Pants IDs", Theme.Warn)
+			return
+		end
+		local Count = EachNPC(function(NPC)
+			if not NPC:FindFirstChildOfClass("Humanoid") then return false end
+			Snapshot(NPC)
+			local Shirt = NPC:FindFirstChildOfClass("Shirt")
+			if not Shirt then
+				Shirt = Instance.new("Shirt")
+				Shirt.Parent = NPC
+			end
+			local Pants = NPC:FindFirstChildOfClass("Pants")
+			if not Pants then
+				Pants = Instance.new("Pants")
+				Pants.Parent = NPC
+			end
+			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(ShirtId)
+			Pants.PantsTemplate = "rbxassetid://" .. tostring(PantsId)
+			return true
+		end)
+		ShowToast("Clothing applied to " .. tostring(Count) .. " friendly NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
+	end)
 
 	local GearPage = TabPages.Gear
 	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
