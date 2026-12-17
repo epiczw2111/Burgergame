@@ -5022,7 +5022,7 @@ xpcall(function()
 			for _, Object in ipairs(Accessory:GetDescendants()) do
 				if Object:IsA("Attachment") then
 					Object.CFrame = CFrame.new(Object.Position * Factor) * (Object.CFrame - Object.Position)
-				elseif Object:IsA("SpecialMesh") then
+				elseif Object:IsA("DataModelMesh") then
 					Object.Scale = Object.Scale * Factor
 					Object.Offset = Object.Offset * Factor
 				end
