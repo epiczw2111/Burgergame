@@ -6347,28 +6347,35 @@ xpcall(function()
 			return false, "Humanoid was not ready"
 		end
 
-		NPC:WaitForChild("HumanoidRootPart", 5)
 		NPC:WaitForChild("Head", 5)
-		task.wait(0.5)
+		task.wait(0.25)
 
 		local Ok, Err = pcall(function()
 			Snapshot(NPC)
-			local Description = Humanoid:GetAppliedDescription()
-			Description.Shirt = math.floor(AutoClothingShirtId)
-			Description.Pants = math.floor(AutoClothingPantsId)
 
-			-- Use the yielding API so the description is fully applied before verification.
-			Humanoid:ApplyDescriptionAsync(Description)
+			-- Client-side classic clothing: no server-only Humanoid description APIs.
+			local OldShirt = NPC:FindFirstChildOfClass("Shirt")
+			if OldShirt then OldShirt:Destroy() end
+			local OldPants = NPC:FindFirstChildOfClass("Pants")
+			if OldPants then OldPants:Destroy() end
 
-			local Applied = Humanoid:GetAppliedDescription()
-			if Applied.Shirt ~= math.floor(AutoClothingShirtId)
-				or Applied.Pants ~= math.floor(AutoClothingPantsId) then
-				error("Roblox did not retain the requested shirt/pants IDs")
+			local Shirt = Instance.new("Shirt")
+			Shirt.Name = "FrostedClientShirt"
+			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingShirtId))
+			Shirt.Parent = NPC
+
+			local Pants = Instance.new("Pants")
+			Pants.Name = "FrostedClientPants"
+			Pants.PantsTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingPantsId))
+			Pants.Parent = NPC
+
+			if Shirt.ShirtTemplate == "" or Pants.PantsTemplate == "" then
+				error("Clothing template properties were not set")
 			end
 		end)
 		if not Ok then
 			local Message = tostring(Err)
-			warn("[Frosted NPC Avatar Changer] Clothing apply failed for " .. NPC.Name .. ": " .. Message)
+			warn("[Frosted NPC Avatar Changer] Client clothing failed for " .. NPC.Name .. ": " .. Message)
 			return false, Message
 		end
 		return true
