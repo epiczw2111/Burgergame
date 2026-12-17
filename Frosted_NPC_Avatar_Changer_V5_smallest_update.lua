@@ -1145,6 +1145,93 @@ function AccessoryFit.Geometry(Accessory)
 	return Handle.Size
 end
 
+-- Body attachments only. The old search walked every descendant of the NPC, so on rigs whose
+-- accessories are listed before the body parts it could pick an attachment that belongs to
+-- ANOTHER accessory's Handle (all hats share "HatAttachment" etc.) and weld the new item to it.
+function AccessoryFit.FindBodyAttachment(NPC, Name, Exclude)
+	local Fallback
+	for _, Candidate in ipairs(NPC:GetDescendants()) do
+		if Candidate:IsA("Attachment") and Candidate.Name == Name then
+			local Part = Candidate.Parent
+			if Part and Part:IsA("BasePart")
+				and not (Exclude and Candidate:IsDescendantOf(Exclude))
+				and not Part:FindFirstAncestorWhichIsA("Accessory")
+				and not Part:FindFirstAncestorWhichIsA("Tool") then
+				if Part.Parent == NPC then
+					return Candidate -- a real body part of the rig
+				end
+				Fallback = Fallback or Candidate
+			end
+		end
+	end
+	return Fallback
+end
+
+-- Checks (and, when Repair is true, rebuilds) the weld between an accessory's Handle and the
+-- body attachment it is supposed to sit on. Returns state, detail where state is one of
+-- "ok", "repaired", "wrong", "skipped".
+function AccessoryFit.Verify(NPC, Accessory, Repair)
+	local Handle = Accessory:FindFirstChild("Handle")
+	if not (Handle and Handle:IsA("BasePart")) then return "skipped", "no Handle" end
+	local HandleAttachment = Handle:FindFirstChildWhichIsA("Attachment")
+	if not HandleAttachment then return "skipped", "legacy accessory without a Handle attachment" end
+	local BodyAttachment = AccessoryFit.FindBodyAttachment(NPC, HandleAttachment.Name, Accessory)
+	if not BodyAttachment then return "skipped", "NPC has no body attachment named " .. HandleAttachment.Name end
+	local BodyPart = BodyAttachment.Parent
+
+	local function Near(A, B)
+		return (A.Position - B.Position).Magnitude < 0.03 + 0.03 * A.Position.Magnitude
+	end
+	local Joints, Good = {}, false
+	for _, Object in ipairs(NPC:GetDescendants()) do
+		if (Object:IsA("JointInstance") or Object:IsA("WeldConstraint"))
+			and (Object.Part0 == Handle or Object.Part1 == Handle) then
+			local Other = Object.Part0 == Handle and Object.Part1 or Object.Part0
+			-- Joints between the Handle and the accessory's own other parts are legitimate.
+			if not (Other and Other:IsDescendantOf(Accessory)) then
+				table.insert(Joints, Object)
+				if Other == BodyPart then
+					if Object:IsA("JointInstance") then
+						if Object.Part0 == BodyPart and Near(Object.C0, BodyAttachment.CFrame)
+							and Near(Object.C1, HandleAttachment.CFrame) then
+							Good = true
+						end
+					else
+						local Expected = BodyPart.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
+						if Near(Handle.CFrame, Expected) then Good = true end
+					end
+				end
+			end
+		end
+	end
+	if Good then return "ok", "welded to " .. BodyPart.Name end
+
+	local Found = "no weld"
+	if #Joints > 0 then
+		local Names = {}
+		for _, Joint in ipairs(Joints) do
+			local Other = Joint.Part0 == Handle and Joint.Part1 or Joint.Part0
+			table.insert(Names, Other and Other:GetFullName() or "nothing")
+		end
+		Found = "welded to " .. table.concat(Names, ", ")
+	end
+	local Detail = Found .. " (expected " .. BodyPart.Name .. " via " .. HandleAttachment.Name .. ")"
+	if not Repair then return "wrong", Detail end
+
+	for _, Joint in ipairs(Joints) do
+		Joint:Destroy()
+	end
+	local Weld = Instance.new("Weld")
+	Weld.Name = "AccessoryWeld"
+	Weld.Part0 = BodyPart
+	Weld.Part1 = Handle
+	Weld.C0 = BodyAttachment.CFrame
+	Weld.C1 = HandleAttachment.CFrame
+	Handle.Anchored = false
+	Weld.Parent = Handle
+	return "repaired", Detail
+end
+
 local function ApplyAccessories(NPC, Appearance, NPCScale)
 	for _, Object in ipairs(NPC:GetChildren()) do
 		if Object:IsA("Accessory") then
@@ -1175,15 +1262,7 @@ local function ApplyAccessories(NPC, Appearance, NPCScale)
 			continue
 		end
 
-		local TargetAttachment
-		for _, Descendant in ipairs(NPC:GetDescendants()) do
-			if Descendant:IsA("Attachment")
-				and Descendant.Name == AccessoryAttachment.Name
-				and Descendant.Parent:IsA("BasePart") then
-				TargetAttachment = Descendant
-				break
-			end
-		end
+		local TargetAttachment = AccessoryFit.FindBodyAttachment(NPC, AccessoryAttachment.Name, Accessory)
 
 		if not TargetAttachment then
 			Accessory:Destroy()
@@ -2032,7 +2111,7 @@ local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
-	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,
+	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
 }
 local SwitchTab
 
@@ -2050,7 +2129,7 @@ do
 		{ "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Feedback", "✉  FEEDBACK" },
 		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" },
-		{ "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Changelog", "≡  CHANGELOG" },
+		{ "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Changelog", "≡  CHANGELOG" }, { "Owner", "◆  OWNER" },
 	}
 	local Buttons = {}
 	for Index, Item in ipairs(Items) do
@@ -5094,18 +5173,8 @@ xpcall(function()
 	function AccessoryFit.TargetScale(NPC, Accessory)
 		local Handle = Accessory:FindFirstChild("Handle")
 		local HandleAttachment = Handle and Handle:FindFirstChildWhichIsA("Attachment")
-		local Body
-		if HandleAttachment then
-			for _, Candidate in ipairs(NPC:GetDescendants()) do
-				if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
-					and Candidate.Parent:IsA("BasePart")
-					and not Candidate:IsDescendantOf(Accessory)
-					and not Candidate.Parent:FindFirstAncestorWhichIsA("Accessory") then
-					Body = Candidate.Parent
-					break
-				end
-			end
-		end
+		local BodyAttachment = HandleAttachment and AccessoryFit.FindBodyAttachment(NPC, HandleAttachment.Name, Accessory)
+		local Body = BodyAttachment and BodyAttachment.Parent
 		if Body then
 			local Original = Body:FindFirstChild("OriginalSize")
 			if Original and Original:IsA("Vector3Value") then
@@ -5149,6 +5218,10 @@ xpcall(function()
 				Accessory.Name, NPC.Name, Measured, Target, Source))
 			return false, "scale did not verify"
 		end
+		if State.OwnerDebug then
+			print(string.format("[Frosted debug] %s on %s: scaled x%.3f (measured %.3f -> %.3f, from %s)",
+				Accessory.Name, NPC.Name, Factor, Current, Measured, Source))
+		end
 		return true, string.format("scaled x%.3f (measured %.3f -> %.3f, from %s)", Factor, Current, Measured, Source)
 	end
 
@@ -5164,6 +5237,10 @@ xpcall(function()
 				local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
 				if not Fitted then
 					warn("[Frosted NPC Avatar Changer] Accessory fit failed for " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. tostring(Info))
+				end
+				local VState, VDetail = AccessoryFit.Verify(NPC, Accessory, true)
+				if VState == "repaired" then
+					warn("[Frosted NPC Avatar Changer] Repaired attachment of " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. VDetail)
 				end
 			end
 		end
@@ -6292,6 +6369,8 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
+	ChangelogEntry("Accessories \u{2022} Attachments, Preset Delete & Owner Tools", "New",
+		"\u{2022} Accessories now attach only to real body attachments (never to another accessory's Handle); wrong welds are detected and rebuilt.\n\u{2022} Accessory presets can be deleted (two-step confirm); the built-in WCRS preset is protected.\n\u{2022} New OWNER tab, unlocked with a code: attachment inspector/repair, re-fit, remove catalog accessories, debug logging.", -1)
 	ChangelogEntry("Reliability \u{2022} Inserter, Sound, Toasts & Recovery", "New",
 		"\u{2022} Accessory ID inserter now lives in a bottom dock on the Accessories page, built before other sections can fail, never overlapping other controls; insert handler is error-guarded.\n\u{2022} Damaged sound now plays independently of the appearance lock, restarts on repeated hits, preloads and reports load failures.\n\u{2022} Toasts slide in properly, ignore blank text and stale timers.\n\u{2022} Failed avatar applies restore only the affected NPC from its snapshot; Apply can no longer stay stuck on WORKING; accessory equips isolate each NPC.", 0)
 	ChangelogEntry("Avatar Changer • Unparented Template Fix", "Latest",
@@ -7318,7 +7397,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	local function SaveAccessoryPresets()
 		if type(writefile) ~= "function" then return false end
 		local Ok = pcall(function()
-			writefile(AccessoryPresetFile, HttpService:JSONEncode(AccessoryPresets))
+			-- Built-in presets are re-created on every start, so they are never written to disk.
+			local ToSave = {}
+			for _, Preset in ipairs(AccessoryPresets) do
+				if not Preset.Builtin then table.insert(ToSave, Preset) end
+			end
+			writefile(AccessoryPresetFile, HttpService:JSONEncode(ToSave))
 		end)
 		return Ok
 	end
@@ -7333,7 +7417,8 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		end)
 		if not Ok or type(Saved) ~= "table" then return end
 		for _, Preset in ipairs(Saved) do
-			if type(Preset) == "table" and type(Preset.Name) == "string" then
+			-- Older versions saved the built-in preset into the file; skip it so it cannot duplicate.
+			if type(Preset) == "table" and type(Preset.Name) == "string" and Preset.Name ~= "WCRS Orden" then
 				local Items = {}
 				local SourceItems = type(Preset.Accessories) == "table" and Preset.Accessories or
 					(type(Preset.Accessory) == "table" and { Preset.Accessory } or {})
@@ -7356,6 +7441,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	-- Keep this out of the saved-preset loader to avoid duplicate entries.
 	table.insert(AccessoryPresets, 1, {
 		Name = "WCRS Orden",
+		Builtin = true,
 		Accessories = {
 			{ Id = 12308676356, Name = "WCRS Orden Helmet", Category = "Accessory" },
 			{ Id = 12309417998, Name = "WCRS Orden Goggles", Category = "Accessory" },
@@ -7410,9 +7496,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	}, { Corner(8) })
 	Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = PresetList })
 	Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = PresetList })
-	local ApplyPresetButton = MakeButton(PresetPanel, "EQUIP SELECTED PRESET", UDim2.fromOffset(14, 0), UDim2.new(1, -28, 0, 34), true)
+	local ApplyPresetButton = MakeButton(PresetPanel, "EQUIP SELECTED PRESET", UDim2.fromOffset(14, 0), UDim2.new(1, -170, 0, 34), true)
 	ApplyPresetButton.Position = UDim2.new(0, 14, 1, -42)
 	ApplyPresetButton.ZIndex = 42
+	local DeletePresetButton = MakeButton(PresetPanel, "DELETE", UDim2.new(1, -148, 1, -42), UDim2.fromOffset(134, 34), false)
+	DeletePresetButton.ZIndex = 42
+	local DeleteArmedFor
 	local RefreshPresetList
 	local ActiveCategory = "All"
 	local CatalogCache, CatalogSeenIds = {}, {}
@@ -7788,6 +7877,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end
 
 	local PersistentAccessorySelections = {}
+	AccessoryFit.ClearPersistent = function() table.clear(PersistentAccessorySelections) end
 	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
 	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
 	local HookPersistentAccessoryNPC
@@ -7908,15 +7998,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						if not Attached and Handle and Handle:IsA("BasePart") then
 							for _, HandleAttachment in ipairs(Handle:GetChildren()) do
 								if HandleAttachment:IsA("Attachment") then
-									local BodyAttachment
-								for _, Candidate in ipairs(NPC:GetDescendants()) do
-									if Candidate:IsA("Attachment") and Candidate.Name == HandleAttachment.Name
-										and not Candidate:IsDescendantOf(Clone)
-										and Candidate.Parent and Candidate.Parent:IsA("BasePart") then
-										BodyAttachment = Candidate
-										break
-									end
-								end
+									local BodyAttachment = AccessoryFit.FindBodyAttachment(NPC, HandleAttachment.Name, Clone)
 								if BodyAttachment then
 										Clone.Parent = NPC
 										Handle.CFrame = BodyAttachment.Parent.CFrame * BodyAttachment.CFrame * HandleAttachment.CFrame:Inverse()
@@ -8035,6 +8117,10 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					if not Fitted then
 						warn("[Frosted NPC Avatar Changer] Accessory fit failed for " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. tostring(Info))
 					end
+					local VState, VDetail = AccessoryFit.Verify(NPC, Accessory, true)
+					if VState == "repaired" then
+						warn("[Frosted NPC Avatar Changer] Repaired attachment of " .. Accessory.Name .. " on " .. NPC.Name .. ": " .. VDetail)
+					end
 				end, SafeTraceback)
 				AccessoryScalePending[Accessory] = nil
 				if not Ok then
@@ -8111,6 +8197,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		if not HasWCRSOrden then
 			table.insert(AccessoryPresets, 1, {
 				Name = "WCRS Orden",
+				Builtin = true,
 				Accessories = {
 					{ Id = 12308676356, Name = "WCRS Orden Helmet", Category = "Accessory" },
 					{ Id = 12309417998, Name = "WCRS Orden Goggles", Category = "Accessory" },
@@ -8189,6 +8276,43 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			ShowToast("Preset saved on this device", Theme.Good)
 		else
 			ShowToast("Preset saved for this session; file storage unavailable", Theme.Warn)
+		end
+	end))
+	-- Two-step delete: the first press arms the button for 4 seconds, the second confirms.
+	Track(DeletePresetButton.MouseButton1Click:Connect(function()
+		local Preset = SelectedPresetIndex and AccessoryPresets[SelectedPresetIndex]
+		if not Preset then
+			ShowToast("Select a preset to delete first", Theme.Warn)
+			return
+		end
+		if Preset.Builtin then
+			ShowToast("Built-in presets cannot be deleted", Theme.Warn)
+			return
+		end
+		if DeleteArmedFor ~= Preset then
+			DeleteArmedFor = Preset
+			DeletePresetButton.Text = "CONFIRM DELETE?"
+			task.delay(4, function()
+				if DeleteArmedFor == Preset then
+					DeleteArmedFor = nil
+					DeletePresetButton.Text = "DELETE"
+				end
+			end)
+			return
+		end
+		DeleteArmedFor = nil
+		DeletePresetButton.Text = "DELETE"
+		local Index = table.find(AccessoryPresets, Preset)
+		if not Index then return end
+		table.remove(AccessoryPresets, Index)
+		SelectedPresetIndex = nil
+		local Persisted = SaveAccessoryPresets()
+		RefreshPresetList()
+		PresetHint.Text = "Deleted preset: " .. Preset.Name
+		if Persisted then
+			ShowToast("Preset deleted", Theme.Good)
+		else
+			ShowToast("Preset deleted for this session; file storage unavailable", Theme.Warn)
 		end
 	end))
 	Track(ApplyPresetButton.MouseButton1Click:Connect(function()
@@ -8373,6 +8497,253 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	task.spawn(FetchHairCatalog)
 end
 
+
+-- OWNER TOOLS: hidden behind a code. Only a salted SHA-256 of the code is stored here, never the
+-- code itself. NOTE: this is a soft lock for casual users; anyone who can edit this script can
+-- remove it, so do not rely on it to protect anything that matters.
+do
+	local OwnerPage = TabPages.Owner
+	local OwnerSalt = "ff39110013172127"
+	local OwnerHash = "d5953025fa70a8cd445e43d47e5ebf74d3043d9b3bd8ffb2c5328d27885934dd"
+	local Failures, LockedUntil = 0, 0
+
+	local function Sha256Hex(Message)
+		local K = {
+			0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+			0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+			0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+			0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+			0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+			0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+			0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+			0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+		}
+		local H = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 }
+		local Length = #Message
+		local Bits = Length * 8
+		local Padded = Message .. "\128" .. string.rep("\0", (55 - Length) % 64) .. string.char(
+			0, 0, 0, 0,
+			math.floor(Bits / 16777216) % 256, math.floor(Bits / 65536) % 256, math.floor(Bits / 256) % 256, Bits % 256
+		)
+		local Mod = 4294967296
+		for Chunk = 1, #Padded, 64 do
+			local W = {}
+			for Index = 0, 15 do
+				local A, B, C, D = string.byte(Padded, Chunk + Index * 4, Chunk + Index * 4 + 3)
+				W[Index + 1] = A * 16777216 + B * 65536 + C * 256 + D
+			end
+			for Index = 17, 64 do
+				local W15, W2 = W[Index - 15], W[Index - 2]
+				local S0 = bit32.bxor(bit32.rrotate(W15, 7), bit32.rrotate(W15, 18), bit32.rshift(W15, 3))
+				local S1 = bit32.bxor(bit32.rrotate(W2, 17), bit32.rrotate(W2, 19), bit32.rshift(W2, 10))
+				W[Index] = (W[Index - 16] + S0 + W[Index - 7] + S1) % Mod
+			end
+			local A, B, C, D, E, F, G, Hh = H[1], H[2], H[3], H[4], H[5], H[6], H[7], H[8]
+			for Index = 1, 64 do
+				local S1 = bit32.bxor(bit32.rrotate(E, 6), bit32.rrotate(E, 11), bit32.rrotate(E, 25))
+				local Ch = bit32.bxor(bit32.band(E, F), bit32.band(bit32.bnot(E), G))
+				local Temp1 = (Hh + S1 + Ch + K[Index] + W[Index]) % Mod
+				local S0 = bit32.bxor(bit32.rrotate(A, 2), bit32.rrotate(A, 13), bit32.rrotate(A, 22))
+				local Maj = bit32.bxor(bit32.band(A, B), bit32.band(A, C), bit32.band(B, C))
+				local Temp2 = (S0 + Maj) % Mod
+				Hh, G, F, E, D, C, B, A = G, F, E, (D + Temp1) % Mod, C, B, A, (Temp1 + Temp2) % Mod
+			end
+			H[1], H[2], H[3], H[4] = (H[1] + A) % Mod, (H[2] + B) % Mod, (H[3] + C) % Mod, (H[4] + D) % Mod
+			H[5], H[6], H[7], H[8] = (H[5] + E) % Mod, (H[6] + F) % Mod, (H[7] + G) % Mod, (H[8] + Hh) % Mod
+		end
+		local Out = {}
+		for Index = 1, 8 do
+			Out[Index] = string.format("%08x", H[Index])
+		end
+		return table.concat(Out)
+	end
+	Title(OwnerPage, "OWNER TOOLS", "Locked. Enter the owner code to unlock these tools for this session.")
+
+	-- Locked view
+	local LockFrame = Create("Frame", {
+		Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62),
+		BackgroundTransparency = 1, Parent = OwnerPage,
+	})
+	local CodeBox = Input(LockFrame, "Owner code", UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 36))
+	local UnlockButton = MakeButton(LockFrame, "UNLOCK", UDim2.fromOffset(12, 54), UDim2.new(1, -24, 0, 38), true)
+	local LockStatus = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 36), Position = UDim2.fromOffset(12, 100),
+		BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+		TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = LockFrame,
+	})
+
+	-- Unlocked view
+	local ToolsFrame = Create("Frame", {
+		Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62),
+		BackgroundTransparency = 1, Visible = false, Parent = OwnerPage,
+	})
+	local InspectButton = MakeButton(ToolsFrame, "INSPECT + REPAIR ALLY ACCESSORY ATTACHMENTS", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 36), true)
+	local RefitButton = MakeButton(ToolsFrame, "RE-FIT ALL ACCESSORIES TO NPC SIZE", UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 36), false)
+	local ClearButton = MakeButton(ToolsFrame, "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES", UDim2.fromOffset(12, 90), UDim2.new(1, -24, 0, 36), false)
+	local DebugButton = MakeButton(ToolsFrame, "DEBUG LOGGING: OFF", UDim2.fromOffset(12, 132), UDim2.new(0.5, -16, 0, 34), false)
+	local RelockButton = MakeButton(ToolsFrame, "RELOCK", UDim2.new(0.5, 4, 0, 132), UDim2.new(0.5, -16, 0, 34), false)
+	local Report = Create("TextLabel", {
+		Size = UDim2.new(1, -24, 1, -184), Position = UDim2.fromOffset(12, 176),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
+		Text = "Results appear here. Full details are also printed to the output.",
+		Font = Enum.Font.Code, TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = ToolsFrame,
+	}, { Corner(8), Create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+
+	local function SetUnlocked(Value)
+		State.OwnerUnlocked = Value
+		LockFrame.Visible = not Value
+		ToolsFrame.Visible = Value
+	end
+
+	local function Normalize(Text)
+		return (tostring(Text or ""):upper():gsub("[^%w]", ""))
+	end
+
+	local function TryUnlock()
+		local Now = os.clock()
+		if Now < LockedUntil then
+			LockStatus.Text = string.format("Too many attempts. Try again in %d s.", math.ceil(LockedUntil - Now))
+			LockStatus.TextColor3 = Theme.Warn
+			return
+		end
+		local Entered = Normalize(CodeBox.Text)
+		CodeBox.Text = "" -- never leave the code sitting in the box
+		local Ok, Result = pcall(function()
+			return Sha256Hex(OwnerSalt .. Entered) == OwnerHash
+		end)
+		if Ok and Result then
+			Failures = 0
+			LockStatus.Text = ""
+			SetUnlocked(true)
+			ShowToast("Owner tools unlocked", Theme.Good)
+			return
+		end
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] Owner code check errored: " .. tostring(Result))
+		end
+		Failures += 1
+		if Failures >= 5 then
+			Failures = 0
+			LockedUntil = os.clock() + 30
+			LockStatus.Text = "Too many wrong codes. Locked for 30 seconds."
+		else
+			LockStatus.Text = "Wrong code."
+		end
+		LockStatus.TextColor3 = Theme.Bad
+	end
+	Track(UnlockButton.MouseButton1Click:Connect(TryUnlock))
+	Track(CodeBox.FocusLost:Connect(function(EnterPressed)
+		if EnterPressed then TryUnlock() end
+	end))
+	Track(RelockButton.MouseButton1Click:Connect(function()
+		State.OwnerDebug = false
+		DebugButton.Text = "DEBUG LOGGING: OFF"
+		SetUnlocked(false)
+		ShowToast("Owner tools locked", Theme.Accent1)
+	end))
+
+	-- Every tool re-checks the unlock flag, so nothing can run while locked.
+	local function Guard(Callback)
+		return function()
+			if not State.OwnerUnlocked then return end
+			local Ok, Err = xpcall(Callback, function(E) return SafeTraceback(tostring(E), 2) end)
+			if not Ok then
+				warn("[Frosted NPC Avatar Changer] Owner tool failed:\n" .. tostring(Err))
+				ShowToast("Owner tool failed (see output)", Theme.Bad)
+			end
+		end
+	end
+
+	local function ShowReport(Lines)
+		print("[Frosted owner]\n" .. table.concat(Lines, "\n"))
+		local Shown = {}
+		for Index = 1, math.min(#Lines, 14) do Shown[Index] = Lines[Index] end
+		if #Lines > 14 then table.insert(Shown, "... " .. tostring(#Lines - 14) .. " more line(s) in the output") end
+		Report.Text = table.concat(Shown, "\n")
+	end
+
+	Track(InspectButton.MouseButton1Click:Connect(Guard(function()
+		local Lines, Checked, Repaired, Wrong = {}, 0, 0, 0
+		EachNPC(function(NPC)
+			for _, Accessory in ipairs(NPC:GetChildren()) do
+				if Accessory:IsA("Accessory") then
+					Checked += 1
+					-- Only accessories this script created (recorded natural geometry) are repaired;
+					-- the game's own accessories are reported but never modified.
+					local Managed = typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3"
+					local VState, Detail = AccessoryFit.Verify(NPC, Accessory, Managed)
+					if VState == "repaired" then
+						Repaired += 1
+						table.insert(Lines, "REPAIRED " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
+					elseif VState == "wrong" then
+						Wrong += 1
+						table.insert(Lines, "WRONG (not ours, untouched) " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
+					elseif VState == "skipped" then
+						table.insert(Lines, "skipped " .. NPC.Name .. " / " .. Accessory.Name .. ": " .. Detail)
+					end
+				end
+			end
+			return true
+		end)
+		table.insert(Lines, 1, string.format("Checked %d accessories: %d repaired, %d wrong but not ours.", Checked, Repaired, Wrong))
+		ShowReport(Lines)
+		ShowToast(string.format("Attachments: %d checked, %d repaired", Checked, Repaired), Repaired > 0 and Theme.Good or Theme.Accent1)
+	end)))
+
+	Track(RefitButton.MouseButton1Click:Connect(Guard(function()
+		local Lines, Done, Failed = {}, 0, 0
+		EachNPC(function(NPC)
+			for _, Accessory in ipairs(NPC:GetChildren()) do
+				if Accessory:IsA("Accessory") and typeof(Accessory:GetAttribute("FrostedNaturalGeom")) == "Vector3" then
+					local Fitted, Info = AccessoryFit.Fit(NPC, Accessory)
+					AccessoryFit.Verify(NPC, Accessory, true)
+					if Fitted then Done += 1 else Failed += 1 end
+					table.insert(Lines, (Fitted and "ok " or "FAILED ") .. NPC.Name .. " / " .. Accessory.Name .. ": " .. tostring(Info))
+				end
+			end
+			return true
+		end)
+		table.insert(Lines, 1, string.format("Re-fit %d accessories, %d failed.", Done, Failed))
+		ShowReport(Lines)
+		ShowToast(string.format("Re-fit %d accessories (%d failed)", Done, Failed), Failed > 0 and Theme.Warn or Theme.Good)
+	end)))
+
+	local ClearArmedAt = 0
+	Track(ClearButton.MouseButton1Click:Connect(Guard(function()
+		if os.clock() - ClearArmedAt > 4 then
+			ClearArmedAt = os.clock()
+			ClearButton.Text = "PRESS AGAIN TO CONFIRM"
+			task.delay(4.1, function()
+				if os.clock() - ClearArmedAt > 4 then ClearButton.Text = "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES" end
+			end)
+			return
+		end
+		ClearArmedAt = 0
+		ClearButton.Text = "REMOVE ALL CATALOG ACCESSORIES FROM ALLIES"
+		-- Forget the persistent selections first, or the persistence hook would re-equip them.
+		if AccessoryFit.ClearPersistent then AccessoryFit.ClearPersistent() end
+		local Removed = 0
+		EachNPC(function(NPC)
+			for _, Accessory in ipairs(NPC:GetChildren()) do
+				if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
+					Accessory:Destroy()
+					Removed += 1
+				end
+			end
+			return true
+		end)
+		ShowReport({ "Removed " .. tostring(Removed) .. " catalog accessories from friendly NPCs." })
+		ShowToast("Removed " .. tostring(Removed) .. " catalog accessories", Theme.Good)
+	end)))
+
+	Track(DebugButton.MouseButton1Click:Connect(Guard(function()
+		State.OwnerDebug = not State.OwnerDebug
+		DebugButton.Text = State.OwnerDebug and "DEBUG LOGGING: ON" or "DEBUG LOGGING: OFF"
+	end)))
+end
 
 end, function(Err)
 	warn("[Frosted NPC Avatar Changer] Tool Changer / Size / Effects / Tags failed to start:\n" .. SafeTraceback(tostring(Err), 2))
