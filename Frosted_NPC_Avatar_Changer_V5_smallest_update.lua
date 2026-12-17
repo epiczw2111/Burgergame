@@ -5036,7 +5036,9 @@ xpcall(function()
 			for _, Object in ipairs(Accessory:GetDescendants()) do
 				if Object:IsA("Attachment") then
 					Object.CFrame = CFrame.new(Object.Position * Factor) * (Object.CFrame - Object.Position)
-				elseif Object:IsA("DataModelMesh") then
+				elseif Object:IsA("SpecialMesh") or Object:IsA("BlockMesh") or Object:IsA("CylinderMesh") then
+					-- Explicit legacy mesh handling: these objects hold the visible
+					-- geometry scale independently of the Handle's BasePart.Size.
 					Object.Scale = Object.Scale * Factor
 					Object.Offset = Object.Offset * Factor
 				elseif Object:IsA("JointInstance") then
@@ -7827,8 +7829,10 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
 					BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
 					pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
-					local CurrentScale = NPC:GetScale()
-					local TargetScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.25, 6)
+					-- Features.Scale is the authoritative multiplier used by ResizeNPC.
+					-- GetScale()/base can be stale for NPCs whose scale was set externally
+					-- or before this watchdog attached.
+					local TargetScale = math.clamp(tonumber(Features.Scale) or 1, 0.25, 6)
 					local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
 					local Ratio = TargetScale / math.max(PreviousScale, 0.001)
 					if math.abs(Ratio - 1) > 0.001 then
