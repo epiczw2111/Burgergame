@@ -6513,7 +6513,7 @@ do
 	local PreviewTitle = Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, Text = "LIVE NPC PREVIEW", TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Center, Parent = PreviewPanel })
 	local PreviewViewport = Create("ViewportFrame", { Size = UDim2.new(1, -12, 1, -34), Position = UDim2.fromOffset(6, 28), BackgroundColor3 = Theme.Background, BorderSizePixel = 0, Ambient = Color3.fromRGB(190, 205, 225), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-1, -1, -1), Parent = PreviewPanel }, { Corner(8) })
 	local Status = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 286), BackgroundTransparency = 1,
+		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
 		TextWrapped = true, Parent = AccessoriesPage,
@@ -6536,11 +6536,13 @@ do
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
-	-- Place the inserter alongside the catalog status row so it stays visible.
+	-- Dedicated visible ID row beneath the accessory preview; status is moved below.
 	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(12, 286), UDim2.new(0.68, -18, 0, 34))
+	AccessoryIdBox.ZIndex = 5
 	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 286), UDim2.new(0.32, -18, 0, 34), true)
+	InsertAccessoryIdButton.ZIndex = 5
 	local SelectedLabel = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
+		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1, Visible = false,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "SELECT LIST: 0/8  •  click catalog items to add", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
@@ -7313,8 +7315,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 					end
 					-- Legacy rigid hats may have no Handle Attachment; use their
 					-- authored Accessory.AttachmentPoint on the NPC's head.
-					if not Attached and Handle and Handle:IsA("BasePart")
-						and (AccessoryToEquip.Category == "Hat" or AccessoryToEquip.Category == "Hair") then
+					if not Attached and Handle and Handle:IsA("BasePart") then
 						local Head = NPC:FindFirstChild("Head")
 						if Head and Head:IsA("BasePart") then
 							local Offset = Clone.AttachmentPoint
