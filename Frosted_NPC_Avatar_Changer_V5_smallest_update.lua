@@ -6339,11 +6339,14 @@ xpcall(function()
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 
 	local function ApplyAutoClothing(NPC)
-		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then return false end
+		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then
+			return false, "NPC is not in FriendlyFolder"
+		end
 		local Humanoid = NPC:FindFirstChildOfClass("Humanoid") or NPC:WaitForChild("Humanoid", 10)
-		if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return false end
+		if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder then
+			return false, "Humanoid was not ready"
+		end
 
-		-- Wait for the rig to finish assembling before applying catalog clothing.
 		NPC:WaitForChild("HumanoidRootPart", 5)
 		NPC:WaitForChild("Head", 5)
 		task.wait(0.5)
@@ -6351,14 +6354,24 @@ xpcall(function()
 		local Ok, Err = pcall(function()
 			Snapshot(NPC)
 			local Description = Humanoid:GetAppliedDescription()
-			Description.Shirt = AutoClothingShirtId
-			Description.Pants = AutoClothingPantsId
-			Humanoid:ApplyDescription(Description)
+			Description.Shirt = math.floor(AutoClothingShirtId)
+			Description.Pants = math.floor(AutoClothingPantsId)
+
+			-- Use the yielding API so the description is fully applied before verification.
+			Humanoid:ApplyDescriptionAsync(Description)
+
+			local Applied = Humanoid:GetAppliedDescription()
+			if Applied.Shirt ~= math.floor(AutoClothingShirtId)
+				or Applied.Pants ~= math.floor(AutoClothingPantsId) then
+				error("Roblox did not retain the requested shirt/pants IDs")
+			end
 		end)
 		if not Ok then
-			warn("[Frosted NPC Avatar Changer] Auto clothing failed for " .. NPC.Name .. ": " .. tostring(Err))
+			local Message = tostring(Err)
+			warn("[Frosted NPC Avatar Changer] Clothing apply failed for " .. NPC.Name .. ": " .. Message)
+			return false, Message
 		end
-		return Ok
+		return true
 	end
 
 	local function QueueAutoClothing(NPC)
@@ -6366,12 +6379,16 @@ xpcall(function()
 		local Token = {}
 		ClothingApplyTokens[NPC] = Token
 		task.spawn(function()
-			-- Multiple passes catch games that finish applying their own default outfit
-			-- shortly after parenting the newly spawned NPC into FriendlyFolder.
+			local LastError = "Unknown clothing error"
 			for Attempt = 1, 4 do
 				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return end
-				ApplyAutoClothing(NPC)
+				local Applied, ApplyError = ApplyAutoClothing(NPC)
+				if Applied then return end
+				LastError = tostring(ApplyError or LastError)
 				if Attempt < 4 then task.wait(1.25) end
+			end
+			if ClothingApplyTokens[NPC] == Token and NPC.Parent == FriendlyFolder then
+				ShowToast("Clothing failed: " .. LastError:sub(1, 90), Theme.Bad)
 			end
 		end)
 	end
@@ -6398,7 +6415,7 @@ xpcall(function()
 			QueueAutoClothing(NPC)
 			return true
 		end)
-		ShowToast("Clothing applied; auto-apply enabled (" .. tostring(Count) .. " friendly NPC(s))", Count > 0 and Theme.Good or Theme.Warn)
+		ShowToast("Clothing queued for " .. tostring(Count) .. " friendly NPC(s); auto-apply enabled", Count > 0 and Theme.Good or Theme.Warn)
 	end)
 
 	-- Keep the selected outfit on every friendly NPC that spawns after this script starts.
