@@ -6310,30 +6310,51 @@ xpcall(function()
 
 
 	local ClothingPage = TabPages.Clothing
-	Title(ClothingPage, "NPC CLOTHING ADDER", "Apply classic shirt and pants IDs to friendly NPCs. EnemyFolder is excluded.")
+	Title(ClothingPage, "NPC CLOTHING ADDER", "WCRS clothing is automatically applied to existing and newly spawned friendly NPCs. EnemyFolder is excluded.")
 
+	local AutoClothingShirtId = 17888662009
+	local AutoClothingPantsId = 17888647183
 	local PresetLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
-		BackgroundTransparency = 1, Text = "PRESET: WCRS",
+		BackgroundTransparency = 1, Text = "PRESET: WCRS (GLOVES)",
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.Ice,
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = ClothingPage,
 	})
 	local ShirtBox = Input(ClothingPage, "Shirt ID", UDim2.fromOffset(12, 98), UDim2.new(1, -24, 0, 34))
 	local PantsBox = Input(ClothingPage, "Pants ID", UDim2.fromOffset(12, 140), UDim2.new(1, -24, 0, 34))
+	ShirtBox.Text = tostring(AutoClothingShirtId)
+	PantsBox.Text = tostring(AutoClothingPantsId)
 	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 36), false)
-	local ApplyButton = MakeButton(ClothingPage, "APPLY CLOTHING TO FRIENDLY NPCs", UDim2.fromOffset(12, 230), UDim2.new(1, -24, 0, 38), true)
+	local ApplyButton = MakeButton(ClothingPage, "APPLY + AUTO-APPLY TO FRIENDLY NPCs", UDim2.fromOffset(12, 230), UDim2.new(1, -24, 0, 38), true)
 	Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 278),
 		BackgroundTransparency = 1,
-		Text = "Enter catalog clothing IDs, or load the built-in WCRS preset. Applying replaces the NPC's current classic shirt and pants.",
+		Text = "WCRS clothing is active by default. Custom IDs entered here become the automatic outfit after Apply.",
 		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Theme.SubText, Parent = ClothingPage,
 	})
 
+	local function ApplyAutoClothing(NPC)
+		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then return false end
+		local Humanoid = NPC:FindFirstChildOfClass("Humanoid") or NPC:WaitForChild("Humanoid", 10)
+		if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return false end
+		local Ok, Err = pcall(function()
+			Snapshot(NPC)
+			local Description = Humanoid:GetAppliedDescription()
+			Description.Shirt = AutoClothingShirtId
+			Description.Pants = AutoClothingPantsId
+			Humanoid:ApplyDescription(Description)
+		end)
+		if not Ok then warn("[Frosted NPC Avatar Changer] Auto clothing failed for " .. NPC.Name .. ": " .. tostring(Err)) end
+		return Ok
+	end
+
 	PresetButton.MouseButton1Click:Connect(function()
-		ShirtBox.Text = "17888662009"
-		PantsBox.Text = "17888647183"
+		AutoClothingShirtId = 17888662009
+		AutoClothingPantsId = 17888647183
+		ShirtBox.Text = tostring(AutoClothingShirtId)
+		PantsBox.Text = tostring(AutoClothingPantsId)
 		ShowToast("WCRS preset loaded", Theme.Good)
 	end)
 
@@ -6344,18 +6365,27 @@ xpcall(function()
 			ShowToast("Enter valid Shirt and Pants IDs", Theme.Warn)
 			return
 		end
+		AutoClothingShirtId = ShirtId
+		AutoClothingPantsId = PantsId
 		local Count = EachNPC(function(NPC)
-			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
-			if not Humanoid then return false end
-			Snapshot(NPC)
-			-- Catalog clothing IDs belong on HumanoidDescription, not directly in ShirtTemplate/PantsTemplate.
-			local Description = Humanoid:GetAppliedDescription()
-			Description.Shirt = ShirtId
-			Description.Pants = PantsId
-			Humanoid:ApplyDescription(Description)
-			return true
+			return ApplyAutoClothing(NPC)
 		end)
-		ShowToast("WCRS clothing applied to " .. tostring(Count) .. " friendly NPC(s)", Count > 0 and Theme.Good or Theme.Warn)
+		ShowToast("Clothing applied; auto-apply enabled (" .. tostring(Count) .. " friendly NPC(s))", Count > 0 and Theme.Good or Theme.Warn)
+	end)
+
+	-- Keep the selected outfit on every friendly NPC that spawns after this script starts.
+	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
+		if not NPC:IsA("Model") then return end
+		task.spawn(function()
+			ApplyAutoClothing(NPC)
+		end)
+	end))
+
+	-- Also outfit friendly NPCs that were already present when the GUI loaded.
+	task.spawn(function()
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			ApplyAutoClothing(NPC)
+		end
 	end)
 
 	local GearPage = TabPages.Gear
