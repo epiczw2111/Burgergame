@@ -1633,10 +1633,14 @@ local BorderGradient = Create("UIGradient", {
 	Parent = BorderStroke,
 })
 
+local BorderAnimClock = 0
 Track(RunService.Heartbeat:Connect(function(Delta)
-	if Main.Visible then
-		BorderGradient.Rotation = (BorderGradient.Rotation + Delta * 60) % 360
-	end
+	if not Main.Visible then return end
+	BorderAnimClock += Delta
+	if BorderAnimClock < 1 / 20 then return end
+	local Step = BorderAnimClock
+	BorderAnimClock = 0
+	BorderGradient.Rotation = (BorderGradient.Rotation + Step * 60) % 360
 end))
 
 -- Title bar
@@ -2006,12 +2010,13 @@ do
 			Parent = PreviewCard,
 		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	end
-	local Clock = 0
+	local Clock, AnimClock = 0, 0
 	Track(RunService.Heartbeat:Connect(function(Delta)
-		if not Main.Visible then
-			return
-		end
-		Clock += Delta
+		if not Main.Visible then return end
+		AnimClock += Delta
+		if AnimClock < 1 / 15 then return end
+		Clock += AnimClock
+		AnimClock = 0
 		for Index, Bulb in ipairs(Bulbs) do
 			Bulb.BackgroundTransparency = 0.04 + (math.sin(Clock * 3 + Index * 1.7) + 1) * 0.2
 		end
@@ -2253,10 +2258,13 @@ local ApplyPillLabel = Create("TextLabel", {
 do
 	local Scale = ApplyButton.PressScale
 	local InnerGradient = ApplyInner:FindFirstChildOfClass("UIGradient")
-	Track(RunService.Heartbeat:Connect(function()
-		if Main.Visible then
-			InnerGradient.Offset = Vector2.new(math.sin(os.clock() * 1.6) * 0.3, 0)
-		end
+	local PillAnimClock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not Main.Visible then return end
+		PillAnimClock += Delta
+		if PillAnimClock < 1 / 15 then return end
+		PillAnimClock = 0
+		InnerGradient.Offset = Vector2.new(math.sin(os.clock() * 1.6) * 0.3, 0)
 	end))
 	ApplyButton.MouseEnter:Connect(function()
 		Tween(ApplyPill, 0.15, { BackgroundColor3 = Color3.fromRGB(150, 88, 24) })
@@ -6456,10 +6464,12 @@ xpcall(function()
 		pcall(SwapTools, NPC)
 	end))
 
-	Track(RunService.Heartbeat:Connect(function()
-		if not (Features.Rainbow or Features.Effect == "Rainbow Glow") then
-			return
-		end
+	local RainbowUpdateClock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not (Features.Rainbow or Features.Effect == "Rainbow Glow") then return end
+		RainbowUpdateClock += Delta
+		if RainbowUpdateClock < 0.1 then return end
+		RainbowUpdateClock = 0
 		local Color = Color3.fromHSV((os.clock() * 0.2) % 1, 0.65, 1)
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
 			local Glow = NPC:FindFirstChild("FrostFX")
@@ -7834,11 +7844,13 @@ do
 		end
 	end
 
-	local Clock = 0
+	local Clock, SnowAnimClock = 0, 0
 	Track(RunService.Heartbeat:Connect(function(Delta)
-		if not Main.Visible then
-			return
-		end
+		if not Main.Visible then return end
+		SnowAnimClock += Delta
+		if SnowAnimClock < 1 / 20 then return end
+		Delta = SnowAnimClock
+		SnowAnimClock = 0
 		Clock += Delta
 		for Index, Flake in ipairs(Flakes) do
 			Flake.Y = (Flake.Y + Flake.Speed * Delta) % 1
@@ -7874,7 +7886,12 @@ do
 		Color = ColorSequence.new(Theme.Ice, Theme.Accent2),
 		Parent = Icon.UIStroke,
 	})
+	local RingAnimClock = 0
 	Track(RunService.Heartbeat:Connect(function(Delta)
+		RingAnimClock += Delta
+		if RingAnimClock < 1 / 15 then return end
+		Delta = RingAnimClock
+		RingAnimClock = 0
 		Ring.Rotation = (Ring.Rotation + Delta * 90) % 360
 	end))
 
