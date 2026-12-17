@@ -5010,19 +5010,21 @@ xpcall(function()
 		if not Handle or not Handle:IsA("BasePart") or Factor <= 0 then return false end
 		local Origin = Handle.CFrame
 		local Ok = pcall(function()
+			-- Scale every physical piece around the Handle, preserving its rotation.
 			for _, Part in ipairs(Accessory:GetDescendants()) do
 				if Part:IsA("BasePart") then
 					local Relative = Origin:ToObjectSpace(Part.CFrame)
 					Part.Size = Part.Size * Factor
 					Part.CFrame = Origin * CFrame.new(Relative.Position * Factor) * (Relative - Relative.Position)
-					for _, Child in ipairs(Part:GetChildren()) do
-						if Child:IsA("Attachment") then
-							Child.CFrame = CFrame.new(Child.Position * Factor) * (Child.CFrame - Child.Position)
-						elseif Child:IsA("SpecialMesh") then
-							Child.Scale = Child.Scale * Factor
-							Child.Offset = Child.Offset * Factor
-						end
-					end
+				end
+			end
+			-- SpecialMesh geometry and attachments need their own scaling pass.
+			for _, Object in ipairs(Accessory:GetDescendants()) do
+				if Object:IsA("Attachment") then
+					Object.CFrame = CFrame.new(Object.Position * Factor) * (Object.CFrame - Object.Position)
+				elseif Object:IsA("SpecialMesh") then
+					Object.Scale = Object.Scale * Factor
+					Object.Offset = Object.Offset * Factor
 				end
 			end
 			local Point = Accessory.AttachmentPoint
@@ -7643,15 +7645,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						local Clone = SourceAccessory:Clone()
 						PartialClone = Clone
-						-- Reuse the Avatar Changer's scaler and recover the true base scale
-						-- from the NPC attribute if this NPC was resized before this session.
-						local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
-						BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
-						pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
-						local CurrentScale = NPC:GetScale()
-						local AccessoryScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.25, 6)
-						if not ScaleCatalogAccessory(Clone, AccessoryScale) then
-							error("Avatar Changer accessory scaling failed")
+						-- Match ResizeNPC: catalog accessories use the same Features.Scale multiplier.
+						local AccessoryScale = math.clamp(Features.Scale, 0.3, 6)
+						if math.abs(AccessoryScale - 1) > 0.001 then
+							if not ScaleCatalogAccessory(Clone, AccessoryScale) then
+								error("Avatar Changer accessory scaling failed")
+							end
 						end
 						Clone:SetAttribute("FrostedAccessoryScale", AccessoryScale)
 						Clone:SetAttribute("FrostedCatalogAccessory", true)
