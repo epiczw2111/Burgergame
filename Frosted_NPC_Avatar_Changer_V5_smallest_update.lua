@@ -6904,7 +6904,19 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	})
 	local CatalogItems, CurrentPage, SelectedAccessory = {}, 1, nil
 	local SelectedAccessories = {}
-	local AccessoryPresets = {}
+	local AccessoryPresets = {
+	{
+		Name = "WCRS Orden",
+		Accessories = {
+			{ Id = 12308676356, Name = "WCRS Orden Helmet", Category = "Accessory" },
+			{ Id = 12309417998, Name = "WCRS Orden Goggles", Category = "Accessory" },
+			{ Id = 12310114348, Name = "WCRS Orden Vest", Category = "Accessory" },
+			{ Id = 16270492547, Name = "WCRS Orden Hoodie", Category = "Accessory" },
+			{ Id = 12383310673, Name = "WCRS Orden Belt", Category = "Accessory" },
+			{ Id = 6589575583, Name = "WCRS Orden Headset", Category = "Accessory" },
+		},
+	},
+}
 	local AccessoryPresetFile = "FrostedAccessoryPresets_" .. tostring(LocalPlayer.UserId) .. ".json"
 
 	-- Presets are stored in the executor's local file storage, separated by Roblox user.
