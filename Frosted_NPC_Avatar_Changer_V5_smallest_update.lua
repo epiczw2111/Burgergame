@@ -7434,10 +7434,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				local Items = Preset.Accessories or (Preset.Accessory and { Preset.Accessory } or {})
 				table.clear(SelectedAccessories)
 				SelectedAccessory = nil
+				local LoadedSelectionCount = 0
 				for _, Item in ipairs(Items) do
-					if tonumber(Item.Id) and #Items <= 8 then
+					if tonumber(Item.Id) and LoadedSelectionCount < 8 then
 						SelectedAccessories[tostring(Item.Id)] = Item
 						SelectedAccessory = Item
+						LoadedSelectionCount += 1
 					end
 				end
 				RefreshSelectList()
