@@ -6536,6 +6536,8 @@ do
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
 	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
+	local AccessoryIdBox = Input(AccessoriesPage, "Enter accessory asset ID...", UDim2.fromOffset(12, 456), UDim2.new(0.68, -18, 0, 34))
+	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 456), UDim2.new(0.32, -18, 0, 34), true)
 	local SelectedLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
@@ -7572,6 +7574,62 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			task.wait(0.15)
 		end
 		ShowToast("Giving " .. tostring(#Queue) .. " selected accessories...", Theme.Good)
+	end))
+	Track(InsertAccessoryIdButton.MouseButton1Click:Connect(function()
+		local AssetId = tonumber(AccessoryIdBox.Text:match("%d+"))
+		if not AssetId or AssetId <= 0 or AssetId % 1 ~= 0 then
+			ShowToast("Enter a valid accessory asset ID", Theme.Warn)
+			return
+		end
+		local Key = tostring(AssetId)
+		if SelectedAccessories[Key] then
+			ShowToast("That accessory is already in the select list", Theme.Warn)
+			return
+		end
+		local Count = 0
+		for _ in pairs(SelectedAccessories) do Count += 1 end
+		if Count >= 8 then
+			ShowToast("Select list is full (8/8). Remove one first.", Theme.Warn)
+			return
+		end
+		InsertAccessoryIdButton.Text = "CHECKING..."
+		InsertAccessoryIdButton.Active = false
+		task.spawn(function()
+			local Ok, Objects = pcall(function()
+				return game:GetObjects("rbxassetid://" .. Key)
+			end)
+			local SourceAccessory
+			if Ok and type(Objects) == "table" then
+				for _, Object in ipairs(Objects) do
+					if Object:IsA("Accessory") then
+						SourceAccessory = Object
+						break
+					end
+					SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
+					if SourceAccessory then break end
+				end
+			end
+			local AccessoryName = SourceAccessory and SourceAccessory.Name or nil
+			if type(Objects) == "table" then
+				for _, Object in ipairs(Objects) do
+					pcall(function() Object:Destroy() end)
+				end
+			end
+			InsertAccessoryIdButton.Text = "＋ INSERT ID"
+			InsertAccessoryIdButton.Active = true
+			if not AccessoryName then
+				ShowToast("That asset could not be loaded as an Accessory", Theme.Bad)
+				return
+			end
+			local Item = { Id = AssetId, Name = AccessoryName, Category = "Accessory" }
+			SelectedAccessories[Key] = Item
+			SelectedAccessory = Item
+			AccessoryIdBox.Text = ""
+			RefreshSelectList()
+			RenderAccessories()
+			if UpdateLivePreview then task.spawn(UpdateLivePreview) end
+			ShowToast("Inserted " .. AccessoryName .. " into the select list", Theme.Good)
+		end)
 	end))
 	Track(ThemeButton.MouseButton1Click:Connect(function()
 		BrowserThemeIndex = BrowserThemeIndex % #BrowserThemes + 1
