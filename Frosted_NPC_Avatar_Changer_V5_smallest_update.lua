@@ -6336,11 +6336,18 @@ xpcall(function()
 	})
 
 	local AutoClothingEnabled = false
+	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 
 	local function ApplyAutoClothing(NPC)
 		if not NPC or not NPC:IsA("Model") or NPC.Parent ~= FriendlyFolder then return false end
 		local Humanoid = NPC:FindFirstChildOfClass("Humanoid") or NPC:WaitForChild("Humanoid", 10)
 		if not Humanoid or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return false end
+
+		-- Wait for the rig to finish assembling before applying catalog clothing.
+		NPC:WaitForChild("HumanoidRootPart", 5)
+		NPC:WaitForChild("Head", 5)
+		task.wait(0.5)
+
 		local Ok, Err = pcall(function()
 			Snapshot(NPC)
 			local Description = Humanoid:GetAppliedDescription()
@@ -6348,8 +6355,25 @@ xpcall(function()
 			Description.Pants = AutoClothingPantsId
 			Humanoid:ApplyDescription(Description)
 		end)
-		if not Ok then warn("[Frosted NPC Avatar Changer] Auto clothing failed for " .. NPC.Name .. ": " .. tostring(Err)) end
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] Auto clothing failed for " .. NPC.Name .. ": " .. tostring(Err))
+		end
 		return Ok
+	end
+
+	local function QueueAutoClothing(NPC)
+		if not AutoClothingEnabled or not NPC or not NPC:IsA("Model") then return end
+		local Token = {}
+		ClothingApplyTokens[NPC] = Token
+		task.spawn(function()
+			-- Multiple passes catch games that finish applying their own default outfit
+			-- shortly after parenting the newly spawned NPC into FriendlyFolder.
+			for Attempt = 1, 4 do
+				if ClothingApplyTokens[NPC] ~= Token or not NPC.Parent or NPC.Parent ~= FriendlyFolder then return end
+				ApplyAutoClothing(NPC)
+				if Attempt < 4 then task.wait(1.25) end
+			end
+		end)
 	end
 
 	PresetButton.MouseButton1Click:Connect(function()
@@ -6371,7 +6395,8 @@ xpcall(function()
 		AutoClothingPantsId = PantsId
 		AutoClothingEnabled = true
 		local Count = EachNPC(function(NPC)
-			return ApplyAutoClothing(NPC)
+			QueueAutoClothing(NPC)
+			return true
 		end)
 		ShowToast("Clothing applied; auto-apply enabled (" .. tostring(Count) .. " friendly NPC(s))", Count > 0 and Theme.Good or Theme.Warn)
 	end)
@@ -6379,10 +6404,9 @@ xpcall(function()
 	-- Keep the selected outfit on every friendly NPC that spawns after this script starts.
 	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
 		if not NPC:IsA("Model") then return end
-		task.spawn(function()
-			if AutoClothingEnabled then
-				ApplyAutoClothing(NPC)
-			end
+		-- Give the game time to finish parenting and styling the new NPC, then reapply.
+		task.delay(0.25, function()
+			QueueAutoClothing(NPC)
 		end)
 	end))
 
