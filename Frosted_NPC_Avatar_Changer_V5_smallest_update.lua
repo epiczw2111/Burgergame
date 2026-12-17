@@ -6831,7 +6831,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		RefreshSelectList()
 		SelectListPanel.Visible = true
 	end))
-	Track(SelectListClose.MouseButton1Click:Connect(function() SelectListPanel.Visible = false end)
+	Track(SelectListClose.MouseButton1Click:Connect(function() SelectListPanel.Visible = false end))
 	local CategoryButtons = {}
 	for _, Name in ipairs({ "All", "Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist", "Eyebrow", "Eyelash", "Layered" }) do
 		local Button = Create("TextButton", {
