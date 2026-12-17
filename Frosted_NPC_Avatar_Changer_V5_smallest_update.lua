@@ -2692,8 +2692,6 @@ local function ShowToast(Text, Color)
 
 	ToastLabel.Text = tostring(Text or "")
 	ToastLabel.TextColor3 = Color or Theme.Text
-	ActivityLabel.Text = tostring(Text or "")
-	ActivityLabel.TextColor3 = Color or Theme.Text
 	StampTime()
 	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
 	if ToastStroke then
@@ -6506,27 +6504,27 @@ do
 	local CategoryBar = Create("ScrollingFrame", {Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0), Parent = AccessoriesPage})
 	Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = CategoryBar})
 	local Grid = Create("Frame", {
-		Size = UDim2.new(0.64, -18, 0, 202), Position = UDim2.fromOffset(12, 82),
+		Size = UDim2.new(0.64, -18, 0, 150), Position = UDim2.fromOffset(12, 82),
 		BackgroundTransparency = 1, Parent = AccessoriesPage,
 	}, { Create("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 94), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
-	local PreviewPanel = Create("Frame", { Size = UDim2.new(0.36, -6, 0, 202), Position = UDim2.new(0.64, 0, 0, 82), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = AccessoriesPage }, { Corner(10) })
+	local PreviewPanel = Create("Frame", { Size = UDim2.new(0.36, -6, 0, 150), Position = UDim2.new(0.64, 0, 0, 82), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = AccessoriesPage }, { Corner(10) })
 	local PreviewTitle = Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, Text = "LIVE NPC PREVIEW", TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Center, Parent = PreviewPanel })
 	local PreviewViewport = Create("ViewportFrame", { Size = UDim2.new(1, -12, 1, -34), Position = UDim2.fromOffset(6, 28), BackgroundColor3 = Theme.Background, BorderSizePixel = 0, Ambient = Color3.fromRGB(190, 205, 225), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-1, -1, -1), Parent = PreviewPanel }, { Corner(8) })
 	local Status = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1,
+		Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 362), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "Connecting to Roblox catalog...", TextXAlignment = Enum.TextXAlignment.Center,
 		TextWrapped = true, Parent = AccessoriesPage,
 	})
 	-- Extended navigation: supports up to 12,700 catalog pages, with direct page jumping.
-	local First = MakeButton(AccessoriesPage, "«", UDim2.fromOffset(12, 312), UDim2.fromOffset(38, 32), false)
-	local Previous = MakeButton(AccessoriesPage, "‹", UDim2.fromOffset(54, 312), UDim2.fromOffset(38, 32), false)
-	local PageInput = Input(AccessoriesPage, "Page #", UDim2.fromOffset(96, 312), UDim2.fromOffset(54, 32))
-	local GoPage = MakeButton(AccessoriesPage, "GO", UDim2.fromOffset(154, 312), UDim2.fromOffset(38, 32), true)
-	local Next = MakeButton(AccessoriesPage, "›", UDim2.fromOffset(196, 312), UDim2.fromOffset(38, 32), false)
-	local Last = MakeButton(AccessoriesPage, "»", UDim2.fromOffset(238, 312), UDim2.fromOffset(38, 32), false)
-	local ThemeButton = MakeButton(AccessoriesPage, "THEME: FROST", UDim2.fromOffset(286, 312), UDim2.fromOffset(112, 32), false)
-	local LayoutButton = MakeButton(AccessoriesPage, "LAYOUT: SPLIT", UDim2.fromOffset(520, 312), UDim2.fromOffset(124, 32), false)
+	local First = MakeButton(AccessoriesPage, "«", UDim2.fromOffset(12, 280), UDim2.fromOffset(38, 32), false)
+	local Previous = MakeButton(AccessoriesPage, "‹", UDim2.fromOffset(54, 280), UDim2.fromOffset(38, 32), false)
+	local PageInput = Input(AccessoriesPage, "Page #", UDim2.fromOffset(96, 280), UDim2.fromOffset(54, 32))
+	local GoPage = MakeButton(AccessoriesPage, "GO", UDim2.fromOffset(154, 280), UDim2.fromOffset(38, 32), true)
+	local Next = MakeButton(AccessoriesPage, "›", UDim2.fromOffset(196, 280), UDim2.fromOffset(38, 32), false)
+	local Last = MakeButton(AccessoriesPage, "»", UDim2.fromOffset(238, 280), UDim2.fromOffset(38, 32), false)
+	local ThemeButton = MakeButton(AccessoriesPage, "THEME: FROST", UDim2.fromOffset(286, 280), UDim2.fromOffset(112, 32), false)
+	local LayoutButton = MakeButton(AccessoriesPage, "LAYOUT: SPLIT", UDim2.fromOffset(520, 280), UDim2.fromOffset(124, 32), false)
 	local SplitLayout = true
 	local BrowserThemes = {
 		{ Name = "FROST", Card = Color3.fromRGB(19, 28, 43), Hover = Color3.fromRGB(35, 55, 76), Accent = Color3.fromRGB(105, 205, 245), Text = Color3.fromRGB(235, 246, 255) },
@@ -6535,19 +6533,19 @@ do
 	}
 	local BrowserThemeIndex, BrowserTheme = 1, nil
 	BrowserTheme = BrowserThemes[BrowserThemeIndex]
-	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 352), UDim2.new(1, -24, 0, 38), true)
+	local EquipButton = MakeButton(AccessoriesPage, "＋  GIVE SELECTED ACCESSORIES", UDim2.fromOffset(12, 320), UDim2.new(1, -24, 0, 38), true)
 	-- Dedicated visible ID row beneath the accessory preview; status is moved below.
-	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(12, 286), UDim2.new(0.68, -18, 0, 34))
-	AccessoryIdBox.ZIndex = 5
-	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 286), UDim2.new(0.32, -18, 0, 34), true)
-	InsertAccessoryIdButton.ZIndex = 5
+	local AccessoryIdBox = Input(AccessoriesPage, "Accessory ID...", UDim2.fromOffset(12, 240), UDim2.new(0.68, -18, 0, 34))
+	AccessoryIdBox.ZIndex = 20
+	local InsertAccessoryIdButton = MakeButton(AccessoriesPage, "＋ INSERT ID", UDim2.new(0.68, 6, 0, 240), UDim2.new(0.32, -18, 0, 34), true)
+	InsertAccessoryIdButton.ZIndex = 20
 	local SelectedLabel = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 394), BackgroundTransparency = 1, Visible = false,
+		Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 362), BackgroundTransparency = 1, Visible = false,
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText,
 		Text = "SELECT LIST: 0/8  •  click catalog items to add", TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd, Parent = AccessoriesPage,
 	})
-	local SelectListButton = MakeButton(AccessoriesPage, "▤  SELECT LIST (0/8)", UDim2.fromOffset(12, 420), UDim2.fromOffset(156, 30), false)
+	local SelectListButton = MakeButton(AccessoriesPage, "▤  SELECT LIST (0/8)", UDim2.fromOffset(12, 390), UDim2.fromOffset(156, 30), false)
 	local SelectListPanel = Create("Frame", {
 		Name = "AccessorySelectList", Size = UDim2.new(1, -48, 1, -78), Position = UDim2.fromOffset(24, 38),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 35, Parent = AccessoriesPage,
@@ -6568,7 +6566,7 @@ do
 	Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = SelectListScroll })
 	Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = SelectListScroll })
 	local RefreshSelectList
-	local ChangelogButton = MakeButton(AccessoriesPage, "▤  FULL CHANGELOG", UDim2.fromOffset(176, 420), UDim2.fromOffset(156, 30), false)
+	local ChangelogButton = MakeButton(AccessoriesPage, "▤  FULL CHANGELOG", UDim2.fromOffset(176, 390), UDim2.fromOffset(156, 30), false)
 	local ChangelogPanel = Create("Frame", {
 		Name = "AccessoryChangelog", Size = UDim2.new(1, -48, 1, -70), Position = UDim2.fromOffset(24, 35),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = AccessoriesPage,
