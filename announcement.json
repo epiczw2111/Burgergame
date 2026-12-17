@@ -1,0 +1,8 @@
+{
+  "id": 1,
+  "enabled": false,
+  "level": "info",
+  "title": "Announcement",
+  "message": "Edit announcement.json on GitHub to publish a message to everyone running Frosted. Set enabled to true and change id to show a new one.",
+  "expires": 0
+}

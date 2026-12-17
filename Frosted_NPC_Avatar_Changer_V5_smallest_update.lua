@@ -8640,6 +8640,137 @@ do
 	end))
 end
 
+-- GLOBAL ANNOUNCEMENT: a banner fed by announcement.json in the repo, so one edit on GitHub
+-- reaches everyone running the script. This is display-only text: nothing fetched is ever
+-- executed. (A client script cannot message other Roblox players in-game; this reaches script users.)
+do
+	local AnnouncementUrl = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/announcement.json"
+	local SeenFile = "FrostedAnnouncementSeen.txt"
+	local PollSeconds = 300
+	local Levels = { info = Theme.Ice, warn = Theme.Warn, good = Theme.Good, bad = Theme.Bad }
+	local Shown, Dismissed
+
+	local Banner = Create("Frame", {
+		Name = "AnnouncementBanner",
+		Size = UDim2.new(1, -PAGE_X - 8, 0, 66), Position = UDim2.new(0, PAGE_X, 0, TITLE_H - 80),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Visible = false, ZIndex = 15, Parent = Main,
+	}, { Corner(10), Create("UIStroke", { Name = "BannerStroke", Color = Theme.Ice, Thickness = 1, Transparency = 0.3 }) })
+	local Stripe = Create("Frame", {
+		Size = UDim2.new(0, 4, 1, -12), Position = UDim2.fromOffset(8, 6),
+		BackgroundColor3 = Theme.Ice, BorderSizePixel = 0, ZIndex = 16, Parent = Banner,
+	}, { Corner(2) })
+	local BannerTitle = Create("TextLabel", {
+		Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(20, 6), BackgroundTransparency = 1,
+		Text = "", Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16, Parent = Banner,
+	})
+	local BannerText = Create("TextLabel", {
+		Size = UDim2.new(1, -60, 1, -30), Position = UDim2.fromOffset(20, 26), BackgroundTransparency = 1,
+		Text = "", Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, RichText = false,
+		TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 16, Parent = Banner,
+	})
+	local DismissButton = MakeButton(Banner, "\u{2715}", UDim2.new(1, -38, 0, 8), UDim2.fromOffset(28, 26), false)
+	DismissButton.ZIndex = 17
+
+	local function ReadSeen()
+		local Value
+		pcall(function() -- file functions are executor-only and may be missing or blocked
+			if type(isfile) == "function" and isfile(SeenFile) then Value = readfile(SeenFile) end
+		end)
+		return Value
+	end
+	local function WriteSeen(Value)
+		pcall(function()
+			if type(writefile) == "function" then writefile(SeenFile, tostring(Value)) end
+		end)
+	end
+	Dismissed = ReadSeen()
+
+	local function Hide()
+		Tween(Banner, 0.25, { Position = UDim2.new(0, PAGE_X, 0, TITLE_H - 80) }, Enum.EasingStyle.Quint)
+		task.delay(0.28, function()
+			-- Only hide if no newer announcement replaced this one meanwhile.
+			if Banner.Parent and Banner.Position.Y.Offset <= TITLE_H - 70 then Banner.Visible = false end
+		end)
+	end
+	Track(DismissButton.MouseButton1Click:Connect(function()
+		if Shown then
+			Dismissed = Shown
+			WriteSeen(Shown)
+		end
+		Hide()
+	end))
+
+	local function Fetch()
+		local Body, Err
+		local Url = AnnouncementUrl .. "?t=" .. tostring(os.time()) -- avoids a stale CDN copy
+		local Ok, Result = pcall(function() return game:HttpGet(Url) end)
+		if Ok and type(Result) == "string" then
+			Body = Result
+		else
+			Err = tostring(Result)
+			local Request = Env.request or Env.http_request or (type(Syn) == "table" and Syn.request) or request
+			if type(Request) == "function" then
+				local Ok2, Response = pcall(Request, { Url = Url, Method = "GET" })
+				if Ok2 and type(Response) == "table" and type(Response.Body) == "string" then
+					Body, Err = Response.Body, nil
+				else
+					Err = Err .. "; request: " .. tostring(Response)
+				end
+			end
+		end
+		return Body, Err
+	end
+
+	local WarnedOnce = false
+	local function Refresh()
+		local Body, Err = Fetch()
+		if not Body then
+			if not WarnedOnce then
+				WarnedOnce = true
+				warn("[Frosted NPC Avatar Changer] Announcement not fetched: " .. tostring(Err))
+			end
+			return
+		end
+		local Ok, Data = pcall(function() return HttpService:JSONDecode(Body) end)
+		if not Ok or type(Data) ~= "table" then
+			if not WarnedOnce then
+				WarnedOnce = true
+				warn("[Frosted NPC Avatar Changer] announcement.json is not valid JSON")
+			end
+			return
+		end
+		local Id = Data.id ~= nil and tostring(Data.id) or nil
+		local Expired = type(Data.expires) == "number" and Data.expires > 0 and os.time() > Data.expires
+		if Data.enabled ~= true or not Id or type(Data.message) ~= "string" or Data.message:find("%S") == nil or Expired then
+			if Shown then
+				Shown = nil
+				Hide() -- the announcement was switched off or expired
+			end
+			return
+		end
+		if Dismissed == Id or Shown == Id then return end
+		Shown = Id
+		local Color = Levels[tostring(Data.level or "info")] or Theme.Ice
+		BannerTitle.Text = (type(Data.title) == "string" and Data.title:gsub("%c", " "):sub(1, 40)) or "Announcement"
+		BannerTitle.TextColor3 = Color
+		BannerText.Text = Data.message:gsub("%c", " "):sub(1, 260)
+		Stripe.BackgroundColor3 = Color
+		Banner.BannerStroke.Color = Color
+		Banner.Visible = true
+		Tween(Banner, 0.35, { Position = UDim2.new(0, PAGE_X, 0, TITLE_H + 4) }, Enum.EasingStyle.Quint)
+	end
+
+	task.spawn(function()
+		while Main.Parent do
+			local Ok, Err = pcall(Refresh)
+			if not Ok then warn("[Frosted NPC Avatar Changer] Announcement refresh failed: " .. tostring(Err)) end
+			task.wait(PollSeconds)
+		end
+	end)
+end
+
 -- OWNER TOOLS: only the sensitive, code-level tools live here, behind a code. Only a salted
 -- SHA-256 of the code is stored in this script, never the code itself. NOTE: this is a soft lock
 -- for casual users; anyone who can edit this script can remove it, so do not rely on it to
