@@ -2667,13 +2667,14 @@ local ToastLabel = Create("TextLabel", {
 })
 
 local ToastId = 0
+local ToastTween
 local function ShowToast(Text, Color)
 	ToastId += 1
 	local MyId = ToastId
 
-	ToastLabel.Text = Text
+	ToastLabel.Text = tostring(Text or "")
 	ToastLabel.TextColor3 = Color or Theme.Text
-	ActivityLabel.Text = Text
+	ActivityLabel.Text = tostring(Text or "")
 	ActivityLabel.TextColor3 = Color or Theme.Text
 	StampTime()
 	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
@@ -2681,11 +2682,15 @@ local function ShowToast(Text, Color)
 		Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 })
 	end
 
-	Tween(Toast, 0.35, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Back)
+	-- Cancel the previous toast motion so rapid preset updates cannot leave
+	-- the notification between its shown and hidden positions.
+	if ToastTween then ToastTween:Cancel() end
+	ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Quint)
 
 	task.delay(2.6, function()
 		if MyId == ToastId and Toast.Parent then
-			Tween(Toast, 0.3, { Position = UDim2.new(0, 20, 1, 50) })
+			if ToastTween then ToastTween:Cancel() end
+			ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, 50) }, Enum.EasingStyle.Quint)
 		end
 	end)
 end
@@ -7077,32 +7082,42 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
 	local HookPersistentAccessoryNPC
 
-	local function EquipSelectedAccessory(AccessoryToEquip)
+	local function EquipSelectedAccessory(AccessoryToEquip, Quiet)
 		if type(AccessoryToEquip) == "table" and AccessoryToEquip[1] ~= nil then
 			local Items = table.clone(AccessoryToEquip)
 			task.spawn(function()
+				local AppliedTotal = 0
+				local ValidTotal = 0
 				for _, Item in ipairs(Items) do
 					if type(Item) == "table" and tonumber(Item.Id) then
-						EquipSelectedAccessory(Item)
-						task.wait(0.3)
+						ValidTotal += 1
+						local Completion = EquipSelectedAccessory(Item, true)
+						if Completion then
+							local Applied = Completion.Event:Wait()
+							AppliedTotal += tonumber(Applied) or 0
+						end
 					end
 				end
+				ShowToast(string.format("Preset finished: %d/%d accessories attached", AppliedTotal, ValidTotal),
+					AppliedTotal > 0 and Theme.Good or Theme.Warn)
 			end)
 			return
 		end
 		AccessoryToEquip = AccessoryToEquip or SelectedAccessory
 		if not AccessoryToEquip then
-			ShowToast("Select a cosmetic accessory first", Theme.Warn)
+			if not Quiet then ShowToast("Select a cosmetic accessory first", Theme.Warn) end
 			return
 		end
+		local Completion = Quiet and Instance.new("BindableEvent") or nil
 		task.spawn(function()
+			local AppliedTotal = 0
 			local WorkerOk, WorkerError = xpcall(function()
-			ShowToast("Loading " .. AccessoryToEquip.Name .. "...")
+			if not Quiet then ShowToast("Loading " .. AccessoryToEquip.Name .. "...")
 			local Ok, Objects = pcall(function()
 				return game:GetObjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
 			end)
 			if not Ok or type(Objects) ~= "table" then
-				ShowToast("That accessory could not be loaded", Theme.Bad)
+				if not Quiet then ShowToast("That accessory could not be loaded", Theme.Bad) end
 				return
 			end
 			local SourceAccessory
@@ -7118,7 +7133,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			end
 			if not SourceAccessory then
 				for _, Object in ipairs(Objects) do Object:Destroy() end
-				ShowToast("Catalog item was not an accessory", Theme.Bad)
+				if not Quiet then ShowToast("Catalog item was not an accessory", Theme.Bad) end
 				return
 			end
 
@@ -7235,14 +7250,22 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				end
 			end
 			for _, Object in ipairs(Objects) do Object:Destroy() end
-			ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", AccessoryToEquip.Name, Applied),
-				Applied > 0 and Theme.Good or Theme.Warn)
+			AppliedTotal = Applied
+			if not Quiet then
+				ShowToast(string.format("%s equipped on %d NPC(s) (EnemyFolder excluded)", AccessoryToEquip.Name, Applied),
+					Applied > 0 and Theme.Good or Theme.Warn)
+			end
 			end, debug.traceback)
 			if not WorkerOk then
 				warn("[Frosted NPC Avatar Changer] Accessory equip failed: " .. tostring(WorkerError))
-				ShowToast("Accessory error: " .. tostring(WorkerError):sub(1, 110), Theme.Bad)
+				if not Quiet then ShowToast("Accessory error: " .. tostring(WorkerError):sub(1, 110), Theme.Bad) end
+			end
+			if Completion then
+				Completion:Fire(AppliedTotal)
+				task.defer(function() Completion:Destroy() end)
 			end
 		end)
+		return Completion
 	end
 
 	-- Keep catalog cosmetics on eligible NPCs if the game removes them during
