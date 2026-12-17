@@ -6314,27 +6314,27 @@ xpcall(function()
 
 	local PresetLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
-		BackgroundTransparency = 1, Text = "PRESET: DOMINIAN",
+		BackgroundTransparency = 1, Text = "PRESET: WCRS",
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.Ice,
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = ClothingPage,
 	})
 	local ShirtBox = Input(ClothingPage, "Shirt ID", UDim2.fromOffset(12, 98), UDim2.new(1, -24, 0, 34))
 	local PantsBox = Input(ClothingPage, "Pants ID", UDim2.fromOffset(12, 140), UDim2.new(1, -24, 0, 34))
-	local PresetButton = MakeButton(ClothingPage, "LOAD DOMINIAN PRESET", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 36), false)
+	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 36), false)
 	local ApplyButton = MakeButton(ClothingPage, "APPLY CLOTHING TO FRIENDLY NPCs", UDim2.fromOffset(12, 230), UDim2.new(1, -24, 0, 38), true)
 	Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 278),
 		BackgroundTransparency = 1,
-		Text = "Enter catalog clothing IDs, or load the built-in Dominian preset. Applying replaces the NPC's current classic shirt and pants.",
+		Text = "Enter catalog clothing IDs, or load the built-in WCRS preset. Applying replaces the NPC's current classic shirt and pants.",
 		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Theme.SubText, Parent = ClothingPage,
 	})
 
 	PresetButton.MouseButton1Click:Connect(function()
-		ShirtBox.Text = "17417478853"
-		PantsBox.Text = "17417459733"
-		ShowToast("Dominian preset loaded", Theme.Good)
+		ShirtBox.Text = "17888662009"
+		PantsBox.Text = "17888647183"
+		ShowToast("WCRS preset loaded", Theme.Good)
 	end)
 
 	ApplyButton.MouseButton1Click:Connect(function()
