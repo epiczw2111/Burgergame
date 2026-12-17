@@ -2686,27 +2686,24 @@ local ToastLabel = Create("TextLabel", {
 
 local ToastId = 0
 local ToastTween
-local function ShowToast(Text, Color)
+local function ShowToast(Text, Color, Duration)
 	ToastId += 1
 	local MyId = ToastId
-
 	ToastLabel.Text = tostring(Text or "")
 	ToastLabel.TextColor3 = Color or Theme.Text
 	StampTime()
 	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
-	if ToastStroke then
-		Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 })
-	end
-
-	-- Cancel the previous toast motion so rapid preset updates cannot leave
-	-- the notification between its shown and hidden positions.
+	if ToastStroke then Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 }) end
 	if ToastTween then ToastTween:Cancel() end
+	Toast.Position = UDim2.new(0, 20, 1, -78)
 	ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Quint)
-
-	task.delay(2.6, function()
+	task.delay(tonumber(Duration) or 2.6, function()
 		if MyId == ToastId and Toast.Parent then
 			if ToastTween then ToastTween:Cancel() end
 			ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, 50) }, Enum.EasingStyle.Quint)
+			task.delay(0.3, function()
+				if MyId == ToastId and ToastLabel.Parent then ToastLabel.Text = "" end
+			end)
 		end
 	end)
 end
@@ -7560,11 +7557,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			ShowToast("Select one or more catalog accessories first", Theme.Warn)
 			return
 		end
-		for _, Item in ipairs(Queue) do
-			EquipSelectedAccessory(Item)
-			task.wait(0.15)
-		end
-		ShowToast("Giving " .. tostring(#Queue) .. " selected accessories...", Theme.Good)
+		-- Run the selected items through the sequential batch path so each
+		-- accessory finishes attaching before the next one starts.
+		EquipSelectedAccessory(Queue)
 	end))
 	Track(InsertAccessoryIdButton.MouseButton1Click:Connect(function()
 		local AssetId = tonumber(AccessoryIdBox.Text:match("%d+"))
@@ -7634,7 +7629,12 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	Track(LayoutButton.MouseButton1Click:Connect(function()
 		SplitLayout = not SplitLayout
 		PreviewPanel.Visible = SplitLayout
-		Grid.Size = SplitLayout and UDim2.new(0.64, -18, 0, 202) or UDim2.new(1, -24, 0, 202)
+		-- Keep the catalog area above the ID row (y=240); 202px covered it.
+		Grid.Size = SplitLayout and UDim2.new(0.64, -18, 0, 150) or UDim2.new(1, -24, 0, 150)
+		Grid.ZIndex = 1
+		PreviewPanel.ZIndex = 1
+		AccessoryIdBox.ZIndex = 30
+		InsertAccessoryIdButton.ZIndex = 30
 		LayoutButton.Text = SplitLayout and "LAYOUT: SPLIT" or "LAYOUT: FULL"
 		RenderAccessories()
 	end))
