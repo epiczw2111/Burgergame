@@ -7778,27 +7778,45 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			return
 		end
 		PersistentAccessoryHooks[NPC] = true
+			local AccessoryScalePending = setmetatable({}, { __mode = "k" })
 		local function MatchAccessoryToAlly(Accessory)
-			if not Accessory:IsA("Accessory") then return end
-			task.defer(function()
-				if not Accessory.Parent or Accessory.Parent ~= NPC then return end
-				if not Accessory:GetAttribute("FrostedWatchdogAccessory") then
-					Accessory:SetAttribute("FrostedWatchdogAccessory", true)
-					Accessory:SetAttribute("FrostedAccessoryScale", 1)
-				end
-				local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
-				BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
-				pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
-				local CurrentScale = NPC:GetScale()
-				local TargetScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.3, 6)
-				local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
-				local Ratio = TargetScale / math.max(PreviousScale, 0.001)
-				if math.abs(Ratio - 1) > 0.001 then
-					if ScaleCatalogAccessory(Accessory, Ratio) then
-						Accessory:SetAttribute("FrostedAccessoryScale", TargetScale)
-					else
-						warn("[Frosted NPC Avatar Changer] Could not scale accessory: " .. Accessory.Name)
+			if not Accessory:IsA("Accessory") or AccessoryScalePending[Accessory] then return end
+			AccessoryScalePending[Accessory] = true
+			task.spawn(function()
+				local Ok, Err = xpcall(function()
+					-- ChildAdded can fire before Humanoid:AddAccessory finishes creating
+					-- the AccessoryWeld. Wait for the Handle and let Roblox finish attaching it.
+					local Handle = Accessory:FindFirstChild("Handle") or Accessory:WaitForChild("Handle", 3)
+					if not Handle or not Handle:IsA("BasePart") then
+						warn("[Frosted NPC Avatar Changer] Accessory has no usable Handle: " .. Accessory.Name)
+						return
 					end
+					task.wait(0.15)
+					if not Accessory.Parent or Accessory.Parent ~= NPC then return end
+					if not Accessory:GetAttribute("FrostedWatchdogAccessory") then
+						Accessory:SetAttribute("FrostedWatchdogAccessory", true)
+						Accessory:SetAttribute("FrostedAccessoryScale", 1)
+					end
+					-- Use the same multiplier that ResizeNPC applies to the model.
+					-- The saved base scale keeps naturally large/small rigs consistent.
+					local SavedBaseScale = tonumber(NPC:GetAttribute("FrostedBaseScale"))
+					BaseScale[NPC] = BaseScale[NPC] or SavedBaseScale or NPC:GetScale()
+					pcall(function() NPC:SetAttribute("FrostedBaseScale", BaseScale[NPC]) end)
+					local CurrentScale = NPC:GetScale()
+					local TargetScale = math.clamp(CurrentScale / math.max(BaseScale[NPC], 0.001), 0.25, 6)
+					local PreviousScale = tonumber(Accessory:GetAttribute("FrostedAccessoryScale")) or 1
+					local Ratio = TargetScale / math.max(PreviousScale, 0.001)
+					if math.abs(Ratio - 1) > 0.001 then
+						if ScaleCatalogAccessory(Accessory, Ratio) then
+							Accessory:SetAttribute("FrostedAccessoryScale", TargetScale)
+						else
+							warn("[Frosted NPC Avatar Changer] Could not scale accessory: " .. Accessory.Name)
+						end
+					end
+				end, SafeTraceback)
+				AccessoryScalePending[Accessory] = nil
+				if not Ok then
+					warn("[Frosted NPC Avatar Changer] Accessory watchdog failed: " .. tostring(Err))
 				end
 			end)
 		end
