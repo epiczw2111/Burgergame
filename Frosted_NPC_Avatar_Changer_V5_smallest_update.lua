@@ -6363,12 +6363,12 @@ xpcall(function()
 
 			local Shirt = Instance.new("Shirt")
 			Shirt.Name = "FrostedClientShirt"
-			Shirt.ShirtTemplate = "https://www.roblox.com/catalog/" .. tostring(math.floor(AutoClothingShirtId))
+			Shirt.ShirtTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingShirtId))
 			Shirt.Parent = NPC
 
 			local Pants = Instance.new("Pants")
 			Pants.Name = "FrostedClientPants"
-			Pants.PantsTemplate = "https://www.roblox.com/catalog/" .. tostring(math.floor(AutoClothingPantsId))
+			Pants.PantsTemplate = "rbxassetid://" .. tostring(math.floor(AutoClothingPantsId))
 			Pants.Parent = NPC
 		end)
 		if not Ok then
