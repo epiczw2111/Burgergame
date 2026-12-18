@@ -3966,93 +3966,22 @@ BackgroundTransparency = 1,
 Visible = true,
 }, gui)
 
--- Mount Oscar's existing pages inside Frosted's existing ScreenGui and tab system.
--- This replaces the floating Oscar window with a normal Frosted sidebar destination.
-local frostGui, frostMain, frostTabBar
-local guiRoots = { playerGui }
-local getGui = Custom.exec("gethui")
-if getGui then
-local ok, root = pcall(getGui)
-if ok and root then table.insert(guiRoots, root) end
-end
-pcall(function() table.insert(guiRoots, game:GetService("CoreGui")) end)
--- Frosted may still be finishing its UI creation while this feature pack starts.
--- Search repeatedly rather than silently hiding Oscar's UI on the first miss.
-for attempt = 1, 60 do
-for _, root in ipairs(guiRoots) do
-if root then
-local candidate = root:FindFirstChild("NPCAvatarChanger", true)
-if candidate and candidate:IsA("ScreenGui") then
-local candidateMain = candidate:FindFirstChild("Main")
-local sidebar = candidateMain and candidateMain:FindFirstChild("CommandSidebar")
-local tabBar = sidebar and sidebar:FindFirstChild("TabBar")
-if candidateMain and tabBar then
-frostGui, frostMain, frostTabBar = candidate, candidateMain, tabBar
-break
-end
-end
-end
-end
-if frostGui then break end
-task.wait(0.25)
-end
-if frostMain and frostTabBar then
-local oscarPage = make("Frame", {
-Name = "OscarV6Page",
-Size = UDim2.new(1, -168, 1, -54),
-Position = UDim2.fromOffset(168, 50),
-BackgroundTransparency = 1,
-Visible = false,
-}, frostMain)
+-- Mount directly into the page Frosted created for this feature pack.
 local FrostedSharedEnvironment = (getgenv and getgenv()) or _G
-	local registerTab = FrostedSharedEnvironment.FrostedRegisterExternalTab
-local registered = false
-if type(registerTab) == "function" then
-local ok, result = pcall(registerTab, "OscarV6", "★  OSCAR'S TOOLS", oscarPage)
-registered = ok and result == true
-end
--- Fallback if the executor isolates _G between separately loaded chunks.
-if not registered then
-local referenceButton = frostTabBar:FindFirstChild("Home")
-if referenceButton and not frostTabBar:FindFirstChild("OscarV6") then
-local oscarButton = referenceButton:Clone()
-oscarButton.Name = "OscarV6"
-oscarButton.LayoutOrder = 23
-oscarButton.Parent = frostTabBar
-local label = oscarButton:FindFirstChildWhichIsA("TextLabel", true)
-if label then label.Text = "★  OSCAR'S TOOLS" end
-local pill = oscarButton:FindFirstChild("ActiveSurface")
-if pill then pill.BackgroundTransparency = 1 end
-local bar = oscarButton:FindFirstChild("AccentBar")
-if bar then bar.BackgroundTransparency = 1 end
-listen(oscarButton.MouseButton1Click, function()
-for _, child in ipairs(frostMain:GetChildren()) do
-if child:IsA("Frame") and child ~= oscarPage
-and (child.Name == "Body" or child.Name:match("Page$")) then
-child.Visible = false
-end
-end
-oscarPage.Visible = true
-end)
-for _, button in ipairs(frostTabBar:GetChildren()) do
-if button:IsA("TextButton") and button ~= oscarButton then
-listen(button.MouseButton1Click, function() oscarPage.Visible = false end)
-end
-end
-end
-end
-panel.Parent = oscarPage
-panel.Size = UDim2.fromScale(1, 1)
-panel.Position = UDim2.fromOffset(0, 0)
-panel.BackgroundTransparency = 1
-panel.Visible = true
-gui:Destroy()
+local oscarPage = FrostedSharedEnvironment.FrostedOscarPage
+if oscarPage and oscarPage.Parent then
+	panel.Parent = oscarPage
+	panel.Size = UDim2.fromScale(1, 1)
+	panel.Position = UDim2.fromOffset(0, 0)
+	panel.BackgroundTransparency = 1
+	panel.Visible = true
+	gui:Destroy()
 else
-warn("[Oscar's Cool Panel] Frosted V5 was not found; keeping the standalone panel as a fallback.")
-panel.Size = UDim2.fromOffset(360, 440)
-panel.Position = UDim2.fromOffset(72, 100)
-panel.BackgroundColor3 = PANEL_COLOR
-panel.Visible = false
+	warn("[Oscar's Cool Panel] Frosted did not provide its Oscar page; showing standalone panel.")
+	panel.Size = UDim2.fromOffset(360, 440)
+	panel.Position = UDim2.fromOffset(72, 100)
+	panel.BackgroundColor3 = PANEL_COLOR
+	panel.Visible = true
 end
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
 outline(panel, 3)
