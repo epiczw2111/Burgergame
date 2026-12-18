@@ -4013,8 +4013,9 @@ local dragging = false
 local dragMoved = false
 local dragStart, dragStartPos
 listen(icon.InputBegan, function(input)
-return -- Oscar tools launcher is fixed in place; dragging disabled.
-if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+-- Oscar tools launcher is fixed in place; dragging disabled.
+end)
+--
 dragging = true
 dragMoved = false
 dragStart = input.Position
@@ -4052,8 +4053,9 @@ do
 local panelDragging = false
 local panelDragStart, panelDragOrigin
 listen(panelTitle.InputBegan, function(input)
-return -- Oscar tools panel is fixed in place; dragging disabled.
-if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+-- Oscar tools panel is fixed in place; dragging disabled.
+end)
+--
 panelDragging = true
 panelDragStart = input.Position
 panelDragOrigin = panel.AbsolutePosition
