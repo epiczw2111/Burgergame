@@ -3975,7 +3975,8 @@ if oscarPage and oscarPage.Parent then
 	panel.Position = UDim2.fromOffset(0, 0)
 	panel.BackgroundTransparency = 1
 	panel.Visible = true
-	gui:Destroy()
+	-- Keep the ScreenGui alive because existing panel controls use its AbsoluteSize.
+	icon.Visible = false
 else
 	warn("[Oscar's Cool Panel] Frosted did not provide its Oscar page; showing standalone panel.")
 	panel.Size = UDim2.fromOffset(360, 440)
