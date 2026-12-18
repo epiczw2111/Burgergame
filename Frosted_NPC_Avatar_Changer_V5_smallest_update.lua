@@ -9341,6 +9341,201 @@ do
 	end))
 end
 
+-- OWNER WHITELIST + JUMPSCARE: only the listed usernames may open the Owner tab. Anyone else is
+-- bounced back to Home and gets a jumpscare. (Soft lock: it is a client-side name check, so anyone
+-- who can edit the script can remove it.)
+do
+	local Whitelist = { ["ragebaitmaster6734"] = true, ["immisstbb"] = true }
+	State.OwnerWhitelisted = Whitelist[string.lower(LocalPlayer.Name)] == true
+	local ScareSoundId = "" -- optional: set to an rbxassetid://... sound to add audio
+	local ScareFile = "FrostedJumpscare.png"
+	local ScareB64 = (
+		"iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAMAAAC8EZcfAAABgFBMVEUgWaVi1eYxndxhm6parNNMVFgqYtKg3Oxjp6vJ5O0UGRsmT14aNVWOqa13eXqm6u9l" ..
+		"jp1rkZ2bq7Elap8njqsA//94+fogcHoICAhMb5uduMoMDAyb2OYRERMaN59ldKDr8vMAAP9usOVutNOY2ung8PUvbIoknacnqPI5yOQeW3eQqrOmsOR/f//w" ..
+		"/PxRd4eFprQaVHMXbpggl8ZWfI2Nuc0BfO5jgH5ltttjzN1tyeIAN3olkc9EeOMkiaZqAABWa3SJtccAP584QD0vorgA/wBAQj5PcnxbyLb/f////wDh0qUA" ..
+		"AAAICAkVFRVvh5AseJAzhpVRiJFvl5lPlZlxmKdneoUUaI5VaXHR+/2Lpa9TeohwpKwtaHRPl6WFmpr+/v4xh6kmJyZkdXuu9v0ZdZMRV3ar6fQWNYuW5vHs" ..
+		"/f5TdnsoaYyR2OuGm6c1la4wR08ydHurx9QzNjYLSW4ZZnmWt8iw19kWeKsOWYmOyNOR19k4k5svWWorZtFuxtHdjXgpAAAAgHRSTlP8/P31+/7/9Q766vz/" ..
+		"+QQRoGAWEPoBAwla+/qdnSP+EiQBDqJlXpYOFP5YnA8Cp1dVqWGYr1QL/2hTngVW/2YCZI8Q/6IB/4EOAgERAP7+/v7+/v7+/v7+/v7+/v7+/v4C/v7+/f7+" ..
+		"/v/+/f7+/v7+/v7+/v7+/v7+/v7+/v7//X1bjO4AABd1SURBVHjazZyJX9rouscTEopsCtYuWls7tZ1Op51Oz5yZM8s59yx3XyIJWSCGJGwCIshaUbEM//r9" ..
+		"PW8Ctj3nc68IyrwzbbWLfPt79icv5aRFnWQS361Iiz7cYr7MTjIhbCaSi+dbDOCqtCIkVDnx/Q0gcgvhSwiC9K0sJWVhBZ/95gBXAKe9fi0nZVl4JhV+e4D3" ..
+		"pO8Tf03k5XhyNZGUHvzWAAsFmDhZSMhy/nUy8e2iA5mb3wGBtKPKMHBSMOSPfbBQKCwfsCA9fYocqKo7T+V1KSckLxW8x355yYD3pWTv6IW0srOZTMhC4vvV" ..
+		"lfvffDFBLzwtzE/IzanfmiwPamuw9H98LycSf2Q/u8a0K+zEw+Gnc1uZmwMO31bX4XfG/0h/+NPubnF3e/eXn/70FRRcuy+tS0lNPt2W1panYIGZ+AdR+PKn" ..
+		"7VDtgA+ItaOj/YNj/qc/ELq0bhlycu6g5q4NV6AwwMt/tRuq7R/VxAAOf0Rnv7b7lSQ9k37YXUBW5K6b+14fvS0UVqS7u8NQOBwOBbzjER4d1X75Z2bcZUXx" ..
+		"qpQ0rPAL5Bcx1OudhiZ8gUDoaB8HiKFn0trKqrQ0wHe2bLyTEoPeVq/XC4lTwMDxvneOaj9JhXvLS9Qrr4XE48TAig8AKN65BBRr+5Oz7SWcZUXxf0nfWzjx" ..
+		"wdbgDs6ETxSngPu/zJ1k5gDckRK2ZgAwPhDv+McjDF0SPp+fkLs237eyrBkgtLa4X3/9dYooBiYSHuD/n6U3ywFclR7kZJ9QIMApo0gSEhud/YNnhfvLAVz9" ..
+		"PucT2hznE3qM/3RHPDioeYAH+3PXuusBPoCBcz6hAEDuzseEYqhWqx34Z026v5Q8+L2cazBCY5NjhDg+IiSsscMA55XwWoAr0goJmGMicv6ZIJIfhmqTQxIW" ..
+		"bh0QKUZWCa+Rk3Pcx4Qe4q+hUKjO+Or1g+fzBfI1TSzIqk/YPOQ+RQQjJDzGqdOBje/fNuCqtKLSYTbmDg8PPyOEGzJAH3E+G3PXiuGkoU4Qo4fsfCbi1sUl" ..
+		"4dpcNuauFSMJQ54QcoeHnyD66Xo4HDLCEDnh2hIAVf/kDqfnyZNLRAIEYf14+zm/PVfbfz0fFGz77wEnhMwJCRCOCO1WEveXAHh61PMANw8P/5GGv4oDcXwc" ..
+		"Qhl5tp689SiW1gR5ELY/BowdPvERGeMdDj3DcPvZkvrB1fU4huFB/BLwSSyGIGFFjxBZUzPelbwMePu1eFV6Exdk2Yr7gE8On3BUlln52wTmEwCOxdVvVgpL" ..
+		"3M28s41EkgE+4QTD0GSv+KmaYaN/eCKKK3NKN99cjHnyXRLDp7755HDT9vg8QDRgtihyInUxa29fSMvbzbCEmGxyAvgMTZP92iejhbUHw9B2YXVFPj16UVhf" ..
+		"FuDOyj3prvStQXwG41OpeVCZguIxeoR1I2M9R+uzxPXbvZ0122YKqh8DgvA4hF9+bRvhF3PuWecCvP9MoqLyEWBuAoiOcPt5IaltHb2Qlgb4DVL2c5EBupcK" ..
+		"6p6JRf7gIBSSM9a2tL4kwIK0tl3jRcbn6lMFdaagiNmufnAwMNSd+R7tzLNh3a7Xa0gokHAKCAVdg/Du3OEPaGraXllWmlkB3/FxLUTlbVNgZ5MVkk2OppI7" ..
+		"gWM21oWWMxezwY41zMfcPzi0A+G9sTi0upzNArX9Yp06ep7jzj2sQ9Yx0Gd3RL7O8OrHP827nLkuIAYnQ/RmDh6VjTs/Pye08yYaLZ+uVj8e7kr3luWDq1LC" ..
+		"dsUhEGukFKYPNsl5+4QawY1FISkVvlgWYGH12a7tUswOqLf3FwlwSpCNRRbaws4CGpq5KskPaBS8FK0KLg794M8qhmoZQmFlmStgCfGZMASvFgssDU46Lllo" ..
+		"WcYAgNJSAaWVlYScsA3V8I8sZzKZXAatdatF6+ulAyJO5KQHiAkgGIllMkHTzGQ8wMFg+QpKSY0eyDH1jNjenvkbA1yV1oV31tS8neCnCm4lCs+kpQIWCuuJ" ..
+		"davlA8rMBYPmxAcHodfoGG/9efG9y1dcK0g78fBngLmMD7jV29qip3nSnIizAT4jm91bu3/fe9Gnr3ufAeYoiA0DfIPewArvv3hakG6to6YGX/rP+177VFhf" ..
+		"e/E23OqFpj44AczI9PBkgNMLhWv7+2+f3soC895LBORffv6F5+sYNn4G5evwUVwOhSeAgmdhT0ELCobC+6Fejx7NzjU2cVdMyeRzP/PsHBztH+yHX8u9I6sc" ..
+		"Dw8Mz8ZmxmAamjFZMCxSLxzqDXphAL6Yp2nlrpZPpJWfRA+PDx0cHe0f7RvvW0ctM+87oWB0IjE6kVREbm1hpgNcfECAIJzHyFcBvCeRaX26A7zi/sHBsBnb" ..
+		"DEMw67Tn2zjonXJrq3ca3kKloyfJHuDbwo0Crkpf6+OLeih0wJ6k41uI54UsF9uKZzINubc1qcUCdQmtra2B1bIGcEMCrLH7AXNIeBUFX3bVcgOtlHDBnqZj" ..
+		"0OD5jUo2tmnIGdM0eoNWy8ND/kPNa8malQEmAZ4yBY/eSteuev8/4BfSy7SqaWq6i45Kt4endZi6XalwsRiColE2BWQ8xHKr5edq8FmHm3QVpBfyLlgcsfVC" ..
+		"YQ1nvTDjRYarAN5Np3VN03VNVhuNXEMRRDHLZTGC5InHNAUY1ZJJTTpl8DUPDxHF+/4FkKNw76n0l48S6v015PqFAd6DgiA0DC2vaZosK11XEJocCGMZuZwp" ..
+		"N0yzFbYymXLZB5QtAyPeZtgLEODFh+NdqL79dvv5c6C99L/uF4tTUCFAq5XP0xowrTiOopwT4GY+wwDl+CkJSB+im5Gt5nn2nBvEWTLsxa2hlz4nNwVor4Rc" ..
+		"v0gTK+liWidAEOpq2hkpaUh4GJUzsHGjAR17PWqzmJHLGbmZPTs73+zJltVqQT7+1SskqAkfABnwL0+vNPFdDdCT0APU044Dm2NO35SDBAU/LMs9i0KkHCTE" ..
+		"zWylcpbltvBTVq0+ZvkTOerITwDeueB3pWcLSjMFLg1CVwNg3tbdD10Hn3NPopSbNRIOnmiEW14Mk4rZs0ol+37TsscXXnb3wmX/gJ+e49PxxpUekV2p1HFp" ..
+		"EOlkYsvWP6SdKkkazZSDQdnLLWU50zrNyxTVcrljNrPgi+a6ip52hWEIo71HONWvXr8YjhOLBASfQdd4BPApJwBUkBvLsaCWb+XJtOCyesjTppnPB4O594gg" ..
+		"M+c4TrfbaCDH65otCOMLDPZk3GP+Yjgc8uLiAKN4CR2ILUsDYBqAFfJKy+yYFNhECBl7lolSTIDlUSzWQWZHtCsqrdcbPza63a7akFVhzNdq/PD0dKGAG3gN" ..
+		"ANnxlv7hI0ANLLKWybNmVTblQWSv38jn4ZpmLGZ6gGmM8RodfAn8pq47HkO909PTi0UCcvRCsFM+ToCVk2olC0K9UYa/aRm5pZEblk2rvBdREUrBfzejUS2N" ..
+		"aFfSH3Sig/fq9IFKziyOT8Mg5AM7V6nPVwUEDwDzZOFK9X02yyTsmGYHxRiRwsI3Y+1FdM2ingt2ha+epD1ACv94HCkKfI4i8hdhUnCRgJzCQUPDigsf0hsM" ..
+		"MEvIjRhYUOG8/JIx452YRo1hw2IsBKhPAC3Pf5UuAHlm4sDdBQNSx4AXRgZ5f84AVQ1iyXKjnPFSoCmXR7YWDZoWpXMCJBMbNgPMGy74PAX5C1h4oYAwscIV" ..
+		"VaQaH/A8W0kDEGppZbZLYAo25Ibe7QTloEN8FQAyJ4R5UYOImQEGRHGxgA+kL5UmCFGPbVvQK1lmYgKUIaE8ASw3GiZaCQeq9gkGv++EPBWEgmDlqYiDT3G6" ..
+		"7QADfLVYwGaWAkUzdDfNAKsVElBrBOUGaxPKZQZopNUOoJmAlWq1UvHCJA9AimAcx2kH4IShRQPS10Y9NqANC5JqlrmkhlbGLDMnRGtT1uy0Hg0G4zpYLgH1" ..
+		"fL6l6YbOCAEojscXyDLFu1e5Bn41QOaEaLpUw3XddPW9QiZmMaMyBT1AlGRbdzrBPIthmJjyZfoDJLQgveoSttIFIDkhH4CCf1gI4N0pYFq1ddj4pFpEFNOg" ..
+		"gvqgQT/mhNRdZ+xmB9VO0xAMJwgm5qptXcDM4iILqExBdyxCwQsC/GahgMVi0QWgzhRsorRQ0lEzBOjph4+sTtBUzWgnihk+CsBzzwnzrIikVV1tOiN3zBMg" ..
+		"v2gF0+SC5IMKfLCiUG3Fq6qZBptDWNOFH4JRtROJoFcAIwGSKxjwQfxBCmMVCmLmgoQAfLloQJVmu7RCUYyXhYJ4xRx8kKoddf+UsTtOOupQ86Oq0ffVM99X" ..
+		"87arezGCUuIGAqh2aBZWFmbiRJpFiGsILFFTFCs6cOFTOURxo1z2gyRjRRVl1DBH0SgErAKw4lVjPwniNJ0i3QanXvvlVZ7zXC2KVa+bEeKop5XKOXN+VFkd" ..
+		"L0gNPx2WB4PyiOKgoTZUJXvuA7qabbuMjwzRrE4B/3yVfutKgL8DTVp1baoHaBYIMMvaALQskDDjZWpyRrlJNRrawhUAWMyyLshwmYAcarrSHBXZhXr44HfS" ..
+		"y4UArkjfIkWwXiGvfZgAKjAdci8AMSYFfROXW01vGoAPwlerbeLDn3OZfVkumAAejxcJiBd107qQt4wpoJ+oESZo9IOTRNNifsYAEe0EiOiwNczVxNakbyOO" ..
+		"3pMwvlgk4NekiqtrcWvasGazE0Cl00ntmTTBw8QGC3d4J45SPdnIKvhz5IFFmLdJB202KTi+EAN/kr5aEOB3Xh3WLDZ1ot/CXI5GRfMICbBD/RYtQfx0pLN8" ..
+		"WW0zX7Vtv1EgwG7DB+QXBohEw6U/tFFRaaprp9MAZEOJ6uUPAiwFafSUM6NJumT5EoBVeKFmu36OUXwFRXG4QMAH0ndnwEEQ01gBG6PXqngNKyMcxfYAiKYG" ..
+		"g/tngEU/H2l6cUo4UkQKYgD+fmGV5Gvu7OyMK8oaNcY0uFcClWK7zWqs7pr9PZxUKdLvBEcsyTDA7CeAMDLnRzEBjk8Z4KIU/DqKKeQsgG6BDchOVWm3i8UN" ..
+		"UaBVg6owQHb6UY+PVUQABipeKbHJV/1KwgD5RQKuS0nZHHUwiZxtFDfOlOzJqAkVq9X0uBY+HQuumfLwUnsxR2fZEhm8wgDPsmfpD4IWRxfkG7lZJR8kwFeL" ..
+		"AqQbKAbtywFZzaIcnAUCxWpDdaKxUat3fMyPiTBFlB3F1dkalvrV7HsCrFD85+Oa3ywAsBmgwXOBgJRpEgJ7FpJDG4Au6v17dE20Ux9FYqOcoPZT/gmiO9Xp" ..
+		"uijrqBngBhpC9Fu2QambNQs01hEgv0BAMvQ7BqnJjWAnNlLRbploCtTuKJqOpmDdVCSVijTGY1GIs3xOgO8DGwxQRxEnQOqo1a4qEODpmP/XBVUSnG92vCec" ..
+		"yQQYW7JpuAo524+m2VCjukPWJROnGuLFcT0crvG80C5iaOID2bQ/lLCxGF0itHcEfoy5U/zz4gCJbpX1Rm8AKWcSG8i/stbKo4sxNT9IYOKR2uk4ppnLUf/Y" ..
+		"PgvwogfYamk0lKCPJb6cQKsFofjVghrWj4RcZ0qurz9gBUKmrYtleYBQkABHTpROBz8qGIA3smwmaYEQ45ZLHTVKSZsPhS00NQtbfXws5MrOqiR9TWsXtvmj" ..
+		"ZyeXgI7uqLp/nOrJyQYBssxjaZrtx7FT3eAv7HYgEL2pSxUPvvld9STaTbO9FSby8iQPpkwNEwC6LzMadaIOAHmXpMbvyucNL1c7VIxFVwycNRM3BPiF9ADj" ..
+		"xkm3q9JTOVtwgykvTe8BkC2y8l4tOTnhxzRB56B03LJd1vcD0EnDvFxzEPriZgD/KH0NPtqPUx+t6d1SitkXkKa/DPR2WU6XF86pjJ9xCt2+TXvrLadaFAPZ" ..
+		"3DD0w+rqjQBiRvEAf5QxKKmNDsswDPBfcqyBQC0hBQEo0nAHyI1AYAOolUrTaTbRD3JCKPTDla4Hc9ez8Aks3MCw2XByTmnPT4N7exGHNkVU6xigsuHKZjDa" ..
+		"iUbfo0iescOh4+ccKxR6c7W3OnHXsfB5FoANjMO5huJ0UpeApRHmETK82qA1kVJsGoJA90HM4AiYUVp9nr+vbg5C2+tXfCsWdx0Ln4NPUX/EpNntOn2/k2Hf" ..
+		"Rxu5H8FHP39ykm63haFtyzKDBOYmMDuxWK4Xen7lN+pcxwf9EKa34ECmyN7eFDEVVel+I5qFLm2oN9r1g7qmoT57dxrYvYFMZgvut37VSwwzA6K/Pq9iWFMz" ..
+		"7D043c4kCZKSqWBO8QAV6rs3ioKgxvd5PlBsC65gCB7m1psZrvdfAxAWpk0I8JSuMpq005EgU1CZAJ6cICyK6fbFfph/Rc14seg+f7P+LplI7szyTsCZb79J" ..
+		"d6vkgMBQYV9nIuBep0GAHR+w2yXA7EaAr4XDdR9Q2J1cWpBuDlD6t7vRLnJgTlZZXY1NAM08fT9RUKENcBYZhQHCxK4gFNNCYX0F/810h4abPYi/bKv0lBXy" ..
+		"Oc1RaRIissZ0ZNoS4SVgDYAUH27RWJPezHrDh5uZ70EWDq+rjK/ZSfkK9i2Z/eCkVc8JK9nzc45MXKvX+IDrvV/ib09nvk3IzVxHvjxrbwi2rdMiAyHiAwaH" ..
+		"qgc4jRLa35CCdQIsGrZoGLnB0cy3CWc3MUZ2AaOH7RaVZqc0abSQjAm15D3DltHag4+ZuH5M/5jPcNgbDg05PPNtQm5mC1c+kLGGQ3g915lM7CXw0uhUGk0A" ..
+		"aTDGgMof1Pl6nXdlazAchoTB0axvwpodMJt2Xdu2aVffHk0Ag3b7EpBdA4CNaRvB13gGiAptDEOhkHfR7OYAUUcqDNBtt9uia07qnCkUixHWLdCWMkf3FMjG" ..
+		"AMT8e1znRdvS5Pgp3ccMz2bjGQH/SIBtAqTMq0yCOKJhzIywTJ2lJTC98UBpZitnIn9Mt1D4to3hSmMXRme08cyA351V2gID5LiRv1DY6xtuuxhjgE2SEIBd" ..
+		"VGOlKJKCBCj2BrZsseuONwp4F1nmbAoYox4mVQKgILTbCkkYoydmkFjQXZ1WrHydAQbE7a2BIVun4fCM1zFnBvQVJEKl48/re5244LZdZmMHzinYcQR6GwNT" ..
+		"myIEgRL4vSQ9tzXZGJyGbxjwd2cbaYpiHYCxPb+bDgLQVeij0ogExN8Ale2sSHssArx4FXj539I7WFnW4jcNmK2kBRtDZLqo9FM+oAnFVKZnyeE4pagabAkM" ..
+		"Vp4P1XmqxnelZ/d/+JtgtZKzvddzRsBVKdKJOipi0tCLTslv9PcAqHp9TWTEcdPnttmqAgUPCND9K3u8vrY+6ztRZy11jyN7pVLHlONwQmdS6PbKcdmryqnU" ..
+		"SOHS6QngeTbA19Et1ATzES1CqVG94WZBirCSGzRlV4+mJmutYJmG9wh92IFh06ph0+SOhiYAD6zt98xS5LG3ZrxxBfe81FeKBc3gpNcqBYkv9ZDELDXJwoZt" ..
+		"6B8YIIrd/umP+PXH0rXO7IA+YarU708ULKUY4OOIFyW0lUYYU5o5R7Grh+L9VCT18LYAUx8d3wdLJQ/wkTc3FVVdMwDIVQjwFW8FS5FI6tHtAEqPJhIS1BSQ" ..
+		"/czjh2z8VJAHBQKsnJGNX/HlPv0NIrcH+BlhyjMwfFCizyIOdTuC7X7YqDAnVIP9UuTaTjgr4ENvEcj2baVpFE8AWRxHc7odzxPgBgDPwMcAb0nBh9PHXnsT" ..
+		"L7zk8+zfD7Lb1KbjYDZ+PwqWPMDHtwfoBYVHNgVkee6h92nJO/1gpwPzlsCXSj26VUD23puS/3CEnUefJaHU5NnJHjgJsB+5HR+UHj4iR+sTYT81tfTDaZ3x" ..
+		"BExNt8L4vX182u/3H13rH1y41lsnCZJh+L4YmSbhRwzwk0SJjF6irF56dDsKfqKkB/joYw9IpT7P5ADsk4q3DMhwHlJWfCj9X4AsHwWpWC8BkMXF36XJS89k" ..
+		"T0H3mH0/8tNbBvwHaXIi3fSiQJ+i5paahatmoT6LoNSkUpeumWQWDiixya4fLJfLkyxUombs2nwLB5QeeznoMk8S46Prf72FA15Cpqa9xBx8NwP4aaKci+8G" ..
+		"AaeQc/FJ/wsAN/N+aQDocgAAAABJRU5ErkJggg=="
+	)
+	local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local DecodeMap = {}
+	for Index = 1, #Alphabet do DecodeMap[Alphabet:byte(Index)] = Index - 1 end
+	local function DecodeBase64(Text)
+		local Out, Buffer, Bits = {}, 0, 0
+		for Index = 1, #Text do
+			local Value = DecodeMap[Text:byte(Index)]
+			if Value then
+				Buffer = Buffer * 64 + Value
+				Bits += 6
+				if Bits >= 8 then
+					Bits -= 8
+					local Divisor = 2 ^ Bits
+					table.insert(Out, string.char(math.floor(Buffer / Divisor)))
+					Buffer = Buffer % Divisor
+				end
+			end
+		end
+		return table.concat(Out)
+	end
+
+	local ScareImage -- resolved lazily; nil if this executor has no file/asset support
+	local function ResolveImage()
+		if ScareImage ~= nil then return ScareImage or nil end
+		ScareImage = false
+		pcall(function()
+			if type(writefile) == "function" and type(getcustomasset) == "function" then
+				if type(isfile) ~= "function" or not isfile(ScareFile) then
+					writefile(ScareFile, DecodeBase64(ScareB64))
+				end
+				ScareImage = getcustomasset(ScareFile)
+			end
+		end)
+		return ScareImage or nil
+	end
+
+	local Scaring = false
+	State.Jumpscare = function()
+		if Scaring then return end
+		Scaring = true
+		local Ok, Err = pcall(function()
+			local Layer = Create("Frame", {
+				Name = "FrostedJumpscare", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+				BorderSizePixel = 0, ZIndex = 5000, Active = true, Parent = Gui,
+			})
+			local Flash = Create("Frame", {
+				Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 0, 0),
+				BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5001, Parent = Layer,
+			})
+			local Face = Create("ImageLabel", {
+				Size = UDim2.fromOffset(40, 40), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundTransparency = 1, Image = ResolveImage() or "", ScaleType = Enum.ScaleType.Fit,
+				ZIndex = 5002, Parent = Layer,
+			})
+			local Caption = Create("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 60), Position = UDim2.new(0, 0, 0.84, 0), BackgroundTransparency = 1,
+				Text = "YOU ARE NOT WHITELISTED", Font = Enum.Font.GothamBlack, TextSize = 40,
+				TextColor3 = Color3.fromRGB(255, 30, 30), TextTransparency = 1, ZIndex = 5003, Parent = Layer,
+			})
+			if ScareSoundId ~= "" then
+				pcall(function()
+					local Sound = Instance.new("Sound")
+					Sound.SoundId = ScareSoundId
+					Sound.Volume = 2
+					Sound.Parent = Layer
+					Sound:Play()
+				end)
+			end
+			local Big = math.max(Layer.AbsoluteSize.X, Layer.AbsoluteSize.Y, 600)
+			if Face.Image == "" then
+				Face.Visible = false -- no image support: flash + text only
+			end
+			Tween(Face, 0.12, { Size = UDim2.fromOffset(Big, Big) }, Enum.EasingStyle.Back)
+			-- two short red flashes (kept brief and limited) with a shake on the face
+			task.spawn(function()
+				for _ = 1, 2 do
+					Flash.BackgroundTransparency = 0.35
+					Tween(Flash, 0.25, { BackgroundTransparency = 1 })
+					task.wait(0.3)
+				end
+			end)
+			Tween(Caption, 0.2, { TextTransparency = 0 })
+			local Start = os.clock()
+			while os.clock() - Start < 2.2 and Layer.Parent do
+				Face.Position = UDim2.new(0.5, math.random(-14, 14), 0.5, math.random(-14, 14))
+				task.wait(0.03)
+			end
+			Tween(Layer, 0.35, { BackgroundTransparency = 1 })
+			Tween(Face, 0.35, { ImageTransparency = 1 })
+			Tween(Caption, 0.35, { TextTransparency = 1 })
+			task.wait(0.4)
+			Layer:Destroy()
+		end)
+		Scaring = false
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] Jumpscare failed: " .. tostring(Err))
+			pcall(function() local L = Gui:FindFirstChild("FrostedJumpscare") if L then L:Destroy() end end)
+		end
+	end
+
+	local OwnerPageRef = TabPages.Owner
+	Track(OwnerPageRef:GetPropertyChangedSignal("Visible"):Connect(function()
+		if OwnerPageRef.Visible and not State.OwnerWhitelisted then
+			task.defer(function()
+				SwitchTab("Home")
+				State.Jumpscare()
+			end)
+		end
+	end))
+end
+
 -- OWNER TOOLS: only the sensitive, code-level tools live here, behind a code. Only a salted
 -- SHA-256 of the code is stored in this script, never the code itself. NOTE: this is a soft lock
 -- for casual users; anyone who can edit this script can remove it, so do not rely on it to
