@@ -6579,8 +6579,8 @@ xpcall(function()
 	local ClothingPage = TabPages.Clothing
 	Title(ClothingPage, "NPC CLOTHING ADDER", "Apply any shirt and pants IDs; future friendly NPC spawns will keep that outfit. EnemyFolder is excluded.")
 
-	local AutoClothingShirtId = 17417478853
-	local AutoClothingPantsId = 17417459733
+	local AutoClothingShirtId = 17417478832
+	local AutoClothingPantsId = 17417459614
 	local PresetLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
 		BackgroundTransparency = 1, Text = "PRESET: WCRS (GLOVES)",
@@ -6814,8 +6814,8 @@ xpcall(function()
 	end
 
 	PresetButton.MouseButton1Click:Connect(function()
-		AutoClothingShirtId = 17417478853
-		AutoClothingPantsId = 17417459733
+		AutoClothingShirtId = 17417478832
+		AutoClothingPantsId = 17417459614
 		ShirtBox.Text = tostring(AutoClothingShirtId)
 		PantsBox.Text = tostring(AutoClothingPantsId)
 		ShowToast("WCRS preset loaded", Theme.Good)
