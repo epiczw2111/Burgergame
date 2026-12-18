@@ -3976,19 +3976,25 @@ local ok, root = pcall(getGui)
 if ok and root then table.insert(guiRoots, root) end
 end
 pcall(function() table.insert(guiRoots, game:GetService("CoreGui")) end)
+-- Frosted may still be finishing its UI creation while this feature pack starts.
+-- Search repeatedly rather than silently hiding Oscar's UI on the first miss.
+for attempt = 1, 60 do
 for _, root in ipairs(guiRoots) do
 if root then
-local candidate = root:FindFirstChild("NPCAvatarChanger")
+local candidate = root:FindFirstChild("NPCAvatarChanger", true)
 if candidate and candidate:IsA("ScreenGui") then
-frostGui = candidate
+local candidateMain = candidate:FindFirstChild("Main")
+local sidebar = candidateMain and candidateMain:FindFirstChild("CommandSidebar")
+local tabBar = sidebar and sidebar:FindFirstChild("TabBar")
+if candidateMain and tabBar then
+frostGui, frostMain, frostTabBar = candidate, candidateMain, tabBar
 break
 end
 end
 end
-if frostGui then
-frostMain = frostGui:FindFirstChild("Main")
-local sidebar = frostMain and frostMain:FindFirstChild("CommandSidebar")
-frostTabBar = sidebar and sidebar:FindFirstChild("TabBar")
+end
+if frostGui then break end
+task.wait(0.25)
 end
 if frostMain and frostTabBar then
 local oscarPage = make("Frame", {
@@ -3999,13 +4005,40 @@ BackgroundTransparency = 1,
 Visible = false,
 }, frostMain)
 local registerTab = _G.FrostedRegisterExternalTab
+local registered = false
 if type(registerTab) == "function" then
-local ok, registered = pcall(registerTab, "OscarV6", "★  OSCAR'S TOOLS", oscarPage)
-if not ok or not registered then
-warn("[Oscar's Cool Panel] Frosted tab registration failed.")
+local ok, result = pcall(registerTab, "OscarV6", "★  OSCAR'S TOOLS", oscarPage)
+registered = ok and result == true
 end
-else
-warn("[Oscar's Cool Panel] Frosted tab registration hook was unavailable.")
+-- Fallback if the executor isolates _G between separately loaded chunks.
+if not registered then
+local referenceButton = frostTabBar:FindFirstChild("Home")
+if referenceButton and not frostTabBar:FindFirstChild("OscarV6") then
+local oscarButton = referenceButton:Clone()
+oscarButton.Name = "OscarV6"
+oscarButton.LayoutOrder = 999
+oscarButton.Parent = frostTabBar
+local label = oscarButton:FindFirstChildWhichIsA("TextLabel", true)
+if label then label.Text = "★  OSCAR'S TOOLS" end
+local pill = oscarButton:FindFirstChild("ActiveSurface")
+if pill then pill.BackgroundTransparency = 1 end
+local bar = oscarButton:FindFirstChild("AccentBar")
+if bar then bar.BackgroundTransparency = 1 end
+listen(oscarButton.MouseButton1Click, function()
+for _, child in ipairs(frostMain:GetChildren()) do
+if child:IsA("Frame") and child ~= oscarPage
+and (child.Name == "Body" or child.Name:match("Page$")) then
+child.Visible = false
+end
+end
+oscarPage.Visible = true
+end)
+for _, button in ipairs(frostTabBar:GetChildren()) do
+if button:IsA("TextButton") and button ~= oscarButton then
+listen(button.MouseButton1Click, function() oscarPage.Visible = false end)
+end
+end
+end
 end
 panel.Parent = oscarPage
 panel.Size = UDim2.fromScale(1, 1)
