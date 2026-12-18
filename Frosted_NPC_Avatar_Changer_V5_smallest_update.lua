@@ -9348,6 +9348,31 @@ do
 	local Whitelist = { [11312433717] = true, [11312180750] = true }
 	-- Check the actual Roblox account UserId, not a display name or username string.
 	State.OwnerWhitelisted = Whitelist[tonumber(LocalPlayer.UserId)] == true
+
+	-- Optional executor HWID capture. This only saves the identifier locally; it is NOT
+	-- treated as authorization until the owner explicitly pins an inspected HWID.
+	local OwnerHWIDFile = "FrostedOwnerHWID.txt"
+	local function ReadExecutorHWID()
+		local Getter = gethwid
+		if type(Getter) ~= "function" then Getter = get_hwid end
+		if type(Getter) ~= "function" then return nil end
+		local Ok, Value = pcall(Getter)
+		if Ok and type(Value) == "string" and Value ~= "" then return Value end
+		return nil
+	end
+	local CurrentOwnerHWID = ReadExecutorHWID()
+	if CurrentOwnerHWID then
+		if type(writefile) == "function" then
+			pcall(function()
+				if type(isfile) ~= "function" or not isfile(OwnerHWIDFile) then
+					writefile(OwnerHWIDFile, CurrentOwnerHWID)
+				end
+			end)
+		end
+		print("[Frosted NPC Avatar Changer] Executor HWID detected and saved locally to " .. OwnerHWIDFile)
+	else
+		warn("[Frosted NPC Avatar Changer] This executor does not expose gethwid/get_hwid; HWID capture skipped.")
+	end
 	local ScareSoundId = "" -- optional Roblox audio asset ID fallback
 	local ScareSoundFile = "FrostedL4DScream.mp3" -- place the uploaded MP3 in the executor workspace
 	local ScareFile = "FrostedJumpscare.png"
