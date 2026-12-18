@@ -10883,3 +10883,18 @@ if not ScriptOk then
 		})
 	end)
 end
+
+-- OSCAR'S COOL PANEL V6 FEATURE PACK
+-- Kept separate so the original panel and all of Oscar's features remain intact.
+task.spawn(function()
+	local url = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/Oscars_Cool_Panel_V6_Feature_Pack.lua"
+	local ok, err = pcall(function()
+		local source = game:HttpGet(url)
+		local chunk, compileError = loadstring(source)
+		assert(chunk, compileError)
+		chunk()
+	end)
+	if not ok then
+		warn("[Frosted NPC Avatar Changer] Oscar's Cool Panel V6 failed to load: " .. tostring(err))
+	end
+end)
