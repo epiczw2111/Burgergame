@@ -2240,6 +2240,65 @@ do
 		Page.Position = UDim2.fromOffset(PAGE_X + 12, PAGE_Y + 4)
 		Tween(Page, 0.24, { Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4) }, Enum.EasingStyle.Quint)
 	end
+	_G.FrostedRegisterExternalTab = function(Name, LabelText, Page)
+		if not Name or not LabelText or not Page or TabPages[Name] or Buttons[Name] then
+			return false
+		end
+		Page.Name = Name .. "Page"
+		Page.Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8)
+		Page.Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4)
+		Page.Visible = false
+		Page.Parent = Main
+		TabPages[Name] = Page
+		local Button = Create("TextButton", {
+			Name = Name,
+			Size = UDim2.new(1, -2, 0, 34),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = 999,
+			Parent = TabBar,
+		})
+		local Pill = Create("Frame", {
+			Name = "ActiveSurface",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.Ice,
+			BackgroundTransparency = 1,
+			Parent = Button,
+		}, { Corner(8), Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 1 }) })
+		local Bar = Create("Frame", {
+			Name = "AccentBar",
+			Size = UDim2.fromOffset(3, 16),
+			Position = UDim2.new(0, 3, 0.5, -8),
+			BackgroundColor3 = Theme.Accent1,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = Button,
+		}, { Corner(2) })
+		local Label = Create("TextLabel", {
+			Size = UDim2.new(1, -16, 1, 0),
+			Position = UDim2.fromOffset(10, 0),
+			BackgroundTransparency = 1,
+			Text = LabelText,
+			Font = Enum.Font.GothamBold,
+			TextSize = 10,
+			TextColor3 = Theme.SubText,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 2,
+			Parent = Button,
+		})
+		Buttons[Name] = { Pill = Pill, Bar = Bar, Label = Label, Button = Button, Index = 999 }
+		Track(Button.MouseEnter:Connect(function()
+			if CurrentTab ~= Name then Tween(Pill, 0.12, { BackgroundTransparency = 0.82 }) end
+		end))
+		Track(Button.MouseLeave:Connect(function()
+			if CurrentTab ~= Name then Tween(Pill, 0.12, { BackgroundTransparency = 1 }) end
+		end))
+		Track(Button.MouseButton1Click:Connect(function() SwitchTab(Name) end))
+		return true
+	end
+
 end
 
 -- Hero banner (mirrors the reference "info" card: eyebrow, huge number, detail
