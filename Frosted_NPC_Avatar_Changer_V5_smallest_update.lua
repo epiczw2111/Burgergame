@@ -369,6 +369,19 @@ local State = {
 	HandleTextureId = nil, -- cosmetic Accessory.Handle texture override
 }
 
+-- Per-NPC targeting: "all" changes every friendly NPC; "selected" only those in State.Targets.
+State.TargetMode = "all"
+State.Targets = setmetatable({}, { __mode = "k" })
+function State.IsTarget(NPC)
+	return State.TargetMode ~= "selected" or State.Targets[NPC] == true
+end
+
+-- One-step undo. A new action replaces the previous undo.
+function State.PushUndo(Label, Fn)
+	State.Undo = { Label = Label, Fn = Fn }
+	if State.OnUndoChanged then pcall(State.OnUndoChanged) end
+end
+
 --------------------------------------------------------------------
 -- CLEANUP FROM PREVIOUS RUN
 --------------------------------------------------------------------
@@ -1576,9 +1589,11 @@ local function ApplyToAll()
 
 	local Done = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-		local Result = ApplyAppearanceReliable(NPC, State.Current.Model, 3)
-		if Result then
-			Done += 1
+		if State.IsTarget(NPC) then
+			local Result = ApplyAppearanceReliable(NPC, State.Current.Model, 3)
+			if Result then
+				Done += 1
+			end
 		end
 	end
 	return Done
@@ -2112,6 +2127,7 @@ local TabPages = {
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
+	Control = MakePage("ControlPage"),
 }
 local SwitchTab
 
@@ -2124,15 +2140,35 @@ end
 
 do
 	local Items = {
-		{ "Home", "⌂  OVERVIEW" }, { "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" },
-		{ "Faces", "◉  FACES" }, { "Saved", "▣  SAVED" }, { "Gear", "✣  TOOL CHANGER" },
-		{ "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "FacePresets", "◈  FACE PRESETS" }, { "Size", "↕  SIZE" },
-		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Feedback", "✉  FEEDBACK" },
-		{ "Tags", "▱  NAME TAGS" }, { "Settings", "⚙  SETTINGS" },
-		{ "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Changelog", "≡  CHANGELOG" }, { "Owner", "◆  OWNER" },
+		{ "Home", "⌂  OVERVIEW" }, { "Control", "◎  CONTROL" },
+		{ false, "AVATAR" },
+		{ "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" }, { "Faces", "◉  FACES" },
+		{ "FacePresets", "◈  FACE PRESETS" }, { "Saved", "▣  SAVED" },
+		{ false, "BUILD" },
+		{ "Gear", "✣  TOOL CHANGER" }, { "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "Size", "↕  SIZE" },
+		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Tags", "▱  NAME TAGS" },
+		{ false, "SYSTEM" },
+		{ "Settings", "⚙  SETTINGS" }, { "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Feedback", "✉  FEEDBACK" },
+		{ "Changelog", "≡  CHANGELOG" }, { "Owner", "◆  OWNER" },
 	}
 	local Buttons = {}
 	for Index, Item in ipairs(Items) do
+		if not Item[1] then
+			-- non-clickable group header
+			Create("TextLabel", {
+				Name = "Group" .. Item[2],
+				Size = UDim2.new(1, -2, 0, 20),
+				BackgroundTransparency = 1,
+				Text = Item[2],
+				Font = Enum.Font.GothamBlack,
+				TextSize = 9,
+				TextColor3 = Theme.Muted,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = Index,
+				Parent = TabBar,
+			}, { Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 6) }) })
+			continue
+		end
 		local Button = Create("TextButton", {
 			Name = Item[1],
 			Size = UDim2.new(1, -2, 0, 34),
@@ -2152,6 +2188,16 @@ do
 			Corner(8),
 			Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 1 }),
 		})
+		local Bar = Create("Frame", {
+			Name = "AccentBar",
+			Size = UDim2.fromOffset(3, 16),
+			Position = UDim2.new(0, 3, 0.5, -8),
+			BackgroundColor3 = Theme.Accent1,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = Button,
+		}, { Corner(2) })
 		local Label = Create("TextLabel", {
 			Size = UDim2.new(1, -16, 1, 0),
 			Position = UDim2.fromOffset(10, 0),
@@ -2164,7 +2210,7 @@ do
 			ZIndex = 2,
 			Parent = Button,
 		})
-		Buttons[Item[1]] = { Pill = Pill, Label = Label, Button = Button, Index = Index }
+		Buttons[Item[1]] = { Pill = Pill, Bar = Bar, Label = Label, Button = Button, Index = Index }
 		Track(Button.MouseEnter:Connect(function()
 			if CurrentTab ~= Item[1] then Tween(Pill, 0.12, { BackgroundTransparency = 0.82 }) end
 		end))
@@ -2176,6 +2222,7 @@ do
 
 	Buttons.Home.Pill.BackgroundTransparency = 0.12
 	Buttons.Home.Label.TextColor3 = Theme.Text
+	Buttons.Home.Bar.BackgroundTransparency = 0
 
 	function SwitchTab(Tab)
 		if not Buttons[Tab] then return end
@@ -2186,6 +2233,7 @@ do
 			local Stroke = Data.Pill:FindFirstChildOfClass("UIStroke")
 			if Stroke then Tween(Stroke, 0.2, { Transparency = Active and 0.3 or 1 }) end
 			Tween(Data.Label, 0.2, { TextColor3 = Active and Theme.Text or Theme.SubText })
+			Tween(Data.Bar, 0.2, { BackgroundTransparency = Active and 0 or 1 })
 		end
 		ApplyTabVisibility()
 		local Page = TabPages[Tab]
@@ -2248,6 +2296,7 @@ do
 	local Count = 22
 	for Index = 1, Count do
 		Bulbs[Index] = Create("Frame", {
+			Name = "Bulb",
 			Size = UDim2.fromOffset(7, 9),
 			Position = UDim2.new((Index - 0.5) / Count, -3, 0, 5 + (Index % 2) * 3),
 			BackgroundColor3 = BulbColors[(Index - 1) % #BulbColors + 1],
@@ -2277,6 +2326,7 @@ do
 		table.insert(Keys, ColorSequenceKeypoint.new(Index == Stripes - 1 and 1 or (Index + 1) / Stripes - 0.001, Color))
 	end
 	Create("Frame", {
+		Name = "CandyStripe",
 		Size = UDim2.new(1, 0, 0, 4),
 		Position = UDim2.new(0, 0, 1, -4),
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -3071,9 +3121,22 @@ function RunApply(Query, KnownUserId, KnownName)
 				return
 			end
 
+			local PreviousCurrent = State.Current
 			State.Current = { UserId = UserId, Name = Name, Model = Model }
 
 			local Count = ApplyToAll()
+			State.PushUndo("avatar @" .. tostring(Name), function()
+				if PreviousCurrent then
+					State.Current = PreviousCurrent
+					ApplyToAll()
+				else
+					State.Current = nil
+					for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+						if State.IsTarget(NPC) then pcall(RestoreNPC, NPC) end
+					end
+				end
+				UpdateFooter()
+			end)
 
 			UpdatePreview(UserId, Name)
 			AddHistory(Name)
@@ -4673,7 +4736,7 @@ Track(HandleApplyButton.MouseButton1Click:Connect(function()
 
 	local Count = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-		if NPC:IsA("Model") then
+		if NPC:IsA("Model") and State.IsTarget(NPC) then
 			local Ok, Edited = pcall(ApplyHandleOverrides, NPC)
 			if Ok then
 				Count += Edited or 0
@@ -4693,7 +4756,7 @@ Track(HandleResetButton.MouseButton1Click:Connect(function()
 
 	local Count = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-		if NPC:IsA("Model") then
+		if NPC:IsA("Model") and State.IsTarget(NPC) then
 			local Ok, Edited = pcall(ApplyHandleOverrides, NPC)
 			if Ok then
 				Count += Edited or 0
@@ -4772,7 +4835,7 @@ local function ApplySkin(Color)
 
 	local Count = 0
 	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-		local Ok = pcall(function()
+		local Ok = State.IsTarget(NPC) and pcall(function()
 			Snapshot(NPC)
 			if Color == nil and State.Current then
 				ApplyAppearanceReliable(NPC, State.Current.Model, 3)
@@ -4953,6 +5016,7 @@ end))
 --------------------------------------------------------------------
 Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
 	UpdateFooter()
+	if not State.IsTarget(NPC) then return end -- "selected" mode never touches new spawns
 	if State.AutoApply and State.Current then
 		task.spawn(function()
 			ApplyAppearanceReliable(NPC, State.Current.Model, 3)
@@ -4997,7 +5061,7 @@ xpcall(function()
 	local function EachNPC(Callback)
 		local Count = 0
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
-			if NPC:IsA("Model") then
+			if NPC:IsA("Model") and State.IsTarget(NPC) then
 				local Ok, Result = pcall(Callback, NPC)
 				if Ok and Result ~= false then
 					Count += 1
@@ -6369,6 +6433,8 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
+	ChangelogEntry("MAJOR \u{2022} Control Center, Themes & Announcements", "New",
+		"\u{2022} New CONTROL tab: switch between the Christmas and Slate themes (also the \u{25D0} button in the title bar; your choice is remembered).\n\u{2022} Sidebar grouped into AVATAR / BUILD / SYSTEM with an accent bar on the active tab. Settings moved into the SYSTEM group.\n\u{2022} Global search in the title bar finds tabs and tools.\n\u{2022} Target NPCs: change only the allies you tick instead of everyone.\n\u{2022} One-step UNDO for avatar, accessory and clothing changes.\n\u{2022} Backup: export/import your saved presets and settings.\n\u{2022} Owner tab can compose the announcement.json for the global announcement banner.", -2)
 	ChangelogEntry("Accessories \u{2022} Attachments, Preset Delete & Owner Tools", "New",
 		"\u{2022} Accessories now attach only to real body attachments (never to another accessory's Handle); wrong welds are detected and rebuilt.\n\u{2022} Accessory presets can be deleted (two-step confirm); the built-in WCRS preset is protected.\n\u{2022} Accessories page: REPAIR ATTACHMENTS, RE-FIT SIZE and REMOVE ALL buttons for everyone.\n\u{2022} OWNER tab (code) now holds only the sensitive tools: diagnostics dump, debug logging and erasing saved presets.", -1)
 	ChangelogEntry("Reliability \u{2022} Inserter, Sound, Toasts & Recovery", "New",
@@ -6677,7 +6743,7 @@ xpcall(function()
 	end
 
 	local function QueueAutoClothing(NPC)
-		if not ClothingOn() or not NPC or not NPC:IsA("Model") then return end
+		if not ClothingOn() or not NPC or not NPC:IsA("Model") or not State.IsTarget(NPC) then return end
 
 		-- The game may overwrite the template on an instance or replace/remove the instance.
 		-- Only a template that differs from the resolved one triggers a reapply, so our own
@@ -6772,11 +6838,35 @@ xpcall(function()
 				ShowToast("Clothing ID could not be loaded: " .. tostring(not ShirtTemplate and ShirtWhy or PantsWhy):sub(1, 70), Theme.Bad)
 				return
 			end
+			-- Keep copies of the current clothes so the outfit change can be undone.
+			local SavedClothes = {}
+			EachNPC(function(NPC)
+				local List = {}
+				for _, Child in ipairs(NPC:GetChildren()) do
+					if Child:IsA("Shirt") or Child:IsA("Pants") then
+						local CloneOk, Copy = pcall(function() return Child:Clone() end)
+						if CloneOk and Copy then table.insert(List, Copy) end
+					end
+				end
+				SavedClothes[NPC] = List
+				return true
+			end)
 			State.ClothingAutoOff = false
 			AutoClothingEnabled = true
 			local Count = EachNPC(function(NPC)
 				QueueAutoClothing(NPC)
 				return true
+			end)
+			State.PushUndo("clothing outfit", function()
+				State.ClothingAutoOff = true -- stop auto-clothing from re-applying the new outfit
+				for NPC, List in pairs(SavedClothes) do
+					if NPC.Parent then
+						for _, Child in ipairs(NPC:GetChildren()) do
+							if Child:IsA("Shirt") or Child:IsA("Pants") then Child:Destroy() end
+						end
+						for _, Copy in ipairs(List) do Copy.Parent = NPC end
+					end
+				end
 			end)
 			ShowToast("Clothing queued for " .. tostring(Count) .. " friendly NPC(s); auto-apply enabled", Count > 0 and Theme.Good or Theme.Warn)
 		end)
@@ -7150,7 +7240,7 @@ xpcall(function()
 
 	Track(FriendlyFolder.ChildAdded:Connect(function(NPC)
 		task.wait(1.5)
-		if not NPC.Parent then
+		if not NPC.Parent or not State.IsTarget(NPC) then
 			return
 		end
 		if Features.Scale ~= 1 then
@@ -7855,7 +7945,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		local Found = {}
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
 			if NPC:IsA("Model") and NPC:FindFirstChildOfClass("Humanoid")
-				and not IsUnderEnemyFolder(NPC) then
+				and not IsUnderEnemyFolder(NPC) and State.IsTarget(NPC) then
 				table.insert(Found, NPC)
 			end
 		end
@@ -7899,6 +7989,29 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 
 	local PersistentAccessorySelections = {}
 	AccessoryFit.ClearPersistent = function() table.clear(PersistentAccessorySelections) end
+	AccessoryFit.Unpersist = function(Id) PersistentAccessorySelections[Id] = nil end
+	AccessoryFit.IsPersistent = function(Id) return PersistentAccessorySelections[Id] ~= nil end
+
+	-- One undo entry per equip batch (items equipped within 4s of each other, e.g. a preset).
+	local AccessoryBatch
+	State.RecordAccessory = function(Clone, NewPersistId)
+		local Now = os.clock()
+		if not AccessoryBatch or Now - AccessoryBatch.At > 4 or State.Undo ~= AccessoryBatch.Entry then
+			local Batch = { Items = {}, Ids = {}, At = Now }
+			AccessoryBatch = Batch
+			State.PushUndo("accessories", function()
+				-- Stop persistence first, otherwise the watcher would re-equip what we remove.
+				for Id in pairs(Batch.Ids) do AccessoryFit.Unpersist(Id) end
+				for _, Item in ipairs(Batch.Items) do
+					if Item.Parent then Item:Destroy() end
+				end
+			end)
+			Batch.Entry = State.Undo
+		end
+		AccessoryBatch.At = Now
+		table.insert(AccessoryBatch.Items, Clone)
+		if NewPersistId then AccessoryBatch.Ids[NewPersistId] = true end
+	end
 	local PersistentAccessoryHooks = setmetatable({}, { __mode = "k" })
 	local PersistentAccessoryReapplying = setmetatable({}, { __mode = "k" })
 	local HookPersistentAccessoryNPC
@@ -7958,6 +8071,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 				return
 			end
 
+			local NewPersistId = (not PersistentAccessorySelections[tonumber(AccessoryToEquip.Id)]) and tonumber(AccessoryToEquip.Id) or nil
 			PersistentAccessorySelections[tonumber(AccessoryToEquip.Id)] = AccessoryToEquip
 			local Applied = 0
 			for _, NPC in ipairs(GetEligibleNPCs()) do
@@ -8056,6 +8170,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 						end
 						if Attached and Clone.Parent == NPC then
 							Applied += 1
+							pcall(State.RecordAccessory, Clone, NewPersistId)
 						else
 							Clone:Destroy()
 						end
@@ -8694,8 +8809,23 @@ do
 			if Banner.Parent and Banner.Position.Y.Offset <= TITLE_H - 70 then Banner.Visible = false end
 		end)
 	end
+	local Previewing = false
+	-- Used by the Owner tab to show a draft on THIS client only; it is never saved or published.
+	State.PreviewAnnouncement = function(Title, Message, Level)
+		local Color = Levels[tostring(Level or "info")] or Theme.Ice
+		Previewing = true
+		BannerTitle.Text = (Title ~= "" and Title or "Announcement (preview)")
+		BannerTitle.TextColor3 = Color
+		BannerText.Text = Message
+		Stripe.BackgroundColor3 = Color
+		Banner.BannerStroke.Color = Color
+		Banner.Visible = true
+		Tween(Banner, 0.35, { Position = UDim2.new(0, PAGE_X, 0, TITLE_H + 4) }, Enum.EasingStyle.Quint)
+	end
 	Track(DismissButton.MouseButton1Click:Connect(function()
-		if Shown then
+		if Previewing then
+			Previewing = false -- a preview must not mark the real announcement as seen
+		elseif Shown then
 			Dismissed = Shown
 			WriteSeen(Shown)
 		end
@@ -8769,6 +8899,446 @@ do
 			task.wait(PollSeconds)
 		end
 	end)
+end
+
+-- CONTROL CENTER: switchable themes, global search, per-NPC targets, one-step undo and backup.
+-- Page: TabPages.Control. Everything here is wrapped so a failure only disables its own widget.
+do
+	local Page = TabPages.Control
+	local Palettes, ThemeOrder, CurrentTheme = {}, { "Christmas", "Slate" }, "Christmas"
+	local ThemeFile = "FrostedTheme.txt"
+	local ApplyingTheme = false
+
+	----------------------------------------------------------------
+	-- THEMES. Theme.* is updated in place, then every colour in the window that equals an old
+	-- theme colour is swapped for the matching new one, so no page has to be rebuilt.
+	----------------------------------------------------------------
+	local Christmas = {}
+	for Token, Value in pairs(Theme) do Christmas[Token] = Value end
+	Christmas.HeroA = Color3.fromRGB(150, 26, 48)
+	Christmas.HeroB = Color3.fromRGB(70, 30, 52)
+	Christmas.HeroC = Color3.fromRGB(16, 96, 68)
+	Palettes.Christmas = Christmas
+	Palettes.Slate = {
+		Background = Color3.fromRGB(15, 17, 23), Card = Color3.fromRGB(23, 26, 35), CardHover = Color3.fromRGB(36, 40, 54),
+		Text = Color3.fromRGB(234, 238, 246), SubText = Color3.fromRGB(146, 155, 172),
+		Accent1 = Color3.fromRGB(86, 128, 255), Accent2 = Color3.fromRGB(52, 88, 208),
+		Ice = Color3.fromRGB(172, 188, 212), Pine = Color3.fromRGB(48, 166, 130),
+		Gold = Color3.fromRGB(235, 178, 70), GoldDeep = Color3.fromRGB(226, 120, 58),
+		Good = Color3.fromRGB(84, 206, 138), Bad = Color3.fromRGB(240, 102, 102), Warn = Color3.fromRGB(238, 194, 88),
+		Muted = Color3.fromRGB(90, 98, 116),
+		HeroA = Color3.fromRGB(36, 52, 92), HeroB = Color3.fromRGB(26, 34, 60), HeroC = Color3.fromRGB(22, 66, 80),
+	}
+
+	local function ColorKey(Color)
+		return string.format("%d,%d,%d", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
+	end
+
+	local function ApplyTheme(Name)
+		local Target = Palettes[Name]
+		if not Target or ApplyingTheme or Name == CurrentTheme then return false end
+		ApplyingTheme = true
+		local Map = {}
+		for Token, Old in pairs(Palettes[CurrentTheme]) do
+			if Target[Token] then Map[ColorKey(Old)] = Target[Token] end
+		end
+		for Token, Value in pairs(Target) do Theme[Token] = Value end
+		local Festive = Name == "Christmas"
+
+		local function Swap(Object, Property)
+			local New = Map[ColorKey(Object[Property])]
+			if New then Object[Property] = New end
+		end
+		local function Process(Object)
+			if Object:IsA("GuiObject") then
+				Swap(Object, "BackgroundColor3")
+				Swap(Object, "BorderColor3")
+				if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
+					Swap(Object, "TextColor3")
+					Swap(Object, "TextStrokeColor3")
+					if Object:IsA("TextBox") then Swap(Object, "PlaceholderColor3") end
+				elseif Object:IsA("ImageLabel") or Object:IsA("ImageButton") then
+					Swap(Object, "ImageColor3")
+				elseif Object:IsA("ScrollingFrame") then
+					Swap(Object, "ScrollBarImageColor3")
+				end
+				if Object.Name == "Snow" or Object.Name == "Bulb" or Object.Name == "CandyStripe" then
+					Object.Visible = Festive -- Christmas-only decoration
+				end
+			elseif Object:IsA("UIStroke") then
+				Swap(Object, "Color")
+			elseif Object:IsA("UIGradient") then
+				local Keys, Changed = {}, false
+				for Index, Keypoint in ipairs(Object.Color.Keypoints) do
+					local New = Map[ColorKey(Keypoint.Value)]
+					if New then Changed = true end
+					Keys[Index] = ColorSequenceKeypoint.new(Keypoint.Time, New or Keypoint.Value)
+				end
+				if Changed then Object.Color = ColorSequence.new(Keys) end
+			end
+		end
+
+		local Seen = 0
+		for _, Object in ipairs(Gui:GetDescendants()) do
+			local Ok, Err = pcall(Process, Object) -- an object can be destroyed mid-walk; skip it
+			if not Ok and State.OwnerDebug then warn("[Frosted theme] skipped " .. Object.Name .. ": " .. tostring(Err)) end
+			Seen += 1
+			if Seen % 400 == 0 then task.wait() end -- keep the frame rate smooth on big windows
+		end
+		CurrentTheme = Name
+		ApplyingTheme = false
+		return true
+	end
+
+	local function SetTheme(Name)
+		if not Palettes[Name] then return end
+		local Ok, Err = pcall(ApplyTheme, Name)
+		if not Ok then
+			ApplyingTheme = false
+			warn("[Frosted NPC Avatar Changer] Theme switch failed:\n" .. tostring(Err))
+			ShowToast("Theme switch failed (see output)", Theme.Bad)
+			return
+		end
+		pcall(function() -- storage is executor-only and may be missing
+			if type(writefile) == "function" then writefile(ThemeFile, Name) end
+		end)
+		ShowToast("Theme: " .. Name, Theme.Accent1)
+	end
+
+	State.CycleTheme = function()
+		for Index, Name in ipairs(ThemeOrder) do
+			if Name == CurrentTheme then
+				SetTheme(ThemeOrder[Index % #ThemeOrder + 1])
+				return
+			end
+		end
+	end
+
+	-- Called once at the very end of startup (after every page and effect exists).
+	State.ApplySavedTheme = function()
+		local Saved
+		pcall(function()
+			if type(isfile) == "function" and isfile(ThemeFile) then Saved = readfile(ThemeFile) end
+		end)
+		if Saved and Palettes[Saved] and Saved ~= CurrentTheme then ApplyTheme(Saved) end
+	end
+
+	local ThemeButton = TitleButton("\u{25D0}", 110, Theme.Gold)
+	Track(ThemeButton.MouseButton1Click:Connect(function() State.CycleTheme() end))
+
+	----------------------------------------------------------------
+	-- GLOBAL SEARCH (title bar). Matches tab names first, then any short button/label text.
+	----------------------------------------------------------------
+	local SearchBox = Create("TextBox", {
+		Name = "GlobalSearch",
+		Size = UDim2.fromOffset(250, 28), Position = UDim2.fromOffset(300, 9),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ClearTextOnFocus = false,
+		Text = "", PlaceholderText = "Search tabs and tools...", PlaceholderColor3 = Theme.Muted,
+		Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = TitleBar,
+	}, { Corner(8), Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }) })
+	local Results = Create("Frame", {
+		Name = "SearchResults",
+		Size = UDim2.fromOffset(250, 0), Position = UDim2.fromOffset(300, TITLE_H - 4),
+		AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
+		Visible = false, ZIndex = 30, Parent = Main,
+	}, {
+		Corner(10),
+		Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
+		Create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
+		Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.8 }),
+	})
+	local SearchToken = 0
+
+	local function TabLabel(Tab)
+		local Button = TabBar:FindFirstChild(Tab)
+		local Label = Button and Button:FindFirstChildOfClass("TextLabel")
+		return Label and (Label.Text:gsub("^[^%w]+%s*", "")) or Tab
+	end
+
+	local function HideResults()
+		Results.Visible = false
+		for _, Child in ipairs(Results:GetChildren()) do
+			if Child:IsA("TextButton") then Child:Destroy() end
+		end
+	end
+
+	local function ShowResults(Found)
+		HideResults()
+		if #Found == 0 then return end
+		for Index, Entry in ipairs(Found) do
+			local Row = Create("TextButton", {
+				Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Theme.CardHover, BackgroundTransparency = 0.5,
+				BorderSizePixel = 0, AutoButtonColor = false, LayoutOrder = Index, ZIndex = 31,
+				Text = Entry.Text, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Results,
+			}, { Corner(6), Create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6) }) })
+			Track(Row.MouseButton1Click:Connect(function()
+				SearchBox.Text = ""
+				HideResults()
+				SwitchTab(Entry.Tab)
+			end))
+		end
+		Results.Visible = true
+	end
+
+	local function RunSearch(Query)
+		Query = Query:lower():gsub("^%s+", ""):gsub("%s+$", "")
+		if #Query < 2 then HideResults() return end
+		local Found, Seen = {}, {}
+		for Tab in pairs(TabPages) do
+			if Tab ~= "Owner" and #Found < 8 then
+				local Label = TabLabel(Tab)
+				if Label:lower():find(Query, 1, true) then
+					Seen[Tab .. "|" .. Label] = true
+					table.insert(Found, { Tab = Tab, Text = "Open  " .. Label })
+				end
+			end
+		end
+		for Tab, TabPage in pairs(TabPages) do
+			if Tab ~= "Owner" and Tab ~= "Changelog" then
+				for _, Object in ipairs(TabPage:GetDescendants()) do
+					if #Found >= 8 then break end
+					if Object:IsA("TextButton") or Object:IsA("TextLabel") then
+						local Text = Object.Text
+						if #Text >= 3 and #Text <= 48 and Text:lower():find(Query, 1, true) then
+							local Key = Tab .. "|" .. Text
+							if not Seen[Key] then
+								Seen[Key] = true
+								table.insert(Found, { Tab = Tab, Text = TabLabel(Tab) .. "  \u{203A}  " .. Text })
+							end
+						end
+					end
+				end
+			end
+		end
+		ShowResults(Found)
+	end
+
+	Track(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		SearchToken += 1
+		local Mine = SearchToken
+		task.delay(0.15, function() -- wait for typing to pause before scanning the pages
+			if Mine == SearchToken then
+				local Ok, Err = pcall(RunSearch, SearchBox.Text)
+				if not Ok then warn("[Frosted NPC Avatar Changer] Search failed: " .. tostring(Err)) end
+			end
+		end)
+	end))
+	Track(SearchBox.FocusLost:Connect(function()
+		task.delay(0.25, HideResults) -- let a click on a result register first
+	end))
+
+	----------------------------------------------------------------
+	-- CONTROL PAGE
+	----------------------------------------------------------------
+	Title(Page, "CONTROL CENTER", "Theme, target NPCs, undo and backup.")
+	local function Section(Text, Y)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 16), Position = UDim2.fromOffset(12, Y), BackgroundTransparency = 1,
+			Text = Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Theme.Gold,
+			TextXAlignment = Enum.TextXAlignment.Left, Parent = Page,
+		})
+	end
+
+	-- Theme
+	Section("THEME", 62)
+	local ThemeButtons = {}
+	for Index, Name in ipairs(ThemeOrder) do
+		local Button = MakeButton(Page, Name:upper(), UDim2.new((Index - 1) / 2, Index == 1 and 12 or 4, 0, 82),
+			UDim2.new(0.5, -16, 0, 32), false)
+		Track(Button.MouseButton1Click:Connect(function() SetTheme(Name) end))
+		ThemeButtons[Name] = Button
+	end
+
+	-- Undo (one step)
+	Section("UNDO", 126)
+	local UndoButton = MakeButton(Page, "UNDO LAST ACTION", UDim2.fromOffset(12, 146), UDim2.new(0.5, -16, 0, 32), true)
+	local UndoInfo = Create("TextLabel", {
+		Size = UDim2.new(0.5, -16, 0, 32), Position = UDim2.new(0.5, 4, 0, 146), BackgroundTransparency = 1,
+		Text = "Nothing to undo.", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Parent = Page,
+	})
+	State.OnUndoChanged = function()
+		UndoInfo.Text = State.Undo and ("Undo: " .. State.Undo.Label) or "Nothing to undo."
+	end
+	Track(UndoButton.MouseButton1Click:Connect(function()
+		local Entry = State.Undo
+		if not Entry then
+			ShowToast("Nothing to undo", Theme.Warn)
+			return
+		end
+		State.Undo = nil
+		State.OnUndoChanged()
+		local Ok, Err = xpcall(Entry.Fn, function(E) return SafeTraceback(tostring(E), 2) end)
+		if Ok then
+			ShowToast("Undid: " .. Entry.Label, Theme.Good)
+		else
+			warn("[Frosted NPC Avatar Changer] Undo failed:\n" .. tostring(Err))
+			ShowToast("Undo failed (see output)", Theme.Bad)
+		end
+	end))
+
+	-- Target NPCs
+	Section("TARGET NPCS", 190)
+	local ModeButton = MakeButton(Page, "TARGET: ALL FRIENDLY NPCS", UDim2.fromOffset(12, 210), UDim2.new(0.5, -16, 0, 32), true)
+	local RefreshTargetsButton = MakeButton(Page, "REFRESH LIST", UDim2.new(0.5, 4, 0, 210), UDim2.new(0.5, -16, 0, 32), false)
+	local TargetList = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 0, 146), Position = UDim2.fromOffset(12, 250),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Ice,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = Page,
+	}, {
+		Corner(8),
+		Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }),
+		Create("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 8) }),
+	})
+
+	local function SelectedCount()
+		local Count = 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if State.Targets[NPC] then Count += 1 end
+		end
+		return Count
+	end
+	local function RefreshTargets()
+		for _, Child in ipairs(TargetList:GetChildren()) do
+			if Child:IsA("TextButton") then Child:Destroy() end
+		end
+		local Names = {}
+		local Order = 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") then
+				Order += 1
+				Names[NPC.Name] = (Names[NPC.Name] or 0) + 1
+				local Label = Names[NPC.Name] > 1 and (NPC.Name .. " #" .. Names[NPC.Name]) or NPC.Name
+				local Selected = State.Targets[NPC] == true
+				local Row = Create("TextButton", {
+					Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Theme.CardHover, BackgroundTransparency = Selected and 0.2 or 0.7,
+					BorderSizePixel = 0, AutoButtonColor = false, LayoutOrder = Order,
+					Text = (Selected and "\u{2611}  " or "\u{2610}  ") .. Label, Font = Enum.Font.Gotham, TextSize = 11,
+					TextColor3 = Selected and Theme.Text or Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left,
+					Parent = TargetList,
+				}, { Corner(6), Create("UIPadding", { PaddingLeft = UDim.new(0, 8) }) })
+				Track(Row.MouseButton1Click:Connect(function()
+					State.Targets[NPC] = (not State.Targets[NPC]) or nil
+					State.TargetMode = "selected"
+					RefreshTargets()
+				end))
+			end
+		end
+		if State.TargetMode == "selected" then
+			ModeButton.Text = "TARGET: SELECTED (" .. SelectedCount() .. ")  - TAP TO USE ALL"
+		else
+			ModeButton.Text = "TARGET: ALL FRIENDLY NPCS"
+		end
+	end
+	Track(ModeButton.MouseButton1Click:Connect(function()
+		State.TargetMode = State.TargetMode == "selected" and "all" or "selected"
+		RefreshTargets()
+		ShowToast(State.TargetMode == "selected" and "Only selected NPCs will be changed" or "All friendly NPCs will be changed", Theme.Accent1)
+	end))
+	Track(RefreshTargetsButton.MouseButton1Click:Connect(RefreshTargets))
+	local TargetRefreshToken = 0
+	local function QueueTargetRefresh()
+		TargetRefreshToken += 1
+		local Mine = TargetRefreshToken
+		task.delay(0.3, function()
+			if Mine == TargetRefreshToken and Page.Parent then pcall(RefreshTargets) end
+		end)
+	end
+	Track(FriendlyFolder.ChildAdded:Connect(QueueTargetRefresh))
+	Track(FriendlyFolder.ChildRemoved:Connect(QueueTargetRefresh))
+	RefreshTargets()
+
+	-- Backup: a bundle of the script's own save files. Import only ever writes to this fixed list.
+	Section("BACKUP", 404)
+	local BackupBox = Create("TextBox", {
+		Size = UDim2.new(1, -24, 0, 62), Position = UDim2.fromOffset(12, 466),
+		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,
+		Text = "", PlaceholderText = "Exported backup appears here. Paste a backup here, then press IMPORT.",
+		PlaceholderColor3 = Theme.Muted, Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = Page,
+	}, { Corner(8), Create("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+	local ExportButton = MakeButton(Page, "EXPORT BACKUP", UDim2.fromOffset(12, 424), UDim2.new(0.5, -16, 0, 34), true)
+	local ImportButton = MakeButton(Page, "IMPORT BACKUP", UDim2.new(0.5, 4, 0, 424), UDim2.new(0.5, -16, 0, 34), false)
+	local BackupFiles = {
+		SAVE_FILE,
+		"HahaNoMoreNestedFaces/NPCAvatarChanger_FacePresets.json",
+		"HahaNoMoreNestedFaces/NPCAvatarChanger_FaceFavs.json",
+		"HahaNoMoreNestedFaces/NPCAvatarChanger_ClassicList.json",
+		"FrostedAccessoryPresets_" .. tostring(LocalPlayer.UserId) .. ".json",
+		ThemeFile,
+	}
+	local Allowed = {}
+	for _, Name in ipairs(BackupFiles) do Allowed[Name] = true end
+
+	Track(ExportButton.MouseButton1Click:Connect(function()
+		local Ok, Err = pcall(function()
+			if type(isfile) ~= "function" or type(readfile) ~= "function" then
+				ShowToast("File access is not available here", Theme.Warn)
+				return
+			end
+			local Files, Count = {}, 0
+			for _, Name in ipairs(BackupFiles) do
+				local Exists, Content = pcall(function() return isfile(Name) and readfile(Name) or nil end)
+				if Exists and type(Content) == "string" then
+					Files[Name] = Content
+					Count += 1
+				end
+			end
+			local Text = HttpService:JSONEncode({ format = "FrostedBackup", version = 1, files = Files })
+			BackupBox.Text = Text
+			local Copy = setclipboard or toclipboard
+			local Copied = type(Copy) == "function" and pcall(Copy, Text)
+			ShowToast(string.format("Exported %d file(s)%s", Count, Copied and " and copied" or " (copy it from the box)"), Theme.Good)
+		end)
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] Export failed: " .. tostring(Err))
+			ShowToast("Export failed (see output)", Theme.Bad)
+		end
+	end))
+
+	local ImportArmedAt = 0
+	Track(ImportButton.MouseButton1Click:Connect(function()
+		local Ok, Err = pcall(function()
+			local Decoded
+			local DecodeOk = pcall(function() Decoded = HttpService:JSONDecode(BackupBox.Text) end)
+			if not DecodeOk or type(Decoded) ~= "table" or Decoded.format ~= "FrostedBackup" or type(Decoded.files) ~= "table" then
+				ShowToast("That is not a Frosted backup", Theme.Bad)
+				return
+			end
+			if type(writefile) ~= "function" then
+				ShowToast("File access is not available here", Theme.Warn)
+				return
+			end
+			if os.clock() - ImportArmedAt > 5 then
+				ImportArmedAt = os.clock()
+				ImportButton.Text = "PRESS AGAIN TO OVERWRITE"
+				task.delay(5.1, function()
+					if os.clock() - ImportArmedAt > 5 then ImportButton.Text = "IMPORT BACKUP" end
+				end)
+				return
+			end
+			ImportArmedAt = 0
+			ImportButton.Text = "IMPORT BACKUP"
+			local Written = 0
+			for Name, Content in pairs(Decoded.files) do
+				-- Only this script's own files, and .json files must still be valid JSON.
+				if Allowed[Name] and type(Content) == "string" and #Content < 400000 then
+					local Valid = true
+					if Name:sub(-5) == ".json" then
+						Valid = pcall(function() HttpService:JSONDecode(Content) end)
+					end
+					if Valid and pcall(writefile, Name, Content) then Written += 1 end
+				end
+			end
+			ShowToast(string.format("Imported %d file(s). Re-run the script to load them.", Written), Written > 0 and Theme.Good or Theme.Warn)
+		end)
+		if not Ok then
+			warn("[Frosted NPC Avatar Changer] Import failed: " .. tostring(Err))
+			ShowToast("Import failed (see output)", Theme.Bad)
+		end
+	end))
 end
 
 -- OWNER TOOLS: only the sensitive, code-level tools live here, behind a code. Only a salted
@@ -8852,12 +9422,12 @@ do
 		Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62),
 		BackgroundTransparency = 1, Visible = false, Parent = OwnerPage,
 	})
-	local DebugButton = MakeButton(ToolsFrame, "DEBUG LOGGING: OFF", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34), false)
-	local DiagButton = MakeButton(ToolsFrame, "DUMP FULL DIAGNOSTICS TO OUTPUT", UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 36), true)
-	local WipeButton = MakeButton(ToolsFrame, "ERASE SAVED ACCESSORY PRESETS", UDim2.fromOffset(12, 90), UDim2.new(1, -24, 0, 36), false)
-	local RelockButton = MakeButton(ToolsFrame, "RELOCK", UDim2.fromOffset(12, 132), UDim2.new(1, -24, 0, 34), false)
+	local DebugButton = MakeButton(ToolsFrame, "DEBUG LOGGING: OFF", UDim2.fromOffset(12, 6), UDim2.new(0.5, -16, 0, 34), false)
+	local DiagButton = MakeButton(ToolsFrame, "DUMP FULL DIAGNOSTICS TO OUTPUT", UDim2.fromOffset(12, 46), UDim2.new(1, -24, 0, 34), true)
+	local WipeButton = MakeButton(ToolsFrame, "ERASE SAVED ACCESSORY PRESETS", UDim2.fromOffset(12, 86), UDim2.new(1, -24, 0, 34), false)
+	local RelockButton = MakeButton(ToolsFrame, "RELOCK", UDim2.new(0.5, 4, 0, 6), UDim2.new(0.5, -16, 0, 34), false)
 	local Report = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 1, -184), Position = UDim2.fromOffset(12, 176),
+		Size = UDim2.new(1, -24, 1, -392), Position = UDim2.fromOffset(12, 384),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0,
 		Text = "Results appear here. Full details are also printed to the output.",
 		Font = Enum.Font.Code, TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
@@ -8929,6 +9499,96 @@ do
 			end
 		end
 	end
+
+
+	-- SEND ANNOUNCEMENT. A client script must never hold a GitHub token, so "sending" means:
+	-- build the finished announcement.json, copy it (and the GitHub edit link), and let the owner
+	-- paste + commit it. Every client then picks it up on its next 5-minute check.
+	local EditUrl = "https://github.com/epiczw2111/Burgergame/edit/main/announcement.json"
+	local AnnounceLevels = { "info", "warn", "good", "bad" }
+	local AnnounceLevelIndex = 1
+	Create("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 16), Position = UDim2.fromOffset(12, 128), BackgroundTransparency = 1,
+		Text = "SEND ANNOUNCEMENT  (edits announcement.json)", Font = Enum.Font.GothamBlack, TextSize = 11,
+		TextColor3 = Theme.Gold, TextXAlignment = Enum.TextXAlignment.Left, Parent = ToolsFrame,
+	})
+	local AnnounceTitle = Input(ToolsFrame, "Title (optional, max 40)", UDim2.fromOffset(12, 148), UDim2.new(1, -140, 0, 30))
+	local AnnounceLevel = MakeButton(ToolsFrame, "LEVEL: INFO", UDim2.new(1, -122, 0, 148), UDim2.fromOffset(110, 30), false)
+	local AnnounceMessage = Input(ToolsFrame, "Message shown to everyone (max 260)", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 62))
+	AnnounceMessage.MultiLine = true
+	AnnounceMessage.TextWrapped = true
+	AnnounceMessage.TextYAlignment = Enum.TextYAlignment.Top
+	AnnounceMessage.ClearTextOnFocus = false
+	local AnnounceHours = Input(ToolsFrame, "Expires in hours (blank = never)", UDim2.fromOffset(12, 254), UDim2.new(0.5, -16, 0, 30))
+	local AnnouncePreview = MakeButton(ToolsFrame, "PREVIEW ON MY SCREEN", UDim2.new(0.5, 4, 0, 254), UDim2.new(0.5, -16, 0, 30), false)
+	local AnnounceCopy = MakeButton(ToolsFrame, "COPY announcement.json", UDim2.fromOffset(12, 292), UDim2.new(0.5, -16, 0, 34), true)
+	local AnnounceLink = MakeButton(ToolsFrame, "COPY GITHUB EDIT LINK", UDim2.new(0.5, 4, 0, 292), UDim2.new(0.5, -16, 0, 34), false)
+	local AnnounceOff = MakeButton(ToolsFrame, "COPY 'TURN OFF' JSON", UDim2.fromOffset(12, 334), UDim2.new(1, -24, 0, 34), false)
+
+	local function JsonString(Text)
+		return HttpService:JSONEncode({ Text }):sub(2, -2) -- encode a lone string via a one-item array
+	end
+	local function CopyText(Text)
+		local Copy = setclipboard or toclipboard
+		if type(Copy) ~= "function" then return false end
+		return (pcall(Copy, Text))
+	end
+	-- Returns the announcement.json text, or nil and a reason.
+	local function BuildAnnouncementJson(Enabled)
+		local Title = (AnnounceTitle.Text:gsub("%c", " ")):sub(1, 40)
+		local Message = (AnnounceMessage.Text:gsub("%c", " ")):sub(1, 260)
+		if Enabled and not Message:find("%S") then
+			return nil, "Write a message first."
+		end
+		local Hours = tonumber(AnnounceHours.Text)
+		local Expires = (Enabled and Hours and Hours > 0) and (os.time() + math.floor(Hours * 3600)) or 0
+		return string.format('{\n  "id": %d,\n  "enabled": %s,\n  "level": %s,\n  "title": %s,\n  "message": %s,\n  "expires": %d\n}\n',
+			os.time(), Enabled and "true" or "false", JsonString(AnnounceLevels[AnnounceLevelIndex]),
+			JsonString(Enabled and Title or ""), JsonString(Enabled and Message or ""), Expires)
+	end
+	local function Deliver(Json)
+		print("[Frosted announcement] paste this into announcement.json:\n" .. Json)
+		Report.Text = Json
+		if CopyText(Json) then
+			ShowToast("Copied. Paste it at the GitHub edit link and commit", Theme.Good)
+		else
+			ShowToast("No clipboard here: JSON is shown below and in the output", Theme.Warn)
+		end
+	end
+
+	Track(AnnounceLevel.MouseButton1Click:Connect(Guard(function()
+		AnnounceLevelIndex = AnnounceLevelIndex % #AnnounceLevels + 1
+		AnnounceLevel.Text = "LEVEL: " .. AnnounceLevels[AnnounceLevelIndex]:upper()
+	end)))
+	Track(AnnouncePreview.MouseButton1Click:Connect(Guard(function()
+		local Message = (AnnounceMessage.Text:gsub("%c", " ")):sub(1, 260)
+		if not Message:find("%S") then
+			ShowToast("Write a message first", Theme.Warn)
+			return
+		end
+		if State.PreviewAnnouncement then
+			State.PreviewAnnouncement((AnnounceTitle.Text:gsub("%c", " ")):sub(1, 40), Message, AnnounceLevels[AnnounceLevelIndex])
+		end
+	end)))
+	Track(AnnounceCopy.MouseButton1Click:Connect(Guard(function()
+		local Json, Reason = BuildAnnouncementJson(true)
+		if not Json then
+			ShowToast(Reason, Theme.Warn)
+			return
+		end
+		Deliver(Json)
+	end)))
+	Track(AnnounceOff.MouseButton1Click:Connect(Guard(function()
+		Deliver(BuildAnnouncementJson(false))
+	end)))
+	Track(AnnounceLink.MouseButton1Click:Connect(Guard(function()
+		if CopyText(EditUrl) then
+			ShowToast("GitHub edit link copied", Theme.Good)
+		else
+			Report.Text = EditUrl
+			ShowToast("No clipboard here: link is shown below", Theme.Warn)
+		end
+	end)))
 
 	Track(DebugButton.MouseButton1Click:Connect(Guard(function()
 		State.OwnerDebug = not State.OwnerDebug
@@ -9551,6 +10211,11 @@ if Config.ApplyOnStart and Config.StartUserId then
 			RunApply(Name, Config.StartUserId, Name)
 		end
 	end)
+end
+
+if State.ApplySavedTheme then
+	local Ok, Err = pcall(State.ApplySavedTheme)
+	if not Ok then warn("[Frosted NPC Avatar Changer] Saved theme not applied: " .. tostring(Err)) end
 end
 
 end, function(Err)
