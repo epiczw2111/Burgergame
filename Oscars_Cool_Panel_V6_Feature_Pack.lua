@@ -4014,7 +4014,10 @@ local bar = oscarButton:FindFirstChild("AccentBar")
 if bar then bar.BackgroundTransparency = 1 end
 listen(oscarButton.MouseButton1Click, function()
 for _, child in ipairs(frostMain:GetChildren()) do
-if child:IsA("Frame") and child ~= oscarPage then child.Visible = false end
+if child:IsA("Frame") and child ~= oscarPage
+and (child.Name == "Body" or child.Name:match("Page$")) then
+child.Visible = false
+end
 end
 oscarPage.Visible = true
 end)
