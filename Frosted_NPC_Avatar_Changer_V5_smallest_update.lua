@@ -10962,7 +10962,7 @@ task.spawn(function()
 		Size = UDim2.new(1, -32, 0, 110),
 		Position = UDim2.fromOffset(16, 16),
 		BackgroundTransparency = 1,
-		TextColor3 = Theme.Text,
+		TextColor3 = (Theme and Theme.Text) or Color3.fromRGB(235, 235, 235),
 		TextSize = 16,
 		TextWrapped = true,
 		Text = "Loading Oscar's Tools...",
