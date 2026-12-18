@@ -10955,14 +10955,33 @@ end
 
 -- OSCAR'S V6 FEATURES MOUNT INTO FROSTED'S EXISTING GUI
 task.spawn(function()
-	local url = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/Oscars_Cool_Panel_V6_Feature_Pack.lua"
+	local sharedEnv = (getgenv and getgenv()) or _G
+	local page = sharedEnv.FrostedOscarPage
+	local status = page and Create("TextLabel", {
+		Name = "OscarLoadStatus",
+		Size = UDim2.new(1, -32, 0, 110),
+		Position = UDim2.fromOffset(16, 16),
+		BackgroundTransparency = 1,
+		TextColor3 = Theme.Text,
+		TextSize = 16,
+		TextWrapped = true,
+		Text = "Loading Oscar's Tools...",
+		Font = Enum.Font.GothamMedium,
+		ZIndex = 100,
+		Parent = page,
+	})
 	local ok, err = pcall(function()
+		local url = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/Oscars_Cool_Panel_V6_Feature_Pack.lua"
 		local source = game:HttpGet(url)
 		local chunk, compileError = loadstring(source)
 		assert(chunk, compileError)
 		chunk()
 	end)
 	if not ok then
-		warn("[Frosted NPC Avatar Changer] Oscar V6 integration failed: " .. tostring(err))
+		local message = "[Oscar's Tools] Load failed: " .. tostring(err)
+		warn("[Frosted NPC Avatar Changer] " .. message)
+		if status and status.Parent then status.Text = message end
+	elseif status and status.Parent then
+		status:Destroy()
 	end
 end)
