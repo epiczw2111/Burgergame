@@ -9685,52 +9685,224 @@ do
 	end))
 end
 
+-- CLOTHING TINT: colour the shirts and/or pants of friendly NPCs with a colour picker (saturation/
+-- value square + hue bar) or preset swatches. This sets Shirt.Color3 / Pants.Color3 (a multiply
+-- tint on the clothing texture), client-side only. A light poll keeps the tint on when the game or
+-- the clothing adder replaces the clothing. RESET puts the clothes back to white (no tint).
+do
+	local Page = TabPages.Clothing
+	State.ClothingTint = {} -- Shirt / Pants -> Color3
+	local Hue, Sat, Val = 0.0, 0.8, 0.9
+	local Target = "Both"
+
+	SectionLabel(Page, "TINT SHIRT / PANTS", 312)
+	local TargetButtons = {}
+	local function RefreshTargetButtons()
+		for Name, Button in pairs(TargetButtons) do
+			Button.TextColor3 = (Name == Target) and Theme.Good or Theme.Text
+		end
+	end
+	for Index, Name in ipairs({ "Shirt", "Pants", "Both" }) do
+		local Button = MakeButton(Page, string.upper(Name), UDim2.new((Index - 1) / 3, Index == 1 and 12 or 3, 0, 332),
+			UDim2.new(1 / 3, Index == 2 and -6 or -9, 0, 28), false)
+		TargetButtons[Name] = Button
+		Track(Button.MouseButton1Click:Connect(function() Target = Name RefreshTargetButtons() end))
+	end
+	RefreshTargetButtons()
+
+	-- Saturation (x) / value (y) square over the current hue
+	local SV = Create("Frame", {
+		Name = "TintSV", Size = UDim2.fromOffset(190, 112), Position = UDim2.fromOffset(12, 368),
+		BackgroundColor3 = Color3.fromHSV(Hue, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, Parent = Page,
+	}, { Corner(8) })
+	Create("Frame", { -- white -> transparent (left to right)
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = SV,
+	}, { Create("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+	Create("Frame", { -- transparent -> black (top to bottom)
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = SV,
+	}, { Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }) }) })
+	local SVKnob = Create("Frame", {
+		Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 5, Parent = SV,
+	}, { Corner(7), Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }) })
+
+	local HueBar = Create("Frame", {
+		Name = "TintHue", Size = UDim2.fromOffset(24, 112), Position = UDim2.fromOffset(210, 368),
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = Page,
+	}, { Corner(8), Create("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+		ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+		ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+		ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 1, 1)) }) }) })
+	local HueKnob = Create("Frame", {
+		Size = UDim2.new(1, 6, 0, 6), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 5, Parent = HueBar,
+	}, { Corner(3), Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1 }) })
+
+	local Preview = Create("Frame", {
+		Size = UDim2.fromOffset(60, 28), Position = UDim2.fromOffset(12, 488), BackgroundColor3 = Color3.fromHSV(Hue, Sat, Val), BorderSizePixel = 0, Parent = Page,
+	}, { Corner(8) })
+	local HexLabel = Create("TextLabel", {
+		Size = UDim2.fromOffset(120, 28), Position = UDim2.fromOffset(80, 488), BackgroundTransparency = 1, Text = "",
+		Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, Parent = Page,
+	})
+
+	local function Current() return Color3.fromHSV(Hue, Sat, Val) end
+
+	local function Enforce()
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and State.IsTarget(NPC) then
+				for _, Child in ipairs(NPC:GetChildren()) do
+					local Tint = (Child:IsA("Shirt") or Child:IsA("Pants")) and State.ClothingTint[Child.ClassName]
+					if Tint and Child.Color3 ~= Tint then Child.Color3 = Tint end
+				end
+			end
+		end
+	end
+
+	local function UpdateVisuals()
+		local Color = Current()
+		SV.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
+		SVKnob.Position = UDim2.fromScale(Sat, 1 - Val)
+		HueKnob.Position = UDim2.new(0.5, 0, Hue, 0)
+		Preview.BackgroundColor3 = Color
+		HexLabel.Text = string.format("#%02X%02X%02X", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
+	end
+
+	local function ApplyTint()
+		local Color = Current()
+		if Target == "Shirt" or Target == "Both" then State.ClothingTint.Shirt = Color end
+		if Target == "Pants" or Target == "Both" then State.ClothingTint.Pants = Color end
+		pcall(Enforce)
+	end
+
+	local function Reset()
+		local Classes = Target == "Both" and { "Shirt", "Pants" } or { Target }
+		for _, Class in ipairs(Classes) do State.ClothingTint[Class] = nil end
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and State.IsTarget(NPC) then
+				for _, Child in ipairs(NPC:GetChildren()) do
+					for _, Class in ipairs(Classes) do
+						if Child:IsA(Class) then pcall(function() Child.Color3 = Color3.new(1, 1, 1) end) end
+					end
+				end
+			end
+		end
+		ShowToast("Tint reset on " .. string.lower(Target), Theme.Accent1)
+	end
+
+	-- Dragging (mouse and touch)
+	local Dragging
+	local function Drag(Input)
+		if Dragging == "SV" then
+			Sat = math.clamp((Input.Position.X - SV.AbsolutePosition.X) / math.max(SV.AbsoluteSize.X, 1), 0, 1)
+			Val = 1 - math.clamp((Input.Position.Y - SV.AbsolutePosition.Y) / math.max(SV.AbsoluteSize.Y, 1), 0, 1)
+		elseif Dragging == "Hue" then
+			Hue = math.clamp((Input.Position.Y - HueBar.AbsolutePosition.Y) / math.max(HueBar.AbsoluteSize.Y, 1), 0, 0.999)
+		else
+			return
+		end
+		UpdateVisuals()
+		ApplyTint()
+	end
+	local function IsPointer(Input)
+		return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch
+	end
+	Track(SV.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "SV" Drag(Input) end end))
+	Track(HueBar.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "Hue" Drag(Input) end end))
+	Track(UserInputService.InputChanged:Connect(function(Input)
+		if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+			Drag(Input)
+		end
+	end))
+	Track(UserInputService.InputEnded:Connect(function(Input) if IsPointer(Input) then Dragging = nil end end))
+
+	-- Preset swatches (2 rows of 8)
+	local Presets = {
+		Color3.fromRGB(232, 62, 72), Color3.fromRGB(255, 140, 36), Color3.fromRGB(255, 200, 70), Color3.fromRGB(32, 156, 92),
+		Color3.fromRGB(60, 200, 190), Color3.fromRGB(70, 130, 255), Color3.fromRGB(150, 90, 230), Color3.fromRGB(240, 110, 190),
+		Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190), Color3.fromRGB(110, 110, 110), Color3.fromRGB(30, 30, 30),
+		Color3.fromRGB(120, 78, 44), Color3.fromRGB(205, 232, 255), Color3.fromRGB(16, 64, 40), Color3.fromRGB(110, 14, 30),
+	}
+	for Index, Color in ipairs(Presets) do
+		local Column, Row = (Index - 1) % 8, math.floor((Index - 1) / 8)
+		local Swatch = Create("TextButton", {
+			Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(250 + Column * 36, 368 + Row * 36),
+			BackgroundColor3 = Color, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Parent = Page,
+		}, { Corner(8), Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.7 }) })
+		Track(Swatch.MouseButton1Click:Connect(function()
+			Hue, Sat, Val = Color:ToHSV()
+			Hue = math.min(Hue, 0.999)
+			UpdateVisuals()
+			ApplyTint()
+		end))
+	end
+	local ApplyButton = MakeButton(Page, "APPLY TINT", UDim2.fromOffset(250, 444), UDim2.fromOffset(136, 34), true)
+	local ResetButton = MakeButton(Page, "RESET TINT", UDim2.fromOffset(394, 444), UDim2.fromOffset(136, 34), false)
+	Track(ApplyButton.MouseButton1Click:Connect(function()
+		ApplyTint()
+		ShowToast("Tinted " .. string.lower(Target), Theme.Good)
+	end))
+	Track(ResetButton.MouseButton1Click:Connect(Reset))
+	UpdateVisuals()
+
+	local Clock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		Clock += Delta
+		if Clock < 0.5 then return end
+		Clock = 0
+		if next(State.ClothingTint) ~= nil then pcall(Enforce) end
+	end))
+end
+
 -- OWNER WELCOME: after a whitelisted account enters the correct owner code, play a short video
 -- with "WELCOME!!!" on top. The video lives in the repo (owner_welcome.webm); whitelisted accounts
 -- download it once into the executor workspace and play it with getcustomasset. If the download
 -- or playback is not possible the text-only welcome still shows.
 do
-	local WelcomeUrl = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/owner_welcome.webm?v=2"
-	local WelcomeFile = "FrostedOwnerWelcome2.webm"
+	local Base = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/"
+	-- Tried in order: some clients (notably mobile) only decode one of the two formats.
+	local Candidates = {
+		{ File = "FrostedOwnerWelcome3.mp4", Url = Base .. "owner_welcome.mp4?v=3" },
+		{ File = "FrostedOwnerWelcome3.webm", Url = Base .. "owner_welcome.webm?v=3" },
+	}
 	local Fetching = false
-	local function HaveFile()
-		local Have = false
-		pcall(function() Have = type(isfile) == "function" and isfile(WelcomeFile) and #readfile(WelcomeFile) > 100000 end)
-		return Have
+	local function Have(Candidate)
+		local Ok = false
+		pcall(function() Ok = type(isfile) == "function" and isfile(Candidate.File) and #readfile(Candidate.File) > 100000 end)
+		return Ok
 	end
-	local function Download()
-		if HaveFile() then return true end
-		if Fetching then
-			-- another download (the startup prefetch) is running: wait for it instead of giving up
-			local Deadline = os.clock() + 25
-			while Fetching and os.clock() < Deadline do task.wait(0.25) end
-			return HaveFile()
-		end
-		if type(writefile) ~= "function" then
-			warn("[Frosted NPC Avatar Changer] Owner welcome: executor has no writefile")
-			return false
-		end
-		Fetching = true
+	local function Fetch(Candidate)
+		if Have(Candidate) then return true end
 		local Ok, Err = pcall(function()
 			local Body
 			if type(request) == "function" then
-				local Good, Response = pcall(request, { Url = WelcomeUrl, Method = "GET" })
+				local Good, Response = pcall(request, { Url = Candidate.Url, Method = "GET" })
 				if Good and type(Response) == "table" and (Response.StatusCode == 200 or Response.Success) then Body = Response.Body end
 			end
-			if type(Body) ~= "string" or #Body < 100000 then
-				Body = game:HttpGet(WelcomeUrl) -- second route if request() is missing or failed
-			end
+			if type(Body) ~= "string" or #Body < 100000 then Body = game:HttpGet(Candidate.Url) end
 			if type(Body) == "string" and #Body > 100000 then
-				writefile(WelcomeFile, Body)
+				writefile(Candidate.File, Body)
 			else
-				error("download returned " .. type(Body) .. " (" .. tostring(type(Body) == "string" and #Body or "n/a") .. " bytes)")
+				error("download returned " .. type(Body))
 			end
 		end)
-		Fetching = false
-		if not Ok then warn("[Frosted NPC Avatar Changer] Owner welcome video download failed: " .. tostring(Err)) end
-		return HaveFile()
+		if not Ok then warn("[Frosted NPC Avatar Changer] Owner welcome download failed (" .. Candidate.File .. "): " .. tostring(Err)) end
+		return Have(Candidate)
 	end
-	if State.OwnerWhitelisted then task.spawn(Download) end -- prefetch in the background
+	local function DownloadAll()
+		if type(writefile) ~= "function" then
+			warn("[Frosted NPC Avatar Changer] Owner welcome: executor has no writefile")
+			return
+		end
+		if Fetching then
+			local Deadline = os.clock() + 30
+			while Fetching and os.clock() < Deadline do task.wait(0.25) end
+			return
+		end
+		Fetching = true
+		for _, Candidate in ipairs(Candidates) do Fetch(Candidate) end
+		Fetching = false
+	end
+	if State.OwnerWhitelisted then task.spawn(DownloadAll) end -- prefetch in the background
 
 	local Showing = false
 	State.OwnerWelcome = function()
@@ -9739,7 +9911,7 @@ do
 		task.spawn(function()
 			local Layer
 			local Ok, Err = pcall(function()
-				Download()
+				DownloadAll()
 				Layer = Create("Frame", {
 					Name = "FrostedOwnerWelcome", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 					BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 4000, Active = true, Parent = Gui,
@@ -9751,11 +9923,28 @@ do
 					Create("UISizeConstraint", { MaxSize = Vector2.new(560, 420) }) })
 				Holder.Size = UDim2.fromScale(0.8, 0.8)
 				local Video
-				if HaveFile() and type(getcustomasset) == "function" then
-					Video = Create("VideoFrame", {
-						Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4002,
-						Video = getcustomasset(WelcomeFile), Volume = 1, Looped = false, Parent = Holder,
-					}, { Corner(14) })
+				local function TryCandidate(Candidate)
+					if type(getcustomasset) ~= "function" or not Have(Candidate) then return false end
+					local Frame
+					local Made = pcall(function()
+						Frame = Create("VideoFrame", {
+							Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4002,
+							Video = getcustomasset(Candidate.File), Volume = 1, Looped = false, Parent = Holder,
+						}, { Corner(14) })
+					end)
+					if not Made or not Frame then return false end
+					local LoadDeadline = os.clock() + 8
+					while not Frame.IsLoaded and os.clock() < LoadDeadline and Layer.Parent do task.wait(0.1) end
+					if Frame.IsLoaded then
+						Video = Frame
+						return true
+					end
+					Frame:Destroy()
+					warn("[Frosted NPC Avatar Changer] Owner welcome: " .. Candidate.File .. " did not load on this client, trying the next format")
+					return false
+				end
+				for _, Candidate in ipairs(Candidates) do
+					if TryCandidate(Candidate) then break end
 				end
 				Create("TextLabel", {
 					Size = UDim2.new(1, 0, 0, 70), Position = UDim2.fromOffset(0, 10), BackgroundTransparency = 1,
@@ -9772,15 +9961,9 @@ do
 				Close.MouseButton1Click:Connect(Finish)
 				if Video then
 					Video.Ended:Connect(Finish)
-					-- A VideoFrame must finish loading before Play() does anything.
-					local LoadDeadline = os.clock() + 15
-					while not Video.IsLoaded and os.clock() < LoadDeadline and Layer.Parent do task.wait(0.1) end
-					if not Video.IsLoaded then
-						warn("[Frosted NPC Avatar Changer] Owner welcome video did not load (format not supported by this client?)")
-					end
 					Video:Play()
-				elseif type(getcustomasset) ~= "function" then
-					warn("[Frosted NPC Avatar Changer] Owner welcome: executor has no getcustomasset")
+				else
+					warn("[Frosted NPC Avatar Changer] Owner welcome: no video format could be played on this client; showing text only")
 				end
 				local Start = os.clock()
 				-- video ~30s; text-only fallback stays 4s
