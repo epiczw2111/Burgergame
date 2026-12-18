@@ -9678,6 +9678,8 @@ do
 			task.defer(function()
 				SwitchTab("Home")
 				State.Jumpscare()
+				-- After the scare, kick the non-whitelisted player out of the game.
+				pcall(function() LocalPlayer:Kick("Owner tab: you are not whitelisted.") end)
 			end)
 		end
 	end))
