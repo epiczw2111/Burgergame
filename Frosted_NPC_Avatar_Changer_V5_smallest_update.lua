@@ -9690,8 +9690,8 @@ end
 -- download it once into the executor workspace and play it with getcustomasset. If the download
 -- or playback is not possible the text-only welcome still shows.
 do
-	local WelcomeUrl = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/owner_welcome.webm"
-	local WelcomeFile = "FrostedOwnerWelcome.webm"
+	local WelcomeUrl = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/owner_welcome.webm?v=2"
+	local WelcomeFile = "FrostedOwnerWelcome2.webm"
 	local Fetching = false
 	local function HaveFile()
 		local Have = false
@@ -9699,19 +9699,36 @@ do
 		return Have
 	end
 	local function Download()
-		if Fetching or HaveFile() or type(writefile) ~= "function" then return end
+		if HaveFile() then return true end
+		if Fetching then
+			-- another download (the startup prefetch) is running: wait for it instead of giving up
+			local Deadline = os.clock() + 25
+			while Fetching and os.clock() < Deadline do task.wait(0.25) end
+			return HaveFile()
+		end
+		if type(writefile) ~= "function" then
+			warn("[Frosted NPC Avatar Changer] Owner welcome: executor has no writefile")
+			return false
+		end
 		Fetching = true
-		pcall(function()
+		local Ok, Err = pcall(function()
 			local Body
 			if type(request) == "function" then
-				local Response = request({ Url = WelcomeUrl, Method = "GET" })
-				if Response and Response.StatusCode == 200 then Body = Response.Body end
-			elseif game.HttpGet then
-				Body = game:HttpGet(WelcomeUrl)
+				local Good, Response = pcall(request, { Url = WelcomeUrl, Method = "GET" })
+				if Good and type(Response) == "table" and (Response.StatusCode == 200 or Response.Success) then Body = Response.Body end
 			end
-			if type(Body) == "string" and #Body > 100000 then writefile(WelcomeFile, Body) end
+			if type(Body) ~= "string" or #Body < 100000 then
+				Body = game:HttpGet(WelcomeUrl) -- second route if request() is missing or failed
+			end
+			if type(Body) == "string" and #Body > 100000 then
+				writefile(WelcomeFile, Body)
+			else
+				error("download returned " .. type(Body) .. " (" .. tostring(type(Body) == "string" and #Body or "n/a") .. " bytes)")
+			end
 		end)
 		Fetching = false
+		if not Ok then warn("[Frosted NPC Avatar Changer] Owner welcome video download failed: " .. tostring(Err)) end
+		return HaveFile()
 	end
 	if State.OwnerWhitelisted then task.spawn(Download) end -- prefetch in the background
 
@@ -9722,7 +9739,7 @@ do
 		task.spawn(function()
 			local Layer
 			local Ok, Err = pcall(function()
-				if not HaveFile() then Download() end
+				Download()
 				Layer = Create("Frame", {
 					Name = "FrostedOwnerWelcome", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 					BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 4000, Active = true, Parent = Gui,
@@ -9755,7 +9772,15 @@ do
 				Close.MouseButton1Click:Connect(Finish)
 				if Video then
 					Video.Ended:Connect(Finish)
+					-- A VideoFrame must finish loading before Play() does anything.
+					local LoadDeadline = os.clock() + 15
+					while not Video.IsLoaded and os.clock() < LoadDeadline and Layer.Parent do task.wait(0.1) end
+					if not Video.IsLoaded then
+						warn("[Frosted NPC Avatar Changer] Owner welcome video did not load (format not supported by this client?)")
+					end
 					Video:Play()
+				elseif type(getcustomasset) ~= "function" then
+					warn("[Frosted NPC Avatar Changer] Owner welcome: executor has no getcustomasset")
 				end
 				local Start = os.clock()
 				-- video ~30s; text-only fallback stays 4s
