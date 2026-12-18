@@ -9347,7 +9347,8 @@ end
 do
 	local Whitelist = { ["ragebaitmaster6734"] = true, ["immisstbb"] = true }
 	State.OwnerWhitelisted = Whitelist[string.lower(LocalPlayer.Name)] == true
-	local ScareSoundId = "" -- optional: set to an rbxassetid://... sound to add audio
+	local ScareSoundId = "" -- optional Roblox audio asset ID fallback
+	local ScareSoundFile = "FrostedL4DScream.mp3" -- place the uploaded MP3 in the executor workspace
 	local ScareFile = "FrostedJumpscare.png"
 	local ScareB64 = (
 		"iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAMAAAC8EZcfAAABgFBMVEUgWaVi1eYxndxhm6parNNMVFgqYtKg3Oxjp6vJ5O0UGRsmT14aNVWOqa13eXqm6u9l" ..
@@ -9461,6 +9462,19 @@ do
 		return ScareImage or nil
 	end
 
+	local function ResolveSound()
+		-- Prefer the supplied local MP3 when custom audio assets are supported.
+		local Resolved
+		pcall(function()
+			if type(getcustomasset) == "function" and type(isfile) == "function"
+				and isfile(ScareSoundFile) then
+				Resolved = getcustomasset(ScareSoundFile)
+			end
+		end)
+		if type(Resolved) == "string" and Resolved ~= "" then return Resolved end
+		return ScareSoundId ~= "" and ScareSoundId or nil
+	end
+
 	local Scaring = false
 	State.Jumpscare = function()
 		if Scaring then return end
@@ -9484,11 +9498,13 @@ do
 				Text = "YOU ARE NOT WHITELISTED", Font = Enum.Font.GothamBlack, TextSize = 40,
 				TextColor3 = Color3.fromRGB(255, 30, 30), TextTransparency = 1, ZIndex = 5003, Parent = Layer,
 			})
-			if ScareSoundId ~= "" then
+			local SoundId = ResolveSound()
+			if SoundId then
 				pcall(function()
 					local Sound = Instance.new("Sound")
-					Sound.SoundId = ScareSoundId
-					Sound.Volume = 2
+					Sound.Name = "OwnerJumpscareScream"
+					Sound.SoundId = SoundId
+					Sound.Volume = 1
 					Sound.Parent = Layer
 					Sound:Play()
 				end)
