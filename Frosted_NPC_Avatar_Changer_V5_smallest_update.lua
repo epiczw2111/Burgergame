@@ -9922,30 +9922,6 @@ do
 				}, { Corner(14), Create("UIAspectRatioConstraint", { AspectRatio = 560 / 420 }),
 					Create("UISizeConstraint", { MaxSize = Vector2.new(560, 420) }) })
 				Holder.Size = UDim2.fromScale(0.8, 0.8)
-				local Video
-				local function TryCandidate(Candidate)
-					if type(getcustomasset) ~= "function" or not Have(Candidate) then return false end
-					local Frame
-					local Made = pcall(function()
-						Frame = Create("VideoFrame", {
-							Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4002,
-							Video = getcustomasset(Candidate.File), Volume = 1, Looped = false, Parent = Holder,
-						}, { Corner(14) })
-					end)
-					if not Made or not Frame then return false end
-					local LoadDeadline = os.clock() + 8
-					while not Frame.IsLoaded and os.clock() < LoadDeadline and Layer.Parent do task.wait(0.1) end
-					if Frame.IsLoaded then
-						Video = Frame
-						return true
-					end
-					Frame:Destroy()
-					warn("[Frosted NPC Avatar Changer] Owner welcome: " .. Candidate.File .. " did not load on this client, trying the next format")
-					return false
-				end
-				for _, Candidate in ipairs(Candidates) do
-					if TryCandidate(Candidate) then break end
-				end
 				Create("TextLabel", {
 					Size = UDim2.new(1, 0, 0, 70), Position = UDim2.fromOffset(0, 10), BackgroundTransparency = 1,
 					Text = "WELCOME!!!", Font = Enum.Font.GothamBlack, TextSize = 52, TextColor3 = Color3.new(1, 1, 1),
@@ -9959,6 +9935,36 @@ do
 				local Done = false
 				local function Finish() Done = true end
 				Close.MouseButton1Click:Connect(Finish)
+				local Status = Create("TextLabel", {
+					Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -28), BackgroundTransparency = 1,
+					Text = "loading video...", Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Color3.fromRGB(190, 190, 190),
+					ZIndex = 4012, Parent = Holder,
+				})
+				local Video
+				local function TryCandidate(Candidate)
+					if type(getcustomasset) ~= "function" or not Have(Candidate) then return false end
+					local Frame
+					local Made = pcall(function()
+						Frame = Create("VideoFrame", {
+							Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4002,
+							Video = getcustomasset(Candidate.File), Volume = 1, Looped = false, Parent = Holder,
+						}, { Corner(14) })
+					end)
+					if not Made or not Frame then return false end
+					local LoadDeadline = os.clock() + 8
+					while not Frame.IsLoaded and os.clock() < LoadDeadline and Layer.Parent and not Done do task.wait(0.1) end
+					if Frame.IsLoaded then
+						Video = Frame
+						return true
+					end
+					Frame:Destroy()
+					warn("[Frosted NPC Avatar Changer] Owner welcome: " .. Candidate.File .. " did not load on this client, trying the next format")
+					return false
+				end
+				for _, Candidate in ipairs(Candidates) do
+					if Done or TryCandidate(Candidate) then break end
+				end
+				Status.Visible = false
 				if Video then
 					Video.Ended:Connect(Finish)
 					Video:Play()
