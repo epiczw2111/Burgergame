@@ -4009,73 +4009,14 @@ x = math.clamp(x, 0, math.max(0, screen.X - PANEL_WIDTH))
 y = math.clamp(y, 0, math.max(0, screen.Y - PANEL_HEIGHT))
 panel.Position = UDim2.fromOffset(x, y)
 end
-local dragging = false
-local dragMoved = false
-local dragStart, dragStartPos
-listen(icon.InputBegan, function(input)
--- Oscar tools launcher is fixed in place; dragging disabled.
-end)
---
-dragging = true
-dragMoved = false
-dragStart = input.Position
-dragStartPos = icon.Position
-end
-end)
-listen(UserInputService.InputChanged, function(input)
-if not dragging then return end
-if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-local delta = input.Position - dragStart
-if not dragMoved and delta.Magnitude < 6 then return end
-dragMoved = true
-panelMoved = false
-local screen = gui.AbsoluteSize
-local x = math.clamp(dragStartPos.X.Offset + delta.X, 0, math.max(0, screen.X - ICON_SIZE))
-local y = math.clamp(dragStartPos.Y.Offset + delta.Y, 0, math.max(0, screen.Y - ICON_SIZE))
-icon.Position = UDim2.new(dragStartPos.X.Scale, x, dragStartPos.Y.Scale, y)
-if panel.Visible then
-placePanel()
-end
-end)
-listen(UserInputService.InputEnded, function(input)
-if not dragging then return end
-if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-dragging = false
-if not dragMoved then
+listen(icon.MouseButton1Click, function()
 panel.Visible = not panel.Visible
 if panel.Visible then
 placePanel()
 end
-end
 end)
--- PC support: drag the panel by its title bar, and RightShift (or Insert) opens / closes it
+-- Launcher and panel dragging are disabled.
 do
-local panelDragging = false
-local panelDragStart, panelDragOrigin
-listen(panelTitle.InputBegan, function(input)
--- Oscar tools panel is fixed in place; dragging disabled.
-end)
---
-panelDragging = true
-panelDragStart = input.Position
-panelDragOrigin = panel.AbsolutePosition
-end
-end)
-listen(UserInputService.InputChanged, function(input)
-if not panelDragging then return end
-if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-local delta = input.Position - panelDragStart
-local screen = gui.AbsoluteSize
-local x = math.clamp(panelDragOrigin.X + delta.X, 0, math.max(0, screen.X - PANEL_WIDTH))
-local y = math.clamp(panelDragOrigin.Y + delta.Y, 0, math.max(0, screen.Y - PANEL_HEIGHT))
-panelMoved = true
-panel.Position = UDim2.fromOffset(x, y)
-end)
-listen(UserInputService.InputEnded, function(input)
-if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-panelDragging = false
-end
-end)
 listen(UserInputService.InputBegan, function(input, processed)
 if processed then return end
 if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
