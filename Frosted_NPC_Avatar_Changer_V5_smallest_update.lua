@@ -9685,6 +9685,90 @@ do
 	end))
 end
 
+-- OWNER WELCOME: after a whitelisted account enters the correct owner code, play a short video
+-- with "WELCOME!!!" on top. The video lives in the repo (owner_welcome.webm); whitelisted accounts
+-- download it once into the executor workspace and play it with getcustomasset. If the download
+-- or playback is not possible the text-only welcome still shows.
+do
+	local WelcomeUrl = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/owner_welcome.webm"
+	local WelcomeFile = "FrostedOwnerWelcome.webm"
+	local Fetching = false
+	local function HaveFile()
+		local Have = false
+		pcall(function() Have = type(isfile) == "function" and isfile(WelcomeFile) and #readfile(WelcomeFile) > 100000 end)
+		return Have
+	end
+	local function Download()
+		if Fetching or HaveFile() or type(writefile) ~= "function" then return end
+		Fetching = true
+		pcall(function()
+			local Body
+			if type(request) == "function" then
+				local Response = request({ Url = WelcomeUrl, Method = "GET" })
+				if Response and Response.StatusCode == 200 then Body = Response.Body end
+			elseif game.HttpGet then
+				Body = game:HttpGet(WelcomeUrl)
+			end
+			if type(Body) == "string" and #Body > 100000 then writefile(WelcomeFile, Body) end
+		end)
+		Fetching = false
+	end
+	if State.OwnerWhitelisted then task.spawn(Download) end -- prefetch in the background
+
+	local Showing = false
+	State.OwnerWelcome = function()
+		if Showing or not State.OwnerWhitelisted then return end
+		Showing = true
+		task.spawn(function()
+			local Layer
+			local Ok, Err = pcall(function()
+				if not HaveFile() then Download() end
+				Layer = Create("Frame", {
+					Name = "FrostedOwnerWelcome", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+					BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 4000, Active = true, Parent = Gui,
+				})
+				local Holder = Create("Frame", {
+					Size = UDim2.fromOffset(560, 420), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 4001, Parent = Layer,
+				}, { Corner(14), Create("UIAspectRatioConstraint", { AspectRatio = 560 / 420 }),
+					Create("UISizeConstraint", { MaxSize = Vector2.new(560, 420) }) })
+				Holder.Size = UDim2.fromScale(0.8, 0.8)
+				local Video
+				if HaveFile() and type(getcustomasset) == "function" then
+					Video = Create("VideoFrame", {
+						Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4002,
+						Video = getcustomasset(WelcomeFile), Volume = 1, Looped = false, Parent = Holder,
+					}, { Corner(14) })
+				end
+				Create("TextLabel", {
+					Size = UDim2.new(1, 0, 0, 70), Position = UDim2.fromOffset(0, 10), BackgroundTransparency = 1,
+					Text = "WELCOME!!!", Font = Enum.Font.GothamBlack, TextSize = 52, TextColor3 = Color3.new(1, 1, 1),
+					TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = 0, ZIndex = 4010, Parent = Holder,
+				})
+				local Close = Create("TextButton", {
+					Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -38, 1, -38), BackgroundColor3 = Theme.Bad,
+					Text = "\u{D7}", Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = Color3.new(1, 1, 1),
+					ZIndex = 4011, Parent = Holder,
+				}, { Corner(15) })
+				local Done = false
+				local function Finish() Done = true end
+				Close.MouseButton1Click:Connect(Finish)
+				if Video then
+					Video.Ended:Connect(Finish)
+					Video:Play()
+				end
+				local Start = os.clock()
+				-- video ~30s; text-only fallback stays 4s
+				while not Done and Layer.Parent and os.clock() - Start < (Video and 40 or 4) do task.wait(0.2) end
+				if Video then pcall(function() Video:Pause() end) end
+			end)
+			if Layer then Layer:Destroy() end
+			Showing = false
+			if not Ok then warn("[Frosted NPC Avatar Changer] Owner welcome failed: " .. tostring(Err)) end
+		end)
+	end
+end
+
 -- OWNER TOOLS: only the sensitive, code-level tools live here, behind a code. Only a salted
 -- SHA-256 of the code is stored in this script, never the code itself. NOTE: this is a soft lock
 -- for casual users; anyone who can edit this script can remove it, so do not rely on it to
@@ -9806,6 +9890,7 @@ do
 			LockStatus.Text = ""
 			SetUnlocked(true)
 			ShowToast("Owner tools unlocked", Theme.Good)
+			if State.OwnerWelcome then pcall(State.OwnerWelcome) end
 			return
 		end
 		if not Ok then
