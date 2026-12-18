@@ -9345,8 +9345,9 @@ end
 -- bounced back to Home and gets a jumpscare. (Soft lock: it is a client-side name check, so anyone
 -- who can edit the script can remove it.)
 do
-	local Whitelist = { ["ragebaitmaster6734"] = true, ["immisstbb"] = true }
-	State.OwnerWhitelisted = Whitelist[string.lower(LocalPlayer.Name)] == true
+	local Whitelist = { [11312433717] = true, [11312180750] = true }
+	-- Check the actual Roblox account UserId, not a display name or username string.
+	State.OwnerWhitelisted = Whitelist[tonumber(LocalPlayer.UserId)] == true
 	local ScareSoundId = "" -- optional Roblox audio asset ID fallback
 	local ScareSoundFile = "FrostedL4DScream.mp3" -- place the uploaded MP3 in the executor workspace
 	local ScareFile = "FrostedJumpscare.png"
