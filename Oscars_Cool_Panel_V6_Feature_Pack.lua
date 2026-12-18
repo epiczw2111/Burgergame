@@ -4004,7 +4004,8 @@ Position = UDim2.fromOffset(168, 50),
 BackgroundTransparency = 1,
 Visible = false,
 }, frostMain)
-local registerTab = _G.FrostedRegisterExternalTab
+local FrostedSharedEnvironment = (getgenv and getgenv()) or _G
+	local registerTab = FrostedSharedEnvironment.FrostedRegisterExternalTab
 local registered = false
 if type(registerTab) == "function" then
 local ok, result = pcall(registerTab, "OscarV6", "★  OSCAR'S TOOLS", oscarPage)
@@ -4016,7 +4017,7 @@ local referenceButton = frostTabBar:FindFirstChild("Home")
 if referenceButton and not frostTabBar:FindFirstChild("OscarV6") then
 local oscarButton = referenceButton:Clone()
 oscarButton.Name = "OscarV6"
-oscarButton.LayoutOrder = 999
+oscarButton.LayoutOrder = 23
 oscarButton.Parent = frostTabBar
 local label = oscarButton:FindFirstChildWhichIsA("TextLabel", true)
 if label then label.Text = "★  OSCAR'S TOOLS" end
