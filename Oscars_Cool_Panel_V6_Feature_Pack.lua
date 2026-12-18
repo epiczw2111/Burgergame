@@ -3991,41 +3991,21 @@ local sidebar = frostMain and frostMain:FindFirstChild("CommandSidebar")
 frostTabBar = sidebar and sidebar:FindFirstChild("TabBar")
 end
 if frostMain and frostTabBar then
-local referencePage = frostMain:FindFirstChild("Body")
 local oscarPage = make("Frame", {
-Name = "OscarsFeaturePage",
-Size = referencePage and referencePage.Size or UDim2.new(1, -190, 1, -80),
-Position = referencePage and referencePage.Position or UDim2.fromOffset(180, 70),
+Name = "OscarV6Page",
+Size = UDim2.new(1, -168, 1, -54),
+Position = UDim2.fromOffset(168, 50),
 BackgroundTransparency = 1,
 Visible = false,
 }, frostMain)
-local referenceButton = frostTabBar:FindFirstChild("Home")
-local oscarButton
-if referenceButton then
-oscarButton = referenceButton:Clone()
-oscarButton.Name = "OscarV6"
-oscarButton.LayoutOrder = 999
-oscarButton.Parent = frostTabBar
-local label = oscarButton:FindFirstChildWhichIsA("TextLabel", true)
-if label then label.Text = "★  OSCAR'S TOOLS" end
-local pill = oscarButton:FindFirstChild("ActiveSurface")
-if pill then pill.BackgroundTransparency = 1 end
-local bar = oscarButton:FindFirstChild("AccentBar")
-if bar then bar.BackgroundTransparency = 1 end
-listen(oscarButton.MouseButton1Click, function()
-for _, child in ipairs(frostMain:GetChildren()) do
-if child:IsA("Frame") and child ~= oscarPage
-and (child.Name == "Body" or child.Name:match("Page$")) then
-child.Visible = false
+local registerTab = _G.FrostedRegisterExternalTab
+if type(registerTab) == "function" then
+local ok, registered = pcall(registerTab, "OscarV6", "★  OSCAR'S TOOLS", oscarPage)
+if not ok or not registered then
+warn("[Oscar's Cool Panel] Frosted tab registration failed.")
 end
-end
-oscarPage.Visible = true
-end)
-for _, button in ipairs(frostTabBar:GetChildren()) do
-if button:IsA("TextButton") and button ~= oscarButton then
-listen(button.MouseButton1Click, function() oscarPage.Visible = false end)
-end
-end
+else
+warn("[Oscar's Cool Panel] Frosted tab registration hook was unavailable.")
 end
 panel.Parent = oscarPage
 panel.Size = UDim2.fromScale(1, 1)
