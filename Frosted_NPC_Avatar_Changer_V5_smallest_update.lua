@@ -2240,7 +2240,8 @@ do
 		Page.Position = UDim2.fromOffset(PAGE_X + 12, PAGE_Y + 4)
 		Tween(Page, 0.24, { Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4) }, Enum.EasingStyle.Quint)
 	end
-	_G.FrostedRegisterExternalTab = function(Name, LabelText, Page)
+	local FrostedSharedEnvironment = (getgenv and getgenv()) or _G
+	FrostedSharedEnvironment.FrostedRegisterExternalTab = function(Name, LabelText, Page)
 		if not Name or not LabelText or not Page or TabPages[Name] or Buttons[Name] then
 			return false
 		end
