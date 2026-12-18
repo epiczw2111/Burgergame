@@ -9184,7 +9184,7 @@ do
 	local ModeButton = MakeButton(Page, "TARGET: ALL FRIENDLY NPCS", UDim2.fromOffset(12, 210), UDim2.new(0.5, -16, 0, 32), true)
 	local RefreshTargetsButton = MakeButton(Page, "REFRESH LIST", UDim2.new(0.5, 4, 0, 210), UDim2.new(0.5, -16, 0, 32), false)
 	local TargetList = Create("ScrollingFrame", {
-		Size = UDim2.new(1, -24, 0, 146), Position = UDim2.fromOffset(12, 250),
+		Size = UDim2.new(1, -24, 0, 96), Position = UDim2.fromOffset(12, 250),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Ice,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = Page,
 	}, {
@@ -9251,16 +9251,16 @@ do
 	RefreshTargets()
 
 	-- Backup: a bundle of the script's own save files. Import only ever writes to this fixed list.
-	Section("BACKUP", 404)
+	Section("BACKUP", 354)
 	local BackupBox = Create("TextBox", {
-		Size = UDim2.new(1, -24, 0, 62), Position = UDim2.fromOffset(12, 466),
+		Size = UDim2.new(1, -24, 0, 62), Position = UDim2.fromOffset(12, 416),
 		BackgroundColor3 = Theme.Card, BorderSizePixel = 0, ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,
 		Text = "", PlaceholderText = "Exported backup appears here. Paste a backup here, then press IMPORT.",
 		PlaceholderColor3 = Theme.Muted, Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = Page,
 	}, { Corner(8), Create("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
-	local ExportButton = MakeButton(Page, "EXPORT BACKUP", UDim2.fromOffset(12, 424), UDim2.new(0.5, -16, 0, 34), true)
-	local ImportButton = MakeButton(Page, "IMPORT BACKUP", UDim2.new(0.5, 4, 0, 424), UDim2.new(0.5, -16, 0, 34), false)
+	local ExportButton = MakeButton(Page, "EXPORT BACKUP", UDim2.fromOffset(12, 374), UDim2.new(0.5, -16, 0, 34), true)
+	local ImportButton = MakeButton(Page, "IMPORT BACKUP", UDim2.new(0.5, 4, 0, 374), UDim2.new(0.5, -16, 0, 34), false)
 	local BackupFiles = {
 		SAVE_FILE,
 		"HahaNoMoreNestedFaces/NPCAvatarChanger_FacePresets.json",
@@ -9339,6 +9339,111 @@ do
 			ShowToast("Import failed (see output)", Theme.Bad)
 		end
 	end))
+	----------------------------------------------------------------
+	-- ACCESSORY BLEND: tint catalog accessories to the NPC's torso / shirt / pants colour so they
+	-- blend in. Torso uses the torso part colour. Shirt/Pants use the Shirt/Pants Color3 tint and
+	-- are skipped while it is still the default white. Only accessories added by this script
+	-- (FrostedCatalogAccessory) are touched; the game's own accessories never are. Turning a
+	-- toggle off restores the original colours.
+	----------------------------------------------------------------
+	do
+		State.AccessoryBlend = { Torso = false, Shirt = false, Pants = false }
+		local Original = setmetatable({}, { __mode = "k" }) -- instance -> { Property = original value }
+		local function Remember(Object, Property)
+			local Saved = Original[Object]
+			if not Saved then Saved = {} Original[Object] = Saved end
+			if Saved[Property] == nil then Saved[Property] = Object[Property] end
+		end
+		local function IsDefault(Color)
+			return Color.R > 0.995 and Color.G > 0.995 and Color.B > 0.995
+		end
+		local function TargetColor(NPC)
+			local Blend = State.AccessoryBlend
+			if Blend.Shirt then
+				local Shirt = NPC:FindFirstChildOfClass("Shirt")
+				if Shirt and not IsDefault(Shirt.Color3) then return Shirt.Color3 end
+			end
+			if Blend.Pants then
+				local Pants = NPC:FindFirstChildOfClass("Pants")
+				if Pants and not IsDefault(Pants.Color3) then return Pants.Color3 end
+			end
+			if Blend.Torso then
+				local Torso = NPC:FindFirstChild("UpperTorso") or NPC:FindFirstChild("Torso")
+				if Torso and Torso:IsA("BasePart") then return Torso.Color end
+			end
+			return nil
+		end
+		local function Restore(Accessory)
+			for _, Object in ipairs(Accessory:GetDescendants()) do
+				local Saved = Original[Object]
+				if Saved then
+					for Property, Value in pairs(Saved) do pcall(function() Object[Property] = Value end) end
+					Original[Object] = nil
+				end
+			end
+			Accessory:SetAttribute("FrostedBlend", nil)
+		end
+		local function Paint(Accessory, Color)
+			local Key = string.format("%d,%d,%d", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
+			if Accessory:GetAttribute("FrostedBlend") == Key then return end
+			Accessory:SetAttribute("FrostedBlend", Key)
+			for _, Object in ipairs(Accessory:GetDescendants()) do
+				pcall(function()
+					if Object:IsA("BasePart") then
+						Remember(Object, "Color")
+						Object.Color = Color
+					elseif Object:IsA("SpecialMesh") then
+						Remember(Object, "VertexColor")
+						Object.VertexColor = Vector3.new(Color.R, Color.G, Color.B)
+					elseif Object:IsA("SurfaceAppearance") then
+						Remember(Object, "Color")
+						Object.Color = Color
+					end
+				end)
+			end
+		end
+		local function Refresh()
+			for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+				if NPC:IsA("Model") and State.IsTarget(NPC) then
+					local Color = TargetColor(NPC)
+					for _, Accessory in ipairs(NPC:GetChildren()) do
+						if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedCatalogAccessory") then
+							if Color then Paint(Accessory, Color)
+							elseif Accessory:GetAttribute("FrostedBlend") then Restore(Accessory) end
+						end
+					end
+				end
+			end
+		end
+		local Clock = 0
+		Track(RunService.Heartbeat:Connect(function(Delta)
+			Clock += Delta
+			if Clock < 0.5 then return end
+			Clock = 0
+			local Blend = State.AccessoryBlend
+			if Blend.Torso or Blend.Shirt or Blend.Pants or next(Original) ~= nil then
+				local Ok, Err = pcall(Refresh) -- also runs once after all toggles go off, to restore
+				if not Ok then warn("[Frosted NPC Avatar Changer] Accessory blend failed: " .. tostring(Err)) end
+			end
+		end))
+
+		Section("ACCESSORY BLEND  (tint accessories to match the NPC)", 490)
+		local Specs = { { "Torso", "TORSO COLOR" }, { "Shirt", "SHIRT COLOR" }, { "Pants", "PANTS COLOR" } }
+		for Index, Spec in ipairs(Specs) do
+			local Button = MakeButton(Page, Spec[2] .. ": OFF", UDim2.new((Index - 1) / 3, Index == 1 and 12 or 3, 0, 510),
+				UDim2.new(1 / 3, Index == 2 and -6 or -9, 0, 32), false)
+			Track(Button.MouseButton1Click:Connect(function()
+				State.AccessoryBlend[Spec[1]] = not State.AccessoryBlend[Spec[1]]
+				Button.Text = Spec[2] .. (State.AccessoryBlend[Spec[1]] and ": ON" or ": OFF")
+				Button.TextColor3 = State.AccessoryBlend[Spec[1]] and Theme.Good or Theme.Text
+				local Ok, Err = pcall(Refresh)
+				if not Ok then warn("[Frosted NPC Avatar Changer] Accessory blend failed: " .. tostring(Err)) end
+				if State.AccessoryBlend[Spec[1]] and Spec[1] ~= "Torso" then
+					ShowToast("Shirt/pants tint only applies if they are not the default colour", Theme.Warn)
+				end
+			end))
+		end
+	end
 end
 
 -- OWNER WHITELIST + JUMPSCARE: only the listed usernames may open the Owner tab. Anyone else is
