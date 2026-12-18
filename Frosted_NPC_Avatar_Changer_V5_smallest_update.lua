@@ -2300,6 +2300,15 @@ do
 		return true
 	end
 
+	-- Create Oscar's destination inside Frosted now; the feature pack fills this page later.
+	local OscarPage = Create("Frame", {
+		Name = "OscarV6Page",
+		BackgroundTransparency = 1,
+		Visible = false,
+	})
+	FrostedSharedEnvironment.FrostedOscarPage = OscarPage
+	FrostedSharedEnvironment.FrostedOscarTabReady = FrostedSharedEnvironment.FrostedRegisterExternalTab("OscarV6", "★  OSCAR'S TOOLS", OscarPage)
+
 end
 
 -- Hero banner (mirrors the reference "info" card: eyebrow, huge number, detail
