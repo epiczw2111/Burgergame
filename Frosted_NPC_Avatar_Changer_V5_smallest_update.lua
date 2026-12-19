@@ -5061,6 +5061,59 @@ Track(InspectorHighlightToggle.MouseButton1Click:Connect(function()
 end))
 Track(InspectorScanButton.MouseButton1Click:Connect(ScanFriendlyNPCs))
 
+-- EXTRA QUICK TOOLS: random skin tone and reversible NPC nameplate control.
+local RandomSkinButton = MakeButton(
+	ToolsPage, "🎲  RANDOM SKIN TONE",
+	UDim2.fromOffset(12, 450), UDim2.new(0.5, -17, 0, 34), false
+)
+Track(RandomSkinButton.MouseButton1Click:Connect(function()
+	local Tone = SkinTones[math.random(2, #SkinTones)]
+	if Tone then ApplySkin(Tone) end
+end))
+
+local NameplateOriginals = {}
+local NameplatesHidden = false
+local NameplateButton = MakeButton(
+	ToolsPage, "NAMEPLATES: VISIBLE",
+	UDim2.new(0.5, 5, 0, 450), UDim2.new(0.5, -17, 0, 34), false
+)
+
+local function SetNameplatesHidden(Hide)
+	NameplatesHidden = Hide
+	local Changed = 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		if NPC:IsA("Model") and State.IsTarget(NPC) then
+			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+			if Humanoid then
+				if Hide then
+					if not NameplateOriginals[Humanoid] then
+						NameplateOriginals[Humanoid] = {
+							DisplayDistanceType = Humanoid.DisplayDistanceType,
+							HealthDisplayType = Humanoid.HealthDisplayType,
+						}
+					end
+					Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+					Humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+				else
+					local Original = NameplateOriginals[Humanoid]
+					if Original then
+						Humanoid.DisplayDistanceType = Original.DisplayDistanceType
+						Humanoid.HealthDisplayType = Original.HealthDisplayType
+						NameplateOriginals[Humanoid] = nil
+					end
+				end
+				Changed += 1
+			end
+		end
+	end
+	NameplateButton.Text = Hide and "NAMEPLATES: HIDDEN" or "NAMEPLATES: VISIBLE"
+	ShowToast(string.format("%s for %d NPC(s)", Hide and "Hid nameplates" or "Restored nameplates", Changed), Theme.Accent2)
+end)
+
+Track(NameplateButton.MouseButton1Click:Connect(function()
+	SetNameplatesHidden(not NameplatesHidden)
+end))
+
 local Rolling = false
 Track(RandomButton.MouseButton1Click:Connect(function()
 	if State.Busy or Rolling then
