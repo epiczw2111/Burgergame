@@ -4977,6 +4977,90 @@ Create("TextLabel", {
 	Parent = ToolsPage,
 })
 
+-- NPC INSPECTOR: lightweight diagnostics and optional visual highlighting.
+local InspectorHighlights = {}
+local InspectorEnabled = false
+local InspectorStatus = Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 42),
+	Position = UDim2.fromOffset(14, 356),
+	BackgroundTransparency = 1,
+	Text = "NPC scan has not been run yet.",
+	Font = Enum.Font.Gotham,
+	TextSize = 11,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextColor3 = Theme.SubText,
+	Parent = ToolsPage,
+})
+
+local function ClearInspectorHighlights()
+	for NPC, Highlight in pairs(InspectorHighlights) do
+		if Highlight and Highlight.Parent then Highlight:Destroy() end
+		InspectorHighlights[NPC] = nil
+	end
+end
+
+local function ScanFriendlyNPCs()
+	local Total, Valid, MissingHumanoid, MissingHead = 0, 0, 0, 0
+	for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+		if NPC:IsA("Model") and State.IsTarget(NPC) then
+			Total += 1
+			local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+			local Head = NPC:FindFirstChild("Head")
+			if Humanoid and Head then
+				Valid += 1
+			else
+				if not Humanoid then MissingHumanoid += 1 end
+				if not Head then MissingHead += 1 end
+			end
+			if InspectorEnabled and not InspectorHighlights[NPC] then
+				local Highlight = Instance.new("Highlight")
+				Highlight.Name = "FrostedNPCInspectorHighlight"
+				Highlight.Adornee = NPC
+				Highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				Highlight.FillColor = Color3.fromRGB(70, 190, 235)
+				Highlight.OutlineColor = Color3.fromRGB(220, 245, 255)
+				Highlight.FillTransparency = 0.78
+				Highlight.OutlineTransparency = 0.12
+				Highlight.Parent = NPC
+				InspectorHighlights[NPC] = Highlight
+			end
+		end
+	end
+	for NPC, Highlight in pairs(InspectorHighlights) do
+		if not NPC or not NPC.Parent or not State.IsTarget(NPC) then
+			if Highlight and Highlight.Parent then Highlight:Destroy() end
+			InspectorHighlights[NPC] = nil
+		end
+	end
+	InspectorStatus.Text = string.format(
+		"SCAN RESULTS  •  %d target(s)  •  %d ready  •  %d missing Humanoid  •  %d missing Head",
+		Total, Valid, MissingHumanoid, MissingHead
+	)
+	ShowToast(string.format("Scanned %d friendly NPC(s)", Total), Theme.Accent2)
+end
+
+local InspectorHighlightToggle = MakeButton(
+	ToolsPage, "◎  HIGHLIGHT NPCs: OFF",
+	UDim2.fromOffset(12, 408), UDim2.new(0.5, -17, 0, 34), false
+)
+local InspectorScanButton = MakeButton(
+	ToolsPage, "⌕  SCAN NPCs",
+	UDim2.new(0.5, 5, 0, 408), UDim2.new(0.5, -17, 0, 34), true
+)
+Track(InspectorHighlightToggle.MouseButton1Click:Connect(function()
+	InspectorEnabled = not InspectorEnabled
+	InspectorHighlightToggle.Text = InspectorEnabled and "◎  HIGHLIGHT NPCs: ON" or "◎  HIGHLIGHT NPCs: OFF"
+	if InspectorEnabled then
+		ScanFriendlyNPCs()
+	else
+		ClearInspectorHighlights()
+		ShowToast("NPC highlights cleared", Theme.Accent2)
+	end
+end))
+Track(InspectorScanButton.MouseButton1Click:Connect(ScanFriendlyNPCs))
+
 local Rolling = false
 Track(RandomButton.MouseButton1Click:Connect(function()
 	if State.Busy or Rolling then
