@@ -5185,6 +5185,17 @@ end))
 
 local function Unload()
 	if ClearInspectorHighlights then ClearInspectorHighlights() end
+	if NameplateOriginals then
+		for Humanoid, Original in pairs(NameplateOriginals) do
+			if Humanoid and Humanoid.Parent then
+				pcall(function()
+					Humanoid.DisplayDistanceType = Original.DisplayDistanceType
+					Humanoid.HealthDisplayType = Original.HealthDisplayType
+				end)
+			end
+			NameplateOriginals[Humanoid] = nil
+		end
+	end
 	for NPC in pairs(Locks) do
 		ClearLock(NPC)
 	end
