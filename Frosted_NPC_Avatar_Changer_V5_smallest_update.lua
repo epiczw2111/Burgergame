@@ -5189,7 +5189,7 @@ local function SetNameplatesHidden(Hide)
 	end
 	NameplateButton.Text = Hide and "NAMEPLATES: HIDDEN" or "NAMEPLATES: VISIBLE"
 	ShowToast(string.format("%s for %d NPC(s)", Hide and "Hid nameplates" or "Restored nameplates", Changed), Theme.Accent2)
-end)
+end
 
 Track(NameplateButton.MouseButton1Click:Connect(function()
 	SetNameplatesHidden(not NameplatesHidden)
