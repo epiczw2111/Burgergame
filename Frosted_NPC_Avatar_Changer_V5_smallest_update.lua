@@ -10954,23 +10954,28 @@ if not ScriptOk then
 end
 
 -- OSCAR'S V6 FEATURES MOUNT INTO FROSTED'S EXISTING GUI
+-- This runs outside the main setup scope, so use Instance.new rather than
+-- the setup-local Create() helper or Theme table.
 task.spawn(function()
 	local sharedEnv = (getgenv and getgenv()) or _G
 	local page = sharedEnv.FrostedOscarPage
-	local status = page and Create("TextLabel", {
-		Name = "OscarLoadStatus",
-		Size = UDim2.new(1, -32, 0, 110),
-		Position = UDim2.fromOffset(16, 16),
-		BackgroundTransparency = 1,
-		TextColor3 = (Theme and Theme.Text) or Color3.fromRGB(235, 235, 235),
-		TextSize = 16,
-		TextWrapped = true,
-		Text = "Loading Oscar's Tools...",
-		Font = Enum.Font.GothamMedium,
-		ZIndex = 100,
-		Parent = page,
-	})
+	local status
+	if page then
+		status = Instance.new("TextLabel")
+		status.Name = "OscarLoadStatus"
+		status.Size = UDim2.new(1, -32, 0, 110)
+		status.Position = UDim2.fromOffset(16, 16)
+		status.BackgroundTransparency = 1
+		status.TextColor3 = Color3.fromRGB(235, 235, 235)
+		status.TextSize = 16
+		status.TextWrapped = true
+		status.Text = "Loading Oscar's Tools..."
+		status.Font = Enum.Font.GothamMedium
+		status.ZIndex = 100
+		status.Parent = page
+	end
 	local ok, err = pcall(function()
+		assert(page and page.Parent, "Frosted Oscar page was not created")
 		local url = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/Oscars_Cool_Panel_V6_Feature_Pack.lua"
 		local source = game:HttpGet(url)
 		local chunk, compileError = loadstring(source)
