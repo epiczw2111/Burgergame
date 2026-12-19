@@ -5131,6 +5131,7 @@ Track(MinimizeButton.MouseButton1Click:Connect(function()
 end))
 
 local function Unload()
+	if ClearInspectorHighlights then ClearInspectorHighlights() end
 	for NPC in pairs(Locks) do
 		ClearLock(NPC)
 	end
