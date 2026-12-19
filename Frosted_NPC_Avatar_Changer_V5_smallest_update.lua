@@ -2111,6 +2111,7 @@ local Body = MakePage("Body")
 local SavedPage = MakePage("SavedPage")
 local FacesPage = MakePage("FacesPage")
 local ToolsPage = MakePage("ToolsPage")
+local DecalsPage = MakePage("DecalsPage")
 local PresetsPage = MakePage("PresetsPage")
 local FacePresetsPage = MakePage("FacePresetsPage")
 local UserPresetsPage = MakePage("UserPresetsPage")
@@ -2125,7 +2126,7 @@ local ContentHidden = false
 local TabPages = {
 	Home = Body, Presets = PresetsPage, UserPresets = UserPresetsPage, Faces = FacesPage, FacePresets = FacePresetsPage, Saved = SavedPage,
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
-	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage,
+	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage, Decals = DecalsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
 	Control = MakePage("ControlPage"),
 }
@@ -2143,7 +2144,7 @@ do
 		{ "Home", "⌂  OVERVIEW" }, { "Control", "◎  CONTROL" },
 		{ false, "AVATAR" },
 		{ "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" }, { "Faces", "◉  FACES" },
-		{ "FacePresets", "◈  FACE PRESETS" }, { "Saved", "▣  SAVED" },
+		{ "FacePresets", "◈  FACE PRESETS" }, { "Saved", "▣  SAVED" }, { "Decals", "▧  DECAL ADD" },
 		{ false, "BUILD" },
 		{ "Gear", "✣  TOOL CHANGER" }, { "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Tags", "▱  NAME TAGS" },
@@ -4976,6 +4977,76 @@ Create("TextLabel", {
 	TextColor3 = Theme.Muted,
 	Parent = ToolsPage,
 })
+
+
+-- DECAL ADD: apply a classic Decal to a chosen body part on targeted NPCs.
+do
+	SectionLabel(DecalsPage, "DECAL TEXTURE", 12)
+	Create("TextLabel", {
+		Size = UDim2.new(1, -28, 0, 34), Position = UDim2.fromOffset(14, 38),
+		BackgroundTransparency = 1, Text = "Enter a Roblox decal/texture asset ID, then choose the body part.",
+		Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.SubText, Parent = DecalsPage,
+	})
+	local DecalIdBox = Create("TextBox", {
+		Size = UDim2.new(1, -28, 0, 38), Position = UDim2.fromOffset(14, 78),
+		BackgroundColor3 = Theme.Card, Text = "", PlaceholderText = "Decal ID (numbers only)",
+		ClearTextOnFocus = false, Font = Enum.Font.Code, TextSize = 13,
+		TextColor3 = Theme.Text, PlaceholderColor3 = Theme.Muted, Parent = DecalsPage,
+	}, { Corner(9), Create("UIStroke", { Color = Theme.Accent1, Transparency = 0.75 }) })
+	local PartChoices = {
+		"ALL PARTS", "Head", "Torso", "UpperTorso", "LowerTorso",
+		"Left Arm", "Right Arm", "Left Leg", "Right Leg",
+		"LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+		"LeftHand", "RightHand", "LeftUpperLeg", "RightUpperLeg",
+		"LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
+	}
+	local PartIndex = 1
+	local PartButton = MakeButton(DecalsPage, "BODY PART: " .. PartChoices[PartIndex],
+		UDim2.fromOffset(14, 126), UDim2.new(1, -28, 0, 36), false)
+	Track(PartButton.MouseButton1Click:Connect(function()
+		PartIndex = PartIndex % #PartChoices + 1
+		PartButton.Text = "BODY PART: " .. PartChoices[PartIndex]
+	end))
+	local ApplyDecalButton = MakeButton(DecalsPage, "＋  APPLY DECAL",
+		UDim2.fromOffset(14, 172), UDim2.new(1, -28, 0, 40), true)
+	local DecalStatus = Create("TextLabel", {
+		Size = UDim2.new(1, -28, 0, 64), Position = UDim2.fromOffset(14, 220),
+		BackgroundTransparency = 1, Text = "Decals are applied locally to the NPCs selected by the current target mode.",
+		Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Theme.SubText, Parent = DecalsPage,
+	})
+	Track(ApplyDecalButton.MouseButton1Click:Connect(function()
+		local Id = DecalIdBox.Text:match("%d+")
+		if not Id or Id == "" then
+			DecalStatus.Text = "Enter a valid numeric decal/texture ID first."
+			return
+		end
+		local Choice = PartChoices[PartIndex]
+		local Applied, Skipped = 0, 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and State.IsTarget(NPC) then
+				for _, Part in ipairs(NPC:GetDescendants()) do
+					if Part:IsA("BasePart") and (Choice == "ALL PARTS" or Part.Name == Choice) then
+						local Ok = pcall(function()
+							local Existing = Part:FindFirstChild("FrostedAddedDecal")
+							if Existing then Existing:Destroy() end
+							local Decal = Instance.new("Decal")
+							Decal.Name = "FrostedAddedDecal"
+							Decal.Texture = "rbxassetid://" .. Id
+							Decal.Face = Enum.NormalId.Front
+							Decal.Parent = Part
+						end)
+						if Ok then Applied += 1 else Skipped += 1 end
+					end
+				end
+			end
+		end
+		DecalStatus.Text = string.format("Applied decal %s to %d part(s). %d part(s) could not be updated. Decals are client-side.", Id, Applied, Skipped)
+		ShowToast(string.format("Decal added to %d part(s)", Applied), Applied > 0 and Theme.Accent2 or Theme.Bad)
+	end))
+end
 
 -- NPC INSPECTOR: lightweight diagnostics and optional visual highlighting.
 local InspectorHighlights = {}
@@ -11062,18 +11133,23 @@ do
 	RollRare()
 end
 
-SetStartupProgress(92, "Finalizing features and startup settings...")
+SetStartupProgress(88, "Finalizing interface and startup settings...")
 
 if Config.ApplyOnStart and Config.StartUserId then
-	task.spawn(function()
-		local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, Config.StartUserId)
-		if Ok and Name then
-			UsernameBox.Text = Name
-			RunApply(Name, Config.StartUserId, Name)
+	SetStartupProgress(93, "Applying configured startup avatar...")
+	local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, Config.StartUserId)
+	if Ok and Name then
+		UsernameBox.Text = Name
+		local ApplyOk, ApplyErr = pcall(RunApply, Name, Config.StartUserId, Name)
+		if not ApplyOk then
+			warn("[Frosted NPC Avatar Changer] Startup avatar apply failed: " .. tostring(ApplyErr))
 		end
-	end)
+	else
+		warn("[Frosted NPC Avatar Changer] Could not resolve configured startup UserId: " .. tostring(Name))
+	end
 end
 
+SetStartupProgress(97, "Applying saved settings and completing startup checks...")
 if State.ApplySavedTheme then
 	local Ok, Err = pcall(State.ApplySavedTheme)
 	if not Ok then warn("[Frosted NPC Avatar Changer] Saved theme not applied: " .. tostring(Err)) end
@@ -11084,7 +11160,7 @@ end, function(Err)
 end) -- end of main xpcall
 
 if ScriptOk then
-	SetStartupProgress(100, "All startup checks passed • interface ready")
+	SetStartupProgress(100, "Startup setup and configured fixes completed • interface ready")
 	task.wait(0.25)
 	CloseStartupLoader(false)
 else
