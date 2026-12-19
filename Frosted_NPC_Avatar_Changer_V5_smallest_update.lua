@@ -3161,7 +3161,7 @@ function SetBusy(Busy)
 	end
 end
 
-function RunApply(Query, KnownUserId, KnownName)
+function RunApply(Query, KnownUserId, KnownName, WaitForCompletion)
 	if State.Busy then
 		return
 	end
@@ -3227,6 +3227,16 @@ function RunApply(Query, KnownUserId, KnownName)
 			ShowToast("\u{2716}  Apply failed (see output)", Theme.Bad)
 		end
 	end)
+
+	if WaitForCompletion then
+		local Started = os.clock()
+		while State.Busy and os.clock() - Started < 120 do
+			task.wait(0.05)
+		end
+		if State.Busy then
+			warn("[Frosted NPC Avatar Changer] Startup avatar apply exceeded the 120-second wait limit.")
+		end
+	end
 end
 
 Track(ApplyButton.MouseButton1Click:Connect(function()
@@ -11140,7 +11150,7 @@ if Config.ApplyOnStart and Config.StartUserId then
 	local Ok, Name = pcall(Players.GetNameFromUserIdAsync, Players, Config.StartUserId)
 	if Ok and Name then
 		UsernameBox.Text = Name
-		local ApplyOk, ApplyErr = pcall(RunApply, Name, Config.StartUserId, Name)
+		local ApplyOk, ApplyErr = pcall(RunApply, Name, Config.StartUserId, Name, true)
 		if not ApplyOk then
 			warn("[Frosted NPC Avatar Changer] Startup avatar apply failed: " .. tostring(ApplyErr))
 		end
