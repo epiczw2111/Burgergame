@@ -5195,6 +5195,137 @@ Track(NameplateButton.MouseButton1Click:Connect(function()
 	SetNameplatesHidden(not NameplatesHidden)
 end))
 
+-- EXPERIMENTAL MODE: isolated preview panel with optional local OST.
+local ExperimentalOST
+local ExperimentalSoundFile = "Frosted_Experimental_OST.mp3"
+local ExperimentalPanel = Create("Frame", {
+	Name = "ExperimentalModePanel",
+	Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8),
+	Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4),
+	BackgroundColor3 = Theme.Background,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 30,
+	Parent = Main,
+}, {
+	Corner(14),
+	Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5, Transparency = 0.25 }),
+})
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 34),
+	Position = UDim2.fromOffset(14, 18),
+	BackgroundTransparency = 1,
+	Text = "FROSTED  •  EXPERIMENTAL MODE",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 19,
+	TextColor3 = Theme.Ice,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 31,
+	Parent = ExperimentalPanel,
+})
+Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 52),
+	Position = UDim2.fromOffset(14, 58),
+	BackgroundTransparency = 1,
+	Text = "You are using an experimental Frosted build area. Features here may change, behave unexpectedly, or be removed. Your existing avatar settings remain separate.",
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextWrapped = true,
+	TextColor3 = Theme.SubText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	ZIndex = 31,
+	Parent = ExperimentalPanel,
+})
+local ExperimentalStatus = Create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 42),
+	Position = UDim2.fromOffset(14, 122),
+	BackgroundColor3 = Theme.Card,
+	Text = "EXPERIMENTAL MODE READY",
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+	TextWrapped = true,
+	TextColor3 = Theme.Good,
+	ZIndex = 31,
+	Parent = ExperimentalPanel,
+}, { Corner(9) })
+
+local ExperimentalExit = Create("TextButton", {
+	Size = UDim2.new(1, -28, 0, 40),
+	Position = UDim2.new(0, 14, 1, -54),
+	BackgroundColor3 = Theme.Card,
+	BorderSizePixel = 0,
+	Text = "←  EXIT EXPERIMENTAL MODE",
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+	TextColor3 = Theme.Text,
+	AutoButtonColor = true,
+	ZIndex = 31,
+	Parent = ExperimentalPanel,
+}, { Corner(9), Create("UIStroke", { Color = Theme.Accent1, Transparency = 0.55 }) })
+
+local ExperimentalButton = MakeButton(
+	ToolsPage, "✧  EXPERIMENTAL MODE  •  NEW",
+	UDim2.fromOffset(12, 492), UDim2.new(1, -24, 0, 40), true
+)
+ExperimentalButton.TextSize = 11
+
+local function StopExperimentalOST()
+	if ExperimentalOST then
+		pcall(function() ExperimentalOST:Stop() end)
+		pcall(function() ExperimentalOST:Destroy() end)
+		ExperimentalOST = nil
+	end
+end
+
+local function StartExperimentalOST()
+	local IsFile = type(isfile) == "function" and isfile(ExperimentalSoundFile)
+	if not IsFile then
+		ExperimentalStatus.Text = "Mode loaded. Put " .. ExperimentalSoundFile .. " in your executor workspace to enable the OST."
+		ExperimentalStatus.TextColor3 = Theme.Warn
+		return
+	end
+	local AssetLoader = getcustomasset or getsynasset
+	if type(AssetLoader) ~= "function" then
+		ExperimentalStatus.Text = "Mode loaded. This executor does not expose custom local audio assets."
+		ExperimentalStatus.TextColor3 = Theme.Warn
+		return
+	end
+	local Ok, AssetId = pcall(AssetLoader, ExperimentalSoundFile)
+	if not Ok or type(AssetId) ~= "string" then
+		ExperimentalStatus.Text = "Mode loaded, but the local OST could not be loaded by this executor."
+		ExperimentalStatus.TextColor3 = Theme.Warn
+		return
+	end
+	StopExperimentalOST()
+	local Sound = Instance.new("Sound")
+	Sound.Name = "FrostedExperimentalOST"
+	Sound.SoundId = AssetId
+	Sound.Volume = 0.55
+	Sound.Looped = true
+	Sound.Parent = game:GetService("SoundService")
+	ExperimentalOST = Sound
+	local Played, PlayError = pcall(function() Sound:Play() end)
+	if Played then
+		ExperimentalStatus.Text = "EXPERIMENTAL MODE ACTIVE  •  OST PLAYING"
+		ExperimentalStatus.TextColor3 = Theme.Good
+	else
+		ExperimentalStatus.Text = "Mode loaded, but OST playback failed: " .. tostring(PlayError):sub(1, 90)
+		ExperimentalStatus.TextColor3 = Theme.Warn
+		StopExperimentalOST()
+	end
+end
+
+Track(ExperimentalButton.MouseButton1Click:Connect(function()
+	ExperimentalPanel.Visible = true
+	StartExperimentalOST()
+end))
+Track(ExperimentalExit.MouseButton1Click:Connect(function()
+	ExperimentalPanel.Visible = false
+	StopExperimentalOST()
+end))
+
 local Rolling = false
 Track(RandomButton.MouseButton1Click:Connect(function()
 	if State.Busy or Rolling then
