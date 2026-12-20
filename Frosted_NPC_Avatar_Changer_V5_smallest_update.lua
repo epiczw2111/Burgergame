@@ -1725,6 +1725,10 @@ LoadSavedFromDisk()
 --------------------------------------------------------------------
 -- GUI HELPERS
 --------------------------------------------------------------------
+local AppearanceAnimationsEnabled = true
+local AppearanceSoundsEnabled = true
+local AppearanceToastDuration = 2.6
+
 local Theme = {
 	Background = Color3.fromRGB(12, 13, 20),
 	Card = Color3.fromRGB(19, 20, 31),
@@ -1774,6 +1778,7 @@ local function Create(Class, Props, Children)
 end
 
 local function Tween(Object, Time, Goal, Style, Direction)
+	if not AppearanceAnimationsEnabled then Time = 0 end
 	local T = TweenService:Create(
 		Object,
 		TweenInfo.new(Time, Style or Enum.EasingStyle.Quad, Direction or Enum.EasingDirection.Out),
@@ -2119,6 +2124,7 @@ local HandlesPage = MakePage("HandlesPage")
 local ClothingPage = MakePage("ClothingPage")
 local ChangelogPage = MakePage("ChangelogPage")
 local FeedbackPage = MakePage("FeedbackPage")
+local AppearancePage = MakePage("AppearancePage")
 Body.Visible = true
 
 local CurrentTab = "Home"
@@ -2128,7 +2134,7 @@ local TabPages = {
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage, Decals = DecalsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
-	Control = MakePage("ControlPage"),
+	Control = MakePage("ControlPage"), Appearance = AppearancePage,
 }
 local SwitchTab
 
@@ -2149,7 +2155,7 @@ do
 		{ "Gear", "✣  TOOL CHANGER" }, { "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Tags", "▱  NAME TAGS" },
 		{ false, "SYSTEM" },
-		{ "Settings", "⚙  SETTINGS" }, { "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Feedback", "✉  FEEDBACK" },
+		{ "Settings", "⚙  SETTINGS" }, { "Appearance", "✦  APPEARANCE" }, { "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Feedback", "✉  FEEDBACK" },
 		{ "Changelog", "≡  CHANGELOG" }, { "Owner", "◆  OWNER" },
 	}
 	local Buttons = {}
@@ -2849,6 +2855,16 @@ local function MakeButton(Parent, Text, Position, Size, Primary)
 
 	Button.ClipsDescendants = true
 	Button.MouseButton1Click:Connect(function()
+		if AppearanceSoundsEnabled then
+			pcall(function()
+				local ClickSound = Instance.new("Sound")
+				ClickSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+				ClickSound.Volume = 0.18
+				ClickSound.Parent = game:GetService("SoundService")
+				ClickSound:Play()
+				game:GetService("Debris"):AddItem(ClickSound, 2)
+			end)
+		end
 		local Ripple = Create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -3047,7 +3063,7 @@ local function ShowToast(Text, Color, Duration)
 	if not Message:find("%S") then return end -- never show a blank toast
 	ToastId += 1
 	local MyId = ToastId
-	local Hold = math.clamp(tonumber(Duration) or 2.6, 0.5, 30)
+	local Hold = math.clamp(tonumber(Duration) or AppearanceToastDuration, 0.5, 30)
 	-- Cancel the previous slide first so its half-finished position can be read.
 	if ToastTween then ToastTween:Cancel() end
 	local AlreadyShown = Toast.Position.Y.Offset <= -78 + 8
@@ -5367,6 +5383,227 @@ Track(ExperimentalExit.MouseButton1Click:Connect(function()
 	ExperimentalPanel.Visible = false
 	StopExperimentalOST()
 end))
+
+
+-- LIGHTWEIGHT V6 APPEARANCE LAB
+do
+	local function AddHeader(Text, Y)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, Y),
+			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.GothamBlack,
+			TextSize = 18, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = AppearancePage,
+		})
+	end
+	local function AddDescription(Text, Y)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, Y),
+			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.Gotham,
+			TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = AppearancePage,
+		})
+	end
+	AddHeader("V6  •  APPEARANCE LAB", 10)
+	AddDescription("A lighter first pass: quick controls for the interface. Some options are session-only and may depend on executor support.", 40)
+
+	local function AddControl(Text, X, Y, Callback)
+		local Button = MakeButton(AppearancePage, Text, UDim2.fromOffset(X, Y), UDim2.new(0.5, -18, 0, 38), false)
+		Button.TextSize = 10
+		Track(Button.MouseButton1Click:Connect(function()
+			local Ok, Err = pcall(Callback, Button)
+			if not Ok then ShowToast("Appearance setting failed: " .. tostring(Err):sub(1, 70), Theme.Bad) end
+		end))
+		return Button
+	end
+
+	local ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
+	local CompactSidebar = false
+	local BlurEffect
+	local SavedProfile
+	local ThemeSets = {
+		{ "Christmas", Color3.fromRGB(12,13,20), Color3.fromRGB(19,20,31), Color3.fromRGB(232,62,72), Color3.fromRGB(168,24,48), Color3.fromRGB(205,232,255) },
+		{ "Midnight", Color3.fromRGB(10,16,28), Color3.fromRGB(19,30,48), Color3.fromRGB(65,150,235), Color3.fromRGB(35,95,170), Color3.fromRGB(190,225,255) },
+		{ "Emerald", Color3.fromRGB(10,20,18), Color3.fromRGB(19,36,30), Color3.fromRGB(55,190,125), Color3.fromRGB(25,125,80), Color3.fromRGB(190,255,220) },
+	}
+	local Accents = {
+		{ Color3.fromRGB(232,62,72), Color3.fromRGB(168,24,48) },
+		{ Color3.fromRGB(75,155,255), Color3.fromRGB(35,95,190) },
+		{ Color3.fromRGB(80,210,145), Color3.fromRGB(25,135,90) },
+		{ Color3.fromRGB(190,125,255), Color3.fromRGB(115,65,190) },
+	}
+	local function RefreshTheme()
+		Main.BackgroundColor3 = Theme.Background
+		Sidebar.BackgroundColor3 = Theme.Card
+		for _, Obj in ipairs(Main:GetDescendants()) do
+			if Obj:IsA("Frame") or Obj:IsA("ScrollingFrame") then
+				if Obj.BackgroundColor3 == Color3.fromRGB(12,13,20) then Obj.BackgroundColor3 = Theme.Background end
+				if Obj.BackgroundColor3 == Color3.fromRGB(19,20,31) then Obj.BackgroundColor3 = Theme.Card end
+			end
+			if Obj:IsA("UIStroke") and (Obj.Color == Color3.fromRGB(232,62,72) or Obj.Color == Color3.fromRGB(205,232,255)) then
+				Obj.Color = Theme.Accent1
+			end
+		end
+		ShowToast("Theme applied: " .. ThemeSets[ThemeIndex][1], Theme.Accent1)
+	end
+	local function SetAccent(Index)
+		AccentIndex = Index
+		Theme.Accent1, Theme.Accent2 = Accents[Index][1], Accents[Index][2]
+		RefreshTheme()
+	end
+	local function ApplyCornerRadius(Radius)
+		for _, Obj in ipairs(Main:GetDescendants()) do
+			if Obj:IsA("UICorner") then Obj.CornerRadius = UDim.new(0, Radius) end
+		end
+	end
+
+	AddControl("01  UI THEME: CHRISTMAS", 12, 92, function(Button)
+		ThemeIndex = ThemeIndex % #ThemeSets + 1
+		local T = ThemeSets[ThemeIndex]
+		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
+		Button.Text = "01  UI THEME: " .. string.upper(T[1])
+		RefreshTheme()
+	end)
+	AddControl("02  ACCENT COLOR: RED", 202, 92, function(Button)
+		AccentIndex = AccentIndex % #Accents + 1
+		SetAccent(AccentIndex)
+		Button.Text = "02  ACCENT COLOR: " .. ({ "RED", "BLUE", "GREEN", "VIOLET" })[AccentIndex]
+	end)
+	AddControl("03  ANIMATED BACKGROUND: ON", 12, 138, function(Button)
+		local Snow = Main:FindFirstChild("Snow")
+		if not Snow then ShowToast("Background effect is unavailable", Theme.Warn) return end
+		Snow.Visible = not Snow.Visible
+		Button.Text = "03  ANIMATED BACKGROUND: " .. (Snow.Visible and "ON" or "OFF")
+	end)
+	AddControl("04  CURSOR: VISIBLE", 202, 138, function(Button)
+		local UIS = game:GetService("UserInputService")
+		UIS.MouseIconEnabled = not UIS.MouseIconEnabled
+		Button.Text = "04  CURSOR: " .. (UIS.MouseIconEnabled and "VISIBLE" or "HIDDEN")
+	end)
+	AddControl("05  BUTTON ANIMATIONS: ON", 12, 184, function(Button)
+		AppearanceAnimationsEnabled = not AppearanceAnimationsEnabled
+		Button.Text = "05  BUTTON ANIMATIONS: " .. (AppearanceAnimationsEnabled and "ON" or "OFF")
+	end)
+	AddControl("06  GUI BLUR: OFF", 202, 184, function(Button)
+		local Lighting = game:GetService("Lighting")
+		if BlurEffect and BlurEffect.Parent then
+			BlurEffect:Destroy()
+			BlurEffect = nil
+			Button.Text = "06  GUI BLUR: OFF"
+		else
+			BlurEffect = Instance.new("BlurEffect")
+			BlurEffect.Name = "FrostedAppearanceBlur"
+			BlurEffect.Size = 8
+			BlurEffect.Parent = Lighting
+			Button.Text = "06  GUI BLUR: ON"
+		end
+	end)
+	AddControl("07  UI SCALE: 100%", 12, 230, function(Button)
+		ScaleIndex = ScaleIndex % 4 + 1
+		local Values = { 0.85, 1, 1.1, 1.2 }
+		local Scale = Main:FindFirstChild("AppearanceScale") or Instance.new("UIScale")
+		Scale.Name = "AppearanceScale"
+		Scale.Parent = Main
+		Scale.Scale = Values[ScaleIndex]
+		Button.Text = "07  UI SCALE: " .. math.floor(Values[ScaleIndex] * 100) .. "%"
+	end)
+	AddControl("08  CORNERS: MEDIUM", 202, 230, function(Button)
+		CornerIndex = CornerIndex % 3 + 1
+		local Radii = { 5, 10, 16 }
+		ApplyCornerRadius(Radii[CornerIndex])
+		Button.Text = "08  CORNERS: " .. ({ "SMALL", "MEDIUM", "LARGE" })[CornerIndex]
+	end)
+	AddControl("09  NOTIFICATIONS: 2.6S", 12, 276, function(Button)
+		ToastIndex = ToastIndex % 4 + 1
+		local Durations = { 1.5, 2.6, 4, 6 }
+		AppearanceToastDuration = Durations[ToastIndex]
+		Button.Text = "09  NOTIFICATIONS: " .. tostring(Durations[ToastIndex]) .. "S"
+	end)
+	AddControl("10  UI SOUNDS: ON", 202, 276, function(Button)
+		AppearanceSoundsEnabled = not AppearanceSoundsEnabled
+		Button.Text = "10  UI SOUNDS: " .. (AppearanceSoundsEnabled and "ON" or "OFF")
+	end)
+	AddControl("11  SIDEBAR: NORMAL", 12, 322, function(Button)
+		CompactSidebar = not CompactSidebar
+		local Width = CompactSidebar and 82 or 158
+		Sidebar.Size = UDim2.new(0, Width, 1, -TITLE_H - 12)
+		for _, Page in pairs(TabPages) do
+			Page.Position = UDim2.fromOffset(Width + 18, PAGE_Y + 4)
+			Page.Size = UDim2.new(1, -Width - 26, 1, -PAGE_Y - 8)
+		end
+		Button.Text = "11  SIDEBAR: " .. (CompactSidebar and "COMPACT" or "NORMAL")
+	end)
+	AddControl("12  PROFILE: SAVE", 202, 322, function(Button)
+		local Http = game:GetService("HttpService")
+		local Profile = {
+			ThemeIndex = ThemeIndex, AccentIndex = AccentIndex, ScaleIndex = ScaleIndex,
+			CornerIndex = CornerIndex, ToastIndex = ToastIndex,
+			Animations = AppearanceAnimationsEnabled, Sounds = AppearanceSoundsEnabled,
+			Snow = (Main:FindFirstChild("Snow") and Main.Snow.Visible) == true,
+		}
+		local Encoded = Http:JSONEncode(Profile)
+		if type(writefile) == "function" then
+			local Ok = pcall(writefile, "Frosted_V6_Appearance.json", Encoded)
+			if Ok then Button.Text = "12  PROFILE: SAVED" ShowToast("Appearance profile saved", Theme.Good)
+			else ShowToast("Could not save profile in this executor", Theme.Warn) end
+		else
+			SavedProfile = Profile
+			Button.Text = "12  PROFILE: SAVED (SESSION)"
+			ShowToast("Profile saved for this session only", Theme.Warn)
+		end
+	end)
+	local ApplyProfile = MakeButton(AppearancePage, "APPLY SAVED PROFILE", UDim2.fromOffset(12, 368), UDim2.new(1, -24, 0, 34), true)
+	ApplyProfile.TextSize = 10
+	Track(ApplyProfile.MouseButton1Click:Connect(function()
+		local Profile = SavedProfile
+		if type(readfile) == "function" and type(isfile) == "function" then
+			pcall(function()
+				if isfile("Frosted_V6_Appearance.json") then
+					Profile = game:GetService("HttpService"):JSONDecode(readfile("Frosted_V6_Appearance.json"))
+				end
+			end)
+		end
+		if type(Profile) ~= "table" then ShowToast("No saved appearance profile found", Theme.Warn) return end
+		ThemeIndex = math.clamp(tonumber(Profile.ThemeIndex) or 1, 1, #ThemeSets)
+		local T = ThemeSets[ThemeIndex]
+		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
+		AccentIndex = math.clamp(tonumber(Profile.AccentIndex) or 1, 1, #Accents)
+		Theme.Accent1, Theme.Accent2 = Accents[AccentIndex][1], Accents[AccentIndex][2]
+		ScaleIndex = math.clamp(tonumber(Profile.ScaleIndex) or 2, 1, 4)
+		local Scale = Main:FindFirstChild("AppearanceScale") or Instance.new("UIScale")
+		Scale.Name = "AppearanceScale" Scale.Parent = Main
+		Scale.Scale = ({ 0.85, 1, 1.1, 1.2 })[ScaleIndex]
+		CornerIndex = math.clamp(tonumber(Profile.CornerIndex) or 2, 1, 3)
+		ApplyCornerRadius(({ 5, 10, 16 })[CornerIndex])
+		ToastIndex = math.clamp(tonumber(Profile.ToastIndex) or 2, 1, 4)
+		AppearanceToastDuration = ({ 1.5, 2.6, 4, 6 })[ToastIndex]
+		AppearanceAnimationsEnabled = Profile.Animations ~= false
+		AppearanceSoundsEnabled = Profile.Sounds ~= false
+		local Snow = Main:FindFirstChild("Snow")
+		if Snow then Snow.Visible = Profile.Snow ~= false end
+		RefreshTheme()
+		ShowToast("V6 appearance profile applied", Theme.Good)
+	end))
+	local Reset = MakeButton(AppearancePage, "RESET APPEARANCE DEFAULTS", UDim2.fromOffset(12, 410), UDim2.new(1, -24, 0, 34), false)
+	Reset.TextSize = 10
+	Track(Reset.MouseButton1Click:Connect(function()
+		ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
+		local T = ThemeSets[1]
+		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
+		AppearanceAnimationsEnabled, AppearanceSoundsEnabled, AppearanceToastDuration = true, true, 2.6
+		local Scale = Main:FindFirstChild("AppearanceScale")
+		if Scale then Scale.Scale = 1 end
+		ApplyCornerRadius(10)
+		local Snow = Main:FindFirstChild("Snow")
+		if Snow then Snow.Visible = true end
+		if BlurEffect then BlurEffect:Destroy() BlurEffect = nil end
+		RefreshTheme()
+		ShowToast("Appearance defaults restored", Theme.Good)
+	end))
+	Track(AppearancePage.AncestryChanged:Connect(function(_, Parent)
+		if not Parent and BlurEffect then BlurEffect:Destroy() BlurEffect = nil end
+	end))
+end
 
 local Rolling = false
 Track(RandomButton.MouseButton1Click:Connect(function()
