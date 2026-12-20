@@ -2133,7 +2133,7 @@ local TabPages = {
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage, Decals = DecalsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
-	Control = MakePage("ControlPage"), Appearance = MakePage("AppearancePage"),
+	Control = MakePage("ControlPage"),
 }
 local SwitchTab
 
@@ -2154,7 +2154,7 @@ do
 		{ "Gear", "✣  TOOL CHANGER" }, { "Handles", "⬡  HANDLES" }, { "Clothing", "♧  CLOTHING" }, { "Size", "↕  SIZE" },
 		{ "Effects", "✧  EFFECTS" }, { "Accessories", "♢  ACCESSORIES" }, { "Tags", "▱  NAME TAGS" },
 		{ false, "SYSTEM" },
-		{ "Settings", "⚙  SETTINGS" }, { "Appearance", "✦  APPEARANCE" }, { "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Feedback", "✉  FEEDBACK" },
+		{ "Settings", "⚙  SETTINGS" }, { "AnimationScanner", "◉  ANIMATION SCANNER" }, { "Feedback", "✉  FEEDBACK" },
 		{ "Changelog", "≡  CHANGELOG" }, { "Owner", "◆  OWNER" },
 	}
 	local Buttons = {}
@@ -5386,12 +5386,26 @@ end))
 
 -- LIGHTWEIGHT V6 APPEARANCE LAB
 do
-	local AppearancePage = TabPages.Appearance
+	local AppearancePage = Create("ScrollingFrame", {
+		Name = "V6AppearancePanel",
+		Size = UDim2.new(1, -24, 1, -230),
+		Position = UDim2.fromOffset(12, 166),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(0, 0, 0, 468),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Visible = true,
+		ZIndex = 31,
+		Parent = ExperimentalPanel,
+	})
 	local function AddHeader(Text, Y)
 		Create("TextLabel", {
 			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, Y),
 			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.GothamBlack,
 			TextSize = 18, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 32,
 			Parent = AppearancePage,
 		})
 	end
@@ -5401,6 +5415,7 @@ do
 			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.Gotham,
 			TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
 			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 32,
 			Parent = AppearancePage,
 		})
 	end
@@ -5410,6 +5425,7 @@ do
 	local function AddControl(Text, X, Y, Callback)
 		local Button = MakeButton(AppearancePage, Text, UDim2.fromOffset(X, Y), UDim2.new(0.5, -18, 0, 38), false)
 		Button.TextSize = 10
+		Button.ZIndex = 32
 		Track(Button.MouseButton1Click:Connect(function()
 			local Ok, Err = pcall(Callback, Button)
 			if not Ok then ShowToast("Appearance setting failed: " .. tostring(Err):sub(1, 70), Theme.Bad) end
@@ -5554,6 +5570,7 @@ do
 	end)
 	local ApplyProfile = MakeButton(AppearancePage, "APPLY SAVED PROFILE", UDim2.fromOffset(12, 368), UDim2.new(1, -24, 0, 34), true)
 	ApplyProfile.TextSize = 10
+	ApplyProfile.ZIndex = 32
 	Track(ApplyProfile.MouseButton1Click:Connect(function()
 		local Profile = SavedProfile
 		if type(readfile) == "function" and type(isfile) == "function" then
@@ -5586,6 +5603,7 @@ do
 	end))
 	local Reset = MakeButton(AppearancePage, "RESET APPEARANCE DEFAULTS", UDim2.fromOffset(12, 410), UDim2.new(1, -24, 0, 34), false)
 	Reset.TextSize = 10
+	Reset.ZIndex = 32
 	Track(Reset.MouseButton1Click:Connect(function()
 		ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
 		local T = ThemeSets[1]
