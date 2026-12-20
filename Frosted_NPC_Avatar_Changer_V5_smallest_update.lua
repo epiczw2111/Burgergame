@@ -5195,9 +5195,10 @@ Track(NameplateButton.MouseButton1Click:Connect(function()
 	SetNameplatesHidden(not NameplatesHidden)
 end))
 
--- EXPERIMENTAL MODE: isolated preview panel with optional local OST.
+-- EXPERIMENTAL MODE: isolated preview panel with automatically cached local OST.
 local ExperimentalOST
-local ExperimentalSoundFile = "Frosted_Experimental_OST.mp3"
+local ExperimentalSoundFile = "The_Fire_Is_Gone_(Christmas).ogg.ogx"
+local ExperimentalSoundURL = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/The_Fire_Is_Gone_(Christmas).ogg.ogx"
 local ExperimentalPanel = Create("Frame", {
 	Name = "ExperimentalModePanel",
 	Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8),
@@ -5279,26 +5280,69 @@ local function StopExperimentalOST()
 	end
 end
 
+local function SetExperimentalStatus(Message, Color)
+	ExperimentalStatus.Text = Message
+	ExperimentalStatus.TextColor3 = Color
+end
+
+local function DownloadExperimentalOST()
+	if type(isfile) == "function" and isfile(ExperimentalSoundFile) then
+		return true
+	end
+	if type(writefile) ~= "function" then
+		return false, "This executor cannot save downloaded audio files."
+	end
+
+	local Body
+	local Request = request or http_request or (syn and syn.request)
+	if type(Request) == "function" then
+		local Ok, Response = pcall(Request, {
+			Url = ExperimentalSoundURL,
+			URL = ExperimentalSoundURL,
+			Method = "GET",
+		})
+		if Ok and type(Response) == "table" and Response.Success ~= false
+			and (Response.StatusCode == nil or (Response.StatusCode >= 200 and Response.StatusCode < 300)) then
+			Body = Response.Body
+		end
+	end
+	if type(Body) ~= "string" or #Body < 1000 then
+		local Ok, Response = pcall(function() return game:HttpGet(ExperimentalSoundURL) end)
+		if Ok and type(Response) == "string" and #Response > 1000 then
+			Body = Response
+		end
+	end
+	if type(Body) ~= "string" or #Body < 1000 then
+		return false, "Could not download the OST. Check executor HTTP access."
+	end
+
+	local Saved, SaveError = pcall(writefile, ExperimentalSoundFile, Body)
+	if not Saved then
+		return false, "OST download completed, but saving failed: " .. tostring(SaveError):sub(1, 70)
+	end
+	return true
+end
+
 local function StartExperimentalOST()
-	local IsFile = type(isfile) == "function" and isfile(ExperimentalSoundFile)
-	if not IsFile then
-		ExperimentalStatus.Text = "Mode loaded. Put " .. ExperimentalSoundFile .. " in your executor workspace to enable the OST."
-		ExperimentalStatus.TextColor3 = Theme.Warn
+	StopExperimentalOST()
+	SetExperimentalStatus("DOWNLOADING EXPERIMENTAL OST...", Theme.Warn)
+	local Downloaded, DownloadError = DownloadExperimentalOST()
+	if not Downloaded then
+		SetExperimentalStatus("Mode loaded. " .. tostring(DownloadError), Theme.Warn)
 		return
 	end
+
 	local AssetLoader = getcustomasset or getsynasset
 	if type(AssetLoader) ~= "function" then
-		ExperimentalStatus.Text = "Mode loaded. This executor does not expose custom local audio assets."
-		ExperimentalStatus.TextColor3 = Theme.Warn
+		SetExperimentalStatus("OST cached, but this executor cannot load local audio assets.", Theme.Warn)
 		return
 	end
 	local Ok, AssetId = pcall(AssetLoader, ExperimentalSoundFile)
 	if not Ok or type(AssetId) ~= "string" then
-		ExperimentalStatus.Text = "Mode loaded, but the local OST could not be loaded by this executor."
-		ExperimentalStatus.TextColor3 = Theme.Warn
+		SetExperimentalStatus("OST downloaded, but the executor could not load the Ogg audio asset.", Theme.Warn)
 		return
 	end
-	StopExperimentalOST()
+
 	local Sound = Instance.new("Sound")
 	Sound.Name = "FrostedExperimentalOST"
 	Sound.SoundId = AssetId
@@ -5308,11 +5352,9 @@ local function StartExperimentalOST()
 	ExperimentalOST = Sound
 	local Played, PlayError = pcall(function() Sound:Play() end)
 	if Played then
-		ExperimentalStatus.Text = "EXPERIMENTAL MODE ACTIVE  •  OST PLAYING"
-		ExperimentalStatus.TextColor3 = Theme.Good
+		SetExperimentalStatus("EXPERIMENTAL MODE ACTIVE  •  OST PLAYING", Theme.Good)
 	else
-		ExperimentalStatus.Text = "Mode loaded, but OST playback failed: " .. tostring(PlayError):sub(1, 90)
-		ExperimentalStatus.TextColor3 = Theme.Warn
+		SetExperimentalStatus("Mode loaded, but OST playback failed: " .. tostring(PlayError):sub(1, 90), Theme.Warn)
 		StopExperimentalOST()
 	end
 end
