@@ -1725,11 +1725,10 @@ LoadSavedFromDisk()
 --------------------------------------------------------------------
 -- GUI HELPERS
 --------------------------------------------------------------------
-local AppearanceAnimationsEnabled = true
-local AppearanceSoundsEnabled = true
-local AppearanceToastDuration = 2.6
-
 local Theme = {
+	AppearanceAnimationsEnabled = true,
+	AppearanceSoundsEnabled = true,
+	AppearanceToastDuration = 2.6,
 	Background = Color3.fromRGB(12, 13, 20),
 	Card = Color3.fromRGB(19, 20, 31),
 	CardHover = Color3.fromRGB(33, 35, 52),
@@ -1778,7 +1777,7 @@ local function Create(Class, Props, Children)
 end
 
 local function Tween(Object, Time, Goal, Style, Direction)
-	if not AppearanceAnimationsEnabled then Time = 0 end
+	if not Theme.AppearanceAnimationsEnabled then Time = 0 end
 	local T = TweenService:Create(
 		Object,
 		TweenInfo.new(Time, Style or Enum.EasingStyle.Quad, Direction or Enum.EasingDirection.Out),
@@ -2124,7 +2123,7 @@ local HandlesPage = MakePage("HandlesPage")
 local ClothingPage = MakePage("ClothingPage")
 local ChangelogPage = MakePage("ChangelogPage")
 local FeedbackPage = MakePage("FeedbackPage")
-local AppearancePage = MakePage("AppearancePage")
+
 Body.Visible = true
 
 local CurrentTab = "Home"
@@ -2134,7 +2133,7 @@ local TabPages = {
 	Gear = MakePage("GearPage"), Accessories = MakePage("AccessoriesPage"), Handles = HandlesPage, Clothing = ClothingPage, Size = MakePage("SizePage"),
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage, Decals = DecalsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
-	Control = MakePage("ControlPage"), Appearance = AppearancePage,
+	Control = MakePage("ControlPage"), Appearance = MakePage("AppearancePage"),
 }
 local SwitchTab
 
@@ -2855,7 +2854,7 @@ local function MakeButton(Parent, Text, Position, Size, Primary)
 
 	Button.ClipsDescendants = true
 	Button.MouseButton1Click:Connect(function()
-		if AppearanceSoundsEnabled then
+		if Theme.AppearanceSoundsEnabled then
 			pcall(function()
 				local ClickSound = Instance.new("Sound")
 				ClickSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
@@ -3063,7 +3062,7 @@ local function ShowToast(Text, Color, Duration)
 	if not Message:find("%S") then return end -- never show a blank toast
 	ToastId += 1
 	local MyId = ToastId
-	local Hold = math.clamp(tonumber(Duration) or AppearanceToastDuration, 0.5, 30)
+	local Hold = math.clamp(tonumber(Duration) or Theme.AppearanceToastDuration, 0.5, 30)
 	-- Cancel the previous slide first so its half-finished position can be read.
 	if ToastTween then ToastTween:Cancel() end
 	local AlreadyShown = Toast.Position.Y.Offset <= -78 + 8
@@ -5387,6 +5386,7 @@ end))
 
 -- LIGHTWEIGHT V6 APPEARANCE LAB
 do
+	local AppearancePage = TabPages.Appearance
 	local function AddHeader(Text, Y)
 		Create("TextLabel", {
 			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, Y),
@@ -5481,8 +5481,8 @@ do
 		Button.Text = "04  CURSOR: " .. (UIS.MouseIconEnabled and "VISIBLE" or "HIDDEN")
 	end)
 	AddControl("05  BUTTON ANIMATIONS: ON", 12, 184, function(Button)
-		AppearanceAnimationsEnabled = not AppearanceAnimationsEnabled
-		Button.Text = "05  BUTTON ANIMATIONS: " .. (AppearanceAnimationsEnabled and "ON" or "OFF")
+		Theme.AppearanceAnimationsEnabled = not Theme.AppearanceAnimationsEnabled
+		Button.Text = "05  BUTTON ANIMATIONS: " .. (Theme.AppearanceAnimationsEnabled and "ON" or "OFF")
 	end)
 	AddControl("06  GUI BLUR: OFF", 202, 184, function(Button)
 		local Lighting = game:GetService("Lighting")
@@ -5516,12 +5516,12 @@ do
 	AddControl("09  NOTIFICATIONS: 2.6S", 12, 276, function(Button)
 		ToastIndex = ToastIndex % 4 + 1
 		local Durations = { 1.5, 2.6, 4, 6 }
-		AppearanceToastDuration = Durations[ToastIndex]
+		Theme.AppearanceToastDuration = Durations[ToastIndex]
 		Button.Text = "09  NOTIFICATIONS: " .. tostring(Durations[ToastIndex]) .. "S"
 	end)
 	AddControl("10  UI SOUNDS: ON", 202, 276, function(Button)
-		AppearanceSoundsEnabled = not AppearanceSoundsEnabled
-		Button.Text = "10  UI SOUNDS: " .. (AppearanceSoundsEnabled and "ON" or "OFF")
+		Theme.AppearanceSoundsEnabled = not Theme.AppearanceSoundsEnabled
+		Button.Text = "10  UI SOUNDS: " .. (Theme.AppearanceSoundsEnabled and "ON" or "OFF")
 	end)
 	AddControl("11  SIDEBAR: NORMAL", 12, 322, function(Button)
 		CompactSidebar = not CompactSidebar
@@ -5538,7 +5538,7 @@ do
 		local Profile = {
 			ThemeIndex = ThemeIndex, AccentIndex = AccentIndex, ScaleIndex = ScaleIndex,
 			CornerIndex = CornerIndex, ToastIndex = ToastIndex,
-			Animations = AppearanceAnimationsEnabled, Sounds = AppearanceSoundsEnabled,
+			Animations = Theme.AppearanceAnimationsEnabled, Sounds = Theme.AppearanceSoundsEnabled,
 			Snow = (Main:FindFirstChild("Snow") and Main.Snow.Visible) == true,
 		}
 		local Encoded = Http:JSONEncode(Profile)
@@ -5576,9 +5576,9 @@ do
 		CornerIndex = math.clamp(tonumber(Profile.CornerIndex) or 2, 1, 3)
 		ApplyCornerRadius(({ 5, 10, 16 })[CornerIndex])
 		ToastIndex = math.clamp(tonumber(Profile.ToastIndex) or 2, 1, 4)
-		AppearanceToastDuration = ({ 1.5, 2.6, 4, 6 })[ToastIndex]
-		AppearanceAnimationsEnabled = Profile.Animations ~= false
-		AppearanceSoundsEnabled = Profile.Sounds ~= false
+		Theme.AppearanceToastDuration = ({ 1.5, 2.6, 4, 6 })[ToastIndex]
+		Theme.AppearanceAnimationsEnabled = Profile.Animations ~= false
+		Theme.AppearanceSoundsEnabled = Profile.Sounds ~= false
 		local Snow = Main:FindFirstChild("Snow")
 		if Snow then Snow.Visible = Profile.Snow ~= false end
 		RefreshTheme()
@@ -5590,7 +5590,7 @@ do
 		ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
 		local T = ThemeSets[1]
 		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
-		AppearanceAnimationsEnabled, AppearanceSoundsEnabled, AppearanceToastDuration = true, true, 2.6
+		Theme.AppearanceAnimationsEnabled, Theme.AppearanceSoundsEnabled, Theme.AppearanceToastDuration = true, true, 2.6
 		local Scale = Main:FindFirstChild("AppearanceScale")
 		if Scale then Scale.Scale = 1 end
 		ApplyCornerRadius(10)
