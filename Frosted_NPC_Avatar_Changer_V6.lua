@@ -9988,7 +9988,8 @@ do
 	end
 	local function Save()
 		SaveToken += 1
-		local Mine = SaveToken		task.delay(0.6, function() if Mine == SaveToken then SaveNow() end end)
+		local Mine = SaveToken
+		task.delay(0.6, function() if Mine == SaveToken then SaveNow() end end)
 	end
 	State.AppearanceSave, State.AppearanceSaveNow = Save, SaveNow
 
@@ -10987,7 +10988,8 @@ do
 	----------------------------------------------------------------
 	do
 		local Card = UI.Card("11 \u{B7} SIDEBAR CUSTOMIZATION", "Change how navigation looks and behaves: label style, active-tab indicator, row size, headers, opacity and page transition.")
-		local function Set(Key, Value)			A.Sidebar[Key] = Value
+		local function Set(Key, Value)
+			A.Sidebar[Key] = Value
 			SetSetting("Sidebar")
 		end
 		UI.Segmented(Card, "Labels", { { "Full", "Icon + text" }, { "Text", "Text only" }, { "Icons", "Icons only" } }, function() return A.Sidebar.Labels end, function(V) Set("Labels", V) end)
