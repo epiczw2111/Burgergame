@@ -1,4 +1,4 @@
--- Frosted NPC Avatar Changer V5 (smallest update)
+-- Frosted NPC Avatar Changer V6
 -- Original by Gerald Broflovski | Rewritten with username lookup + GUI
 -- Toggle the GUI with RightShift (configurable below)
 
@@ -134,7 +134,7 @@ local function CreateStartupLoader()
 	Edition.Position = UDim2.fromOffset(30, 77)
 	Edition.Size = UDim2.new(1, -60, 0, 20)
 	Edition.Font = Enum.Font.Code
-	Edition.Text = "NPC AVATAR CHANGER     //     BUILD 05"
+	Edition.Text = "WELCOME TO V6!     //     BUILD 06"
 	Edition.TextColor3 = Color3.fromRGB(94, 190, 220)
 	Edition.TextSize = 10
 	Edition.TextXAlignment = Enum.TextXAlignment.Left
@@ -381,6 +381,15 @@ function State.PushUndo(Label, Fn)
 	State.Undo = { Label = Label, Fn = Fn }
 	if State.OnUndoChanged then pcall(State.OnUndoChanged) end
 end
+
+-- V6 appearance defaults (the APPEARANCE tab overwrites these from saved settings).
+State.AnimSpeed = 1 -- multiplier on every interface tween duration
+State.CornerScale = 1
+State.UIScaleMult = 1
+State.ToastDurationMult = 1
+State.ToastTop = false
+State.ToastStyle = "Solid"
+State.SidebarCfg = { Labels = "Full", Indicator = "Both", Groups = true, Size = "Normal", Opacity = 0, Transition = "Slide", Remember = false, LastTab = "Home" }
 
 --------------------------------------------------------------------
 -- CLEANUP FROM PREVIOUS RUN
@@ -988,8 +997,7 @@ local function RestoreNPC(NPC)
 
 	for PartName, Color in pairs(Snap.Colors) do
 		local Part = NPC:FindFirstChild(PartName)
-		if Part and Part:IsA("BasePart") then
-			Part.Color = Color
+		if Part and Part:IsA("BasePart") then			Part.Color = Color
 		end
 	end
 
@@ -1726,9 +1734,6 @@ LoadSavedFromDisk()
 -- GUI HELPERS
 --------------------------------------------------------------------
 local Theme = {
-	AppearanceAnimationsEnabled = true,
-	AppearanceSoundsEnabled = true,
-	AppearanceToastDuration = 2.6,
 	Background = Color3.fromRGB(12, 13, 20),
 	Card = Color3.fromRGB(19, 20, 31),
 	CardHover = Color3.fromRGB(33, 35, 52),
@@ -1777,10 +1782,9 @@ local function Create(Class, Props, Children)
 end
 
 local function Tween(Object, Time, Goal, Style, Direction)
-	if not Theme.AppearanceAnimationsEnabled then Time = 0 end
 	local T = TweenService:Create(
 		Object,
-		TweenInfo.new(Time, Style or Enum.EasingStyle.Quad, Direction or Enum.EasingDirection.Out),
+		TweenInfo.new(math.max(Time * (State.AnimSpeed or 1), 0.01), Style or Enum.EasingStyle.Quad, Direction or Enum.EasingDirection.Out),
 		Goal
 	)
 	T:Play()
@@ -1788,7 +1792,9 @@ local function Tween(Object, Time, Goal, Style, Direction)
 end
 
 local function Corner(Radius)
-	return Create("UICorner", { CornerRadius = UDim.new(0, Radius) })
+	local Object = Create("UICorner", { CornerRadius = UDim.new(0, math.floor(Radius * (State.CornerScale or 1) + 0.5)) })
+	Object:SetAttribute("FrostedBaseRadius", Radius) -- so the Corner roundness setting can rescale it later
+	return Object
 end
 
 local function AccentGradient(Rotation)
@@ -1858,6 +1864,13 @@ local function ComputeFit()
 	return math.clamp(math.min((Viewport.X - 16) / WIDTH, (Viewport.Y - 16) / HEIGHT), 0.4, 1)
 end
 local FitScale = ComputeFit()
+
+-- Final window scale = screen fit x the user's UI-scale setting (never larger than the screen allows).
+function State.EffectiveScale()
+	local Viewport = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+	local Raw = math.min((Viewport.X - 16) / WIDTH, (Viewport.Y - 16) / HEIGHT)
+	return math.clamp(FitScale * (State.UIScaleMult or 1), 0.4, math.clamp(Raw, FitScale, 1.5))
+end
 
 local Main = Create("Frame", {
 	Name = "Main",
@@ -1983,7 +1996,6 @@ local MinimizeButton = TitleButton("\u{2013}", 76, Theme.Text)
 -- Dragging (1:1 with the finger even when the window is scaled down)
 do
 	local Dragging, DragStart, StartPos, Factor = false, nil, nil, 1
-
 	local function OffsetFactor()
 		local Original = Main.Position
 		local Before = Main.AbsolutePosition.X
@@ -2047,7 +2059,7 @@ Create("TextLabel", {
 	Size = UDim2.new(1, -20, 0, 14),
 	Position = UDim2.fromOffset(10, 12),
 	BackgroundTransparency = 1,
-	Text = "FROSTED SYSTEMS",
+	Text = "FROSTED SYSTEMS  \u{2022}  V6",
 	Font = Enum.Font.Code,
 	TextSize = 9,
 	TextColor3 = Theme.Ice,
@@ -2134,6 +2146,7 @@ local TabPages = {
 	Effects = MakePage("EffectsPage"), Tags = MakePage("TagsPage"), Settings = ToolsPage, Decals = DecalsPage,
 	AnimationScanner = MakePage("AnimationScannerPage"), Changelog = ChangelogPage, Feedback = FeedbackPage,	Owner = MakePage("OwnerPage"),
 	Control = MakePage("ControlPage"),
+	Appearance = MakePage("AppearancePage"),
 }
 local SwitchTab
 
@@ -2146,7 +2159,7 @@ end
 
 do
 	local Items = {
-		{ "Home", "⌂  OVERVIEW" }, { "Control", "◎  CONTROL" },
+		{ "Home", "⌂  OVERVIEW" }, { "Control", "◎  CONTROL" }, { "Appearance", "✦  APPEARANCE" },
 		{ false, "AVATAR" },
 		{ "Presets", "◇  PRESETS" }, { "UserPresets", "▤  USER PRESETS" }, { "Faces", "◉  FACES" },
 		{ "FacePresets", "◈  FACE PRESETS" }, { "Saved", "▣  SAVED" }, { "Decals", "▧  DECAL ADD" },
@@ -2226,6 +2239,27 @@ do
 		Track(Button.MouseButton1Click:Connect(function() SwitchTab(Item[1]) end))
 	end
 
+	-- Shared by the click handler, the Appearance tab and startup: styles one tab button for the
+	-- current active-indicator setting (pill / bar / both / text colour only).
+	local Labels = {}
+	for _, Item in ipairs(Items) do
+		if Item[1] then Labels[Item[1]] = Item[2] end
+	end
+	function State.StyleTabButton(Data, Active)
+		local Indicator = State.SidebarCfg.Indicator
+		local ShowPill = Indicator == "Pill" or Indicator == "Both"
+		local ShowBar = Indicator == "Bar" or Indicator == "Both"
+		Tween(Data.Pill, 0.2, { BackgroundTransparency = (Active and ShowPill) and 0.12 or 1 })
+		local Stroke = Data.Pill:FindFirstChildOfClass("UIStroke")
+		if Stroke then Tween(Stroke, 0.2, { Transparency = (Active and ShowPill) and 0.3 or 1 }) end
+		Tween(Data.Label, 0.2, { TextColor3 = Active and (Indicator == "None" and Theme.Accent1 or Theme.Text) or Theme.SubText })
+		Tween(Data.Bar, 0.2, { BackgroundTransparency = (Active and ShowBar) and 0 or 1 })
+	end
+	function State.RefreshTabStyles()
+		for Name, Data in pairs(Buttons) do State.StyleTabButton(Data, Name == CurrentTab) end
+	end
+	State.Sidebar = { Buttons = Buttons, Labels = Labels, Frame = Sidebar, Bar = TabBar }
+
 	Buttons.Home.Pill.BackgroundTransparency = 0.12
 	Buttons.Home.Label.TextColor3 = Theme.Text
 	Buttons.Home.Bar.BackgroundTransparency = 0
@@ -2233,18 +2267,18 @@ do
 	function SwitchTab(Tab)
 		if not Buttons[Tab] then return end
 		CurrentTab = Tab
-		for Name, Data in pairs(Buttons) do
-			local Active = Name == Tab
-			Tween(Data.Pill, 0.2, { BackgroundTransparency = Active and 0.12 or 1 })
-			local Stroke = Data.Pill:FindFirstChildOfClass("UIStroke")
-			if Stroke then Tween(Stroke, 0.2, { Transparency = Active and 0.3 or 1 }) end
-			Tween(Data.Label, 0.2, { TextColor3 = Active and Theme.Text or Theme.SubText })
-			Tween(Data.Bar, 0.2, { BackgroundTransparency = Active and 0 or 1 })
-		end
+		State.RefreshTabStyles()
 		ApplyTabVisibility()
 		local Page = TabPages[Tab]
-		Page.Position = UDim2.fromOffset(PAGE_X + 12, PAGE_Y + 4)
-		Tween(Page, 0.24, { Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4) }, Enum.EasingStyle.Quint)
+		local Mode = State.SidebarCfg.Transition
+		local Rest = UDim2.fromOffset(PAGE_X, PAGE_Y + 4)
+		if Mode == "None" then
+			Page.Position = Rest
+		else
+			Page.Position = Mode == "Drop" and UDim2.fromOffset(PAGE_X, PAGE_Y - 12) or UDim2.fromOffset(PAGE_X + 12, PAGE_Y + 4)
+			Tween(Page, 0.24, { Position = Rest }, Enum.EasingStyle.Quint)
+		end
+		if State.OnTabChanged then pcall(State.OnTabChanged, Tab) end
 	end
 	local FrostedSharedEnvironment = (getgenv and getgenv()) or _G
 	FrostedSharedEnvironment.FrostedRegisterExternalTab = function(Name, LabelText, Page)
@@ -2296,6 +2330,7 @@ do
 			Parent = Button,
 		})
 		Buttons[Name] = { Pill = Pill, Bar = Bar, Label = Label, Button = Button, Index = 999 }
+		Labels[Name] = LabelText
 		Track(Button.MouseEnter:Connect(function()
 			if CurrentTab ~= Name then Tween(Pill, 0.12, { BackgroundTransparency = 0.82 }) end
 		end))
@@ -2854,16 +2889,6 @@ local function MakeButton(Parent, Text, Position, Size, Primary)
 
 	Button.ClipsDescendants = true
 	Button.MouseButton1Click:Connect(function()
-		if Theme.AppearanceSoundsEnabled then
-			pcall(function()
-				local ClickSound = Instance.new("Sound")
-				ClickSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-				ClickSound.Volume = 0.18
-				ClickSound.Parent = game:GetService("SoundService")
-				ClickSound:Play()
-				game:GetService("Debris"):AddItem(ClickSound, 2)
-			end)
-		end
 		local Ripple = Create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -2970,8 +2995,7 @@ local function MakeToggle(Text, Y, Default, Callback, ParentFrame, Side)
 		Position = UDim2.new(1, -54, 0.5, -10),
 		BackgroundColor3 = Theme.Background,
 		Text = "",
-		AutoButtonColor = false,
-		Parent = Row,
+		AutoButtonColor = false,		Parent = Row,
 	}, { Corner(10) })
 
 	local Knob = Create("Frame", {
@@ -3024,7 +3048,8 @@ local FooterLabel = Create("TextLabel", {
 
 local function UpdateFooter()
 	local Total = CountNPCs()
-	FooterLabel.Text = "V5  \u{2022}  Christmas edition  \u{2744}  \u{2022}  by Gerald Broflovski"
+	local Festive = State.GetTheme and State.GetTheme() == "Christmas"
+	FooterLabel.Text = "V6  \u{2022}  " .. (Festive == false and "Frosted edition" or "Christmas edition  \u{2744}") .. "  \u{2022}  by Gerald Broflovski"
 	Hero.Count.Text = "x" .. (State.Current and Total or 0)
 	Hero.Sub.Text = string.format("%d NPC(s)  \u{B7}  %s to hide/show", Total, Config.ToggleKey.Name)
 end
@@ -3062,26 +3087,40 @@ local function ShowToast(Text, Color, Duration)
 	if not Message:find("%S") then return end -- never show a blank toast
 	ToastId += 1
 	local MyId = ToastId
-	local Hold = math.clamp(tonumber(Duration) or Theme.AppearanceToastDuration, 0.5, 30)
+	local Hold = math.clamp((tonumber(Duration) or 2.6) * (State.ToastDurationMult or 1), 0.5, 60)
+	-- V6 notification customizer: position (bottom/top) and style (solid/accent/minimal).
+	local ShownPos, HiddenPos
+	if State.ToastTop then
+		ShownPos, HiddenPos = UDim2.new(0, 20, 0, TITLE_H + 8), UDim2.new(0, 20, 0, -50)
+	else
+		ShownPos, HiddenPos = UDim2.new(0, 20, 1, -78), UDim2.new(0, 20, 1, 50)
+	end
 	-- Cancel the previous slide first so its half-finished position can be read.
 	if ToastTween then ToastTween:Cancel() end
-	local AlreadyShown = Toast.Position.Y.Offset <= -78 + 8
+	local AlreadyShown = Toast.Position.Y.Scale == ShownPos.Y.Scale and math.abs(Toast.Position.Y.Offset - ShownPos.Y.Offset) <= 8
 	ToastLabel.Text = Message
 	ToastLabel.TextColor3 = Color or Theme.Text
 	StampTime()
 	local ToastStroke = Toast:FindFirstChildOfClass("UIStroke")
-	if ToastStroke then Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1 }) end
-	-- Entrance: start below the window and slide up. (It used to be placed at the visible
+	local Style = State.ToastStyle or "Solid"
+	Toast.BackgroundColor3 = Style == "Accent" and Theme.Accent2 or Theme.Card
+	Toast.BackgroundTransparency = Style == "Minimal" and 0.4 or 0
+	if ToastStroke then
+		ToastStroke.Thickness = Style == "Accent" and 2.5 or 1.5
+		Tween(ToastStroke, 0.2, { Color = Color or Theme.Accent1, Transparency = Style == "Minimal" and 0.8 or (Style == "Accent" and 0 or 0.4) })
+	end
+	if State.PlayUISound then State.PlayUISound("Notify") end
+	-- Entrance: start off-screen and slide in. (It used to be placed at the visible
 	-- position first, so the tween had nothing to animate.) A toast already on screen is kept.
 	if not AlreadyShown then
-		Toast.Position = UDim2.new(0, 20, 1, 50)
+		Toast.Position = HiddenPos
 	end
-	ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, -78) }, Enum.EasingStyle.Quint)
+	ToastTween = Tween(Toast, 0.28, { Position = ShownPos }, Enum.EasingStyle.Quint)
 	task.delay(Hold, function()
 		-- Only the newest toast may hide the bar; older timers are ignored.
 		if MyId == ToastId and Toast.Parent then
 			if ToastTween then ToastTween:Cancel() end
-			ToastTween = Tween(Toast, 0.28, { Position = UDim2.new(0, 20, 1, 50) }, Enum.EasingStyle.Quint)
+			ToastTween = Tween(Toast, 0.28, { Position = HiddenPos }, Enum.EasingStyle.Quint)
 			task.delay(0.3, function()
 				if MyId == ToastId and ToastLabel.Parent then ToastLabel.Text = "" end
 			end)
@@ -3836,17 +3875,27 @@ RebuildUserPresets()
 -- CLASSIC FACES (Roblox-made classic faces only, no accessories)
 --------------------------------------------------------------------
 local function SectionLabel(Parent, Text, Y)
-	return Create("TextLabel", {
+	local Label = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 14),
-		Position = UDim2.fromOffset(14, Y),
+		Position = UDim2.fromOffset(18, Y),
 		BackgroundTransparency = 1,
 		Text = Text,
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.GothamBlack,
 		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Theme.SubText,
+		TextColor3 = Theme.Text,
 		Parent = Parent,
 	})
+	-- V6 design language: every section heading carries a small accent marker.
+	Create("Frame", {
+		Name = "SectionMarker",
+		Size = UDim2.fromOffset(3, 12),
+		Position = UDim2.fromOffset(-8, 1),
+		BackgroundColor3 = Theme.Accent1,
+		BorderSizePixel = 0,
+		Parent = Label,
+	}, { Corner(2) })
+	return Label
 end
 
 do
@@ -3945,8 +3994,7 @@ do
 			if isfile(File) then
 				return HttpService:JSONDecode(readfile(File))
 			end
-		end)
-		return Ok and type(Data) == "table" and Data or nil
+		end)		return Ok and type(Data) == "table" and Data or nil
 	end
 
 	local function SortFaces()
@@ -4945,7 +4993,6 @@ local function ApplySkin(Color)
 			Count += 1
 		end
 	end
-
 	UpdateSwatches()
 	ShowToast(Color and string.format("Skin tone applied to %d NPC(s)", Count) or "Skin tone override off")
 end
@@ -5210,419 +5257,6 @@ Track(NameplateButton.MouseButton1Click:Connect(function()
 	SetNameplatesHidden(not NameplatesHidden)
 end))
 
--- EXPERIMENTAL MODE: isolated preview panel with automatically cached local OST.
-local ExperimentalOST
-local ExperimentalSoundFile = "The_Fire_Is_Gone_(Christmas).ogg.ogx"
-local ExperimentalSoundURL = "https://raw.githubusercontent.com/epiczw2111/Burgergame/main/The_Fire_Is_Gone_(Christmas).ogg.ogx"
-local ExperimentalPanel = Create("Frame", {
-	Name = "ExperimentalModePanel",
-	Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8),
-	Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4),
-	BackgroundColor3 = Theme.Background,
-	BorderSizePixel = 0,
-	Visible = false,
-	ZIndex = 30,
-	Parent = Main,
-}, {
-	Corner(14),
-	Create("UIStroke", { Color = Theme.Accent1, Thickness = 1.5, Transparency = 0.25 }),
-})
-
-Create("TextLabel", {
-	Size = UDim2.new(1, -28, 0, 34),
-	Position = UDim2.fromOffset(14, 18),
-	BackgroundTransparency = 1,
-	Text = "FROSTED  •  EXPERIMENTAL MODE",
-	Font = Enum.Font.GothamBlack,
-	TextSize = 19,
-	TextColor3 = Theme.Ice,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	ZIndex = 31,
-	Parent = ExperimentalPanel,
-})
-Create("TextLabel", {
-	Size = UDim2.new(1, -28, 0, 52),
-	Position = UDim2.fromOffset(14, 58),
-	BackgroundTransparency = 1,
-	Text = "You are using an experimental Frosted build area. Features here may change, behave unexpectedly, or be removed. Your existing avatar settings remain separate.",
-	Font = Enum.Font.Gotham,
-	TextSize = 12,
-	TextWrapped = true,
-	TextColor3 = Theme.SubText,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextYAlignment = Enum.TextYAlignment.Top,
-	ZIndex = 31,
-	Parent = ExperimentalPanel,
-})
-local ExperimentalStatus = Create("TextLabel", {
-	Size = UDim2.new(1, -28, 0, 42),
-	Position = UDim2.fromOffset(14, 122),
-	BackgroundColor3 = Theme.Card,
-	Text = "EXPERIMENTAL MODE READY",
-	Font = Enum.Font.GothamBold,
-	TextSize = 11,
-	TextWrapped = true,
-	TextColor3 = Theme.Good,
-	ZIndex = 31,
-	Parent = ExperimentalPanel,
-}, { Corner(9) })
-
-local ExperimentalExit = Create("TextButton", {
-	Size = UDim2.new(1, -28, 0, 40),
-	Position = UDim2.new(0, 14, 1, -54),
-	BackgroundColor3 = Theme.Card,
-	BorderSizePixel = 0,
-	Text = "←  EXIT EXPERIMENTAL MODE",
-	Font = Enum.Font.GothamBold,
-	TextSize = 11,
-	TextColor3 = Theme.Text,
-	AutoButtonColor = true,
-	ZIndex = 31,
-	Parent = ExperimentalPanel,
-}, { Corner(9), Create("UIStroke", { Color = Theme.Accent1, Transparency = 0.55 }) })
-
-local ExperimentalButton = MakeButton(
-	ToolsPage, "✧  EXPERIMENTAL MODE  •  NEW",
-	UDim2.fromOffset(12, 492), UDim2.new(1, -24, 0, 40), true
-)
-ExperimentalButton.TextSize = 11
-
-local function StopExperimentalOST()
-	if ExperimentalOST then
-		pcall(function() ExperimentalOST:Stop() end)
-		pcall(function() ExperimentalOST:Destroy() end)
-		ExperimentalOST = nil
-	end
-end
-
-local function SetExperimentalStatus(Message, Color)
-	ExperimentalStatus.Text = Message
-	ExperimentalStatus.TextColor3 = Color
-end
-
-local function DownloadExperimentalOST()
-	if type(isfile) == "function" and isfile(ExperimentalSoundFile) then
-		return true
-	end
-	if type(writefile) ~= "function" then
-		return false, "This executor cannot save downloaded audio files."
-	end
-
-	local Body
-	local Request = request or http_request or (syn and syn.request)
-	if type(Request) == "function" then
-		local Ok, Response = pcall(Request, {
-			Url = ExperimentalSoundURL,
-			URL = ExperimentalSoundURL,
-			Method = "GET",
-		})
-		if Ok and type(Response) == "table" and Response.Success ~= false
-			and (Response.StatusCode == nil or (Response.StatusCode >= 200 and Response.StatusCode < 300)) then
-			Body = Response.Body
-		end
-	end
-	if type(Body) ~= "string" or #Body < 1000 then
-		local Ok, Response = pcall(function() return game:HttpGet(ExperimentalSoundURL) end)
-		if Ok and type(Response) == "string" and #Response > 1000 then
-			Body = Response
-		end
-	end
-	if type(Body) ~= "string" or #Body < 1000 then
-		return false, "Could not download the OST. Check executor HTTP access."
-	end
-
-	local Saved, SaveError = pcall(writefile, ExperimentalSoundFile, Body)
-	if not Saved then
-		return false, "OST download completed, but saving failed: " .. tostring(SaveError):sub(1, 70)
-	end
-	return true
-end
-
-local function StartExperimentalOST()
-	StopExperimentalOST()
-	SetExperimentalStatus("DOWNLOADING EXPERIMENTAL OST...", Theme.Warn)
-	local Downloaded, DownloadError = DownloadExperimentalOST()
-	if not Downloaded then
-		SetExperimentalStatus("Mode loaded. " .. tostring(DownloadError), Theme.Warn)
-		return
-	end
-
-	local AssetLoader = getcustomasset or getsynasset
-	if type(AssetLoader) ~= "function" then
-		SetExperimentalStatus("OST cached, but this executor cannot load local audio assets.", Theme.Warn)
-		return
-	end
-	local Ok, AssetId = pcall(AssetLoader, ExperimentalSoundFile)
-	if not Ok or type(AssetId) ~= "string" then
-		SetExperimentalStatus("OST downloaded, but the executor could not load the Ogg audio asset.", Theme.Warn)
-		return
-	end
-
-	local Sound = Instance.new("Sound")
-	Sound.Name = "FrostedExperimentalOST"
-	Sound.SoundId = AssetId
-	Sound.Volume = 0.55
-	Sound.Looped = true
-	Sound.Parent = game:GetService("SoundService")
-	ExperimentalOST = Sound
-	local Played, PlayError = pcall(function() Sound:Play() end)
-	if Played then
-		SetExperimentalStatus("EXPERIMENTAL MODE ACTIVE  •  OST PLAYING", Theme.Good)
-	else
-		SetExperimentalStatus("Mode loaded, but OST playback failed: " .. tostring(PlayError):sub(1, 90), Theme.Warn)
-		StopExperimentalOST()
-	end
-end
-
-Track(ExperimentalButton.MouseButton1Click:Connect(function()
-	ExperimentalPanel.Visible = true
-	StartExperimentalOST()
-end))
-Track(ExperimentalExit.MouseButton1Click:Connect(function()
-	ExperimentalPanel.Visible = false
-	StopExperimentalOST()
-end))
-
-
--- LIGHTWEIGHT V6 APPEARANCE LAB
-do
-	local AppearancePage = Create("ScrollingFrame", {
-		Name = "V6AppearancePanel",
-		Size = UDim2.new(1, -24, 1, -230),
-		Position = UDim2.fromOffset(12, 166),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 4,
-		CanvasSize = UDim2.new(0, 0, 0, 468),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Visible = true,
-		ZIndex = 31,
-		Parent = ExperimentalPanel,
-	})
-	local function AddHeader(Text, Y)
-		Create("TextLabel", {
-			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, Y),
-			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.GothamBlack,
-			TextSize = 18, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 32,
-			Parent = AppearancePage,
-		})
-	end
-	local function AddDescription(Text, Y)
-		Create("TextLabel", {
-			Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, Y),
-			BackgroundTransparency = 1, Text = Text, Font = Enum.Font.Gotham,
-			TextSize = 10, TextWrapped = true, TextColor3 = Theme.SubText,
-			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-			ZIndex = 32,
-			Parent = AppearancePage,
-		})
-	end
-	AddHeader("V6  •  APPEARANCE LAB", 10)
-	AddDescription("A lighter first pass: quick controls for the interface. Some options are session-only and may depend on executor support.", 40)
-
-	local function AddControl(Text, X, Y, Callback)
-		local Button = MakeButton(AppearancePage, Text, UDim2.fromOffset(X, Y), UDim2.new(0.5, -18, 0, 38), false)
-		Button.TextSize = 10
-		Button.ZIndex = 32
-		Track(Button.MouseButton1Click:Connect(function()
-			local Ok, Err = pcall(Callback, Button)
-			if not Ok then ShowToast("Appearance setting failed: " .. tostring(Err):sub(1, 70), Theme.Bad) end
-		end))
-		return Button
-	end
-
-	local ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
-	local CompactSidebar = false
-	local BlurEffect
-	local SavedProfile
-	local ThemeSets = {
-		{ "Christmas", Color3.fromRGB(12,13,20), Color3.fromRGB(19,20,31), Color3.fromRGB(232,62,72), Color3.fromRGB(168,24,48), Color3.fromRGB(205,232,255) },
-		{ "Midnight", Color3.fromRGB(10,16,28), Color3.fromRGB(19,30,48), Color3.fromRGB(65,150,235), Color3.fromRGB(35,95,170), Color3.fromRGB(190,225,255) },
-		{ "Emerald", Color3.fromRGB(10,20,18), Color3.fromRGB(19,36,30), Color3.fromRGB(55,190,125), Color3.fromRGB(25,125,80), Color3.fromRGB(190,255,220) },
-	}
-	local Accents = {
-		{ Color3.fromRGB(232,62,72), Color3.fromRGB(168,24,48) },
-		{ Color3.fromRGB(75,155,255), Color3.fromRGB(35,95,190) },
-		{ Color3.fromRGB(80,210,145), Color3.fromRGB(25,135,90) },
-		{ Color3.fromRGB(190,125,255), Color3.fromRGB(115,65,190) },
-	}
-	local function RefreshTheme()
-		Main.BackgroundColor3 = Theme.Background
-		Sidebar.BackgroundColor3 = Theme.Card
-		for _, Obj in ipairs(Main:GetDescendants()) do
-			if Obj:IsA("Frame") or Obj:IsA("ScrollingFrame") then
-				if Obj.BackgroundColor3 == Color3.fromRGB(12,13,20) then Obj.BackgroundColor3 = Theme.Background end
-				if Obj.BackgroundColor3 == Color3.fromRGB(19,20,31) then Obj.BackgroundColor3 = Theme.Card end
-			end
-			if Obj:IsA("UIStroke") and (Obj.Color == Color3.fromRGB(232,62,72) or Obj.Color == Color3.fromRGB(205,232,255)) then
-				Obj.Color = Theme.Accent1
-			end
-		end
-		ShowToast("Theme applied: " .. ThemeSets[ThemeIndex][1], Theme.Accent1)
-	end
-	local function SetAccent(Index)
-		AccentIndex = Index
-		Theme.Accent1, Theme.Accent2 = Accents[Index][1], Accents[Index][2]
-		RefreshTheme()
-	end
-	local function ApplyCornerRadius(Radius)
-		for _, Obj in ipairs(Main:GetDescendants()) do
-			if Obj:IsA("UICorner") then Obj.CornerRadius = UDim.new(0, Radius) end
-		end
-	end
-
-	AddControl("01  UI THEME: CHRISTMAS", 12, 92, function(Button)
-		ThemeIndex = ThemeIndex % #ThemeSets + 1
-		local T = ThemeSets[ThemeIndex]
-		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
-		Button.Text = "01  UI THEME: " .. string.upper(T[1])
-		RefreshTheme()
-	end)
-	AddControl("02  ACCENT COLOR: RED", 202, 92, function(Button)
-		AccentIndex = AccentIndex % #Accents + 1
-		SetAccent(AccentIndex)
-		Button.Text = "02  ACCENT COLOR: " .. ({ "RED", "BLUE", "GREEN", "VIOLET" })[AccentIndex]
-	end)
-	AddControl("03  ANIMATED BACKGROUND: ON", 12, 138, function(Button)
-		local Snow = Main:FindFirstChild("Snow")
-		if not Snow then ShowToast("Background effect is unavailable", Theme.Warn) return end
-		Snow.Visible = not Snow.Visible
-		Button.Text = "03  ANIMATED BACKGROUND: " .. (Snow.Visible and "ON" or "OFF")
-	end)
-	AddControl("04  CURSOR: VISIBLE", 202, 138, function(Button)
-		local UIS = game:GetService("UserInputService")
-		UIS.MouseIconEnabled = not UIS.MouseIconEnabled
-		Button.Text = "04  CURSOR: " .. (UIS.MouseIconEnabled and "VISIBLE" or "HIDDEN")
-	end)
-	AddControl("05  BUTTON ANIMATIONS: ON", 12, 184, function(Button)
-		Theme.AppearanceAnimationsEnabled = not Theme.AppearanceAnimationsEnabled
-		Button.Text = "05  BUTTON ANIMATIONS: " .. (Theme.AppearanceAnimationsEnabled and "ON" or "OFF")
-	end)
-	AddControl("06  GUI BLUR: OFF", 202, 184, function(Button)
-		local Lighting = game:GetService("Lighting")
-		if BlurEffect and BlurEffect.Parent then
-			BlurEffect:Destroy()
-			BlurEffect = nil
-			Button.Text = "06  GUI BLUR: OFF"
-		else
-			BlurEffect = Instance.new("BlurEffect")
-			BlurEffect.Name = "FrostedAppearanceBlur"
-			BlurEffect.Size = 8
-			BlurEffect.Parent = Lighting
-			Button.Text = "06  GUI BLUR: ON"
-		end
-	end)
-	AddControl("07  UI SCALE: 100%", 12, 230, function(Button)
-		ScaleIndex = ScaleIndex % 4 + 1
-		local Values = { 0.85, 1, 1.1, 1.2 }
-		local Scale = Main:FindFirstChild("AppearanceScale") or Instance.new("UIScale")
-		Scale.Name = "AppearanceScale"
-		Scale.Parent = Main
-		Scale.Scale = Values[ScaleIndex]
-		Button.Text = "07  UI SCALE: " .. math.floor(Values[ScaleIndex] * 100) .. "%"
-	end)
-	AddControl("08  CORNERS: MEDIUM", 202, 230, function(Button)
-		CornerIndex = CornerIndex % 3 + 1
-		local Radii = { 5, 10, 16 }
-		ApplyCornerRadius(Radii[CornerIndex])
-		Button.Text = "08  CORNERS: " .. ({ "SMALL", "MEDIUM", "LARGE" })[CornerIndex]
-	end)
-	AddControl("09  NOTIFICATIONS: 2.6S", 12, 276, function(Button)
-		ToastIndex = ToastIndex % 4 + 1
-		local Durations = { 1.5, 2.6, 4, 6 }
-		Theme.AppearanceToastDuration = Durations[ToastIndex]
-		Button.Text = "09  NOTIFICATIONS: " .. tostring(Durations[ToastIndex]) .. "S"
-	end)
-	AddControl("10  UI SOUNDS: ON", 202, 276, function(Button)
-		Theme.AppearanceSoundsEnabled = not Theme.AppearanceSoundsEnabled
-		Button.Text = "10  UI SOUNDS: " .. (Theme.AppearanceSoundsEnabled and "ON" or "OFF")
-	end)
-	AddControl("11  SIDEBAR: NORMAL", 12, 322, function(Button)
-		CompactSidebar = not CompactSidebar
-		local Width = CompactSidebar and 82 or 158
-		Sidebar.Size = UDim2.new(0, Width, 1, -TITLE_H - 12)
-		for _, Page in pairs(TabPages) do
-			Page.Position = UDim2.fromOffset(Width + 18, PAGE_Y + 4)
-			Page.Size = UDim2.new(1, -Width - 26, 1, -PAGE_Y - 8)
-		end
-		Button.Text = "11  SIDEBAR: " .. (CompactSidebar and "COMPACT" or "NORMAL")
-	end)
-	AddControl("12  PROFILE: SAVE", 202, 322, function(Button)
-		local Http = game:GetService("HttpService")
-		local Profile = {
-			ThemeIndex = ThemeIndex, AccentIndex = AccentIndex, ScaleIndex = ScaleIndex,
-			CornerIndex = CornerIndex, ToastIndex = ToastIndex,
-			Animations = Theme.AppearanceAnimationsEnabled, Sounds = Theme.AppearanceSoundsEnabled,
-			Snow = (Main:FindFirstChild("Snow") and Main.Snow.Visible) == true,
-		}
-		local Encoded = Http:JSONEncode(Profile)
-		if type(writefile) == "function" then
-			local Ok = pcall(writefile, "Frosted_V6_Appearance.json", Encoded)
-			if Ok then Button.Text = "12  PROFILE: SAVED" ShowToast("Appearance profile saved", Theme.Good)
-			else ShowToast("Could not save profile in this executor", Theme.Warn) end
-		else
-			SavedProfile = Profile
-			Button.Text = "12  PROFILE: SAVED (SESSION)"
-			ShowToast("Profile saved for this session only", Theme.Warn)
-		end
-	end)
-	local ApplyProfile = MakeButton(AppearancePage, "APPLY SAVED PROFILE", UDim2.fromOffset(12, 368), UDim2.new(1, -24, 0, 34), true)
-	ApplyProfile.TextSize = 10
-	ApplyProfile.ZIndex = 32
-	Track(ApplyProfile.MouseButton1Click:Connect(function()
-		local Profile = SavedProfile
-		if type(readfile) == "function" and type(isfile) == "function" then
-			pcall(function()
-				if isfile("Frosted_V6_Appearance.json") then
-					Profile = game:GetService("HttpService"):JSONDecode(readfile("Frosted_V6_Appearance.json"))
-				end
-			end)
-		end
-		if type(Profile) ~= "table" then ShowToast("No saved appearance profile found", Theme.Warn) return end
-		ThemeIndex = math.clamp(tonumber(Profile.ThemeIndex) or 1, 1, #ThemeSets)
-		local T = ThemeSets[ThemeIndex]
-		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
-		AccentIndex = math.clamp(tonumber(Profile.AccentIndex) or 1, 1, #Accents)
-		Theme.Accent1, Theme.Accent2 = Accents[AccentIndex][1], Accents[AccentIndex][2]
-		ScaleIndex = math.clamp(tonumber(Profile.ScaleIndex) or 2, 1, 4)
-		local Scale = Main:FindFirstChild("AppearanceScale") or Instance.new("UIScale")
-		Scale.Name = "AppearanceScale" Scale.Parent = Main
-		Scale.Scale = ({ 0.85, 1, 1.1, 1.2 })[ScaleIndex]
-		CornerIndex = math.clamp(tonumber(Profile.CornerIndex) or 2, 1, 3)
-		ApplyCornerRadius(({ 5, 10, 16 })[CornerIndex])
-		ToastIndex = math.clamp(tonumber(Profile.ToastIndex) or 2, 1, 4)
-		Theme.AppearanceToastDuration = ({ 1.5, 2.6, 4, 6 })[ToastIndex]
-		Theme.AppearanceAnimationsEnabled = Profile.Animations ~= false
-		Theme.AppearanceSoundsEnabled = Profile.Sounds ~= false
-		local Snow = Main:FindFirstChild("Snow")
-		if Snow then Snow.Visible = Profile.Snow ~= false end
-		RefreshTheme()
-		ShowToast("V6 appearance profile applied", Theme.Good)
-	end))
-	local Reset = MakeButton(AppearancePage, "RESET APPEARANCE DEFAULTS", UDim2.fromOffset(12, 410), UDim2.new(1, -24, 0, 34), false)
-	Reset.TextSize = 10
-	Reset.ZIndex = 32
-	Track(Reset.MouseButton1Click:Connect(function()
-		ThemeIndex, AccentIndex, ScaleIndex, CornerIndex, ToastIndex = 1, 1, 2, 2, 2
-		local T = ThemeSets[1]
-		Theme.Background, Theme.Card, Theme.Accent1, Theme.Accent2, Theme.Ice = T[2], T[3], T[4], T[5], T[6]
-		Theme.AppearanceAnimationsEnabled, Theme.AppearanceSoundsEnabled, Theme.AppearanceToastDuration = true, true, 2.6
-		local Scale = Main:FindFirstChild("AppearanceScale")
-		if Scale then Scale.Scale = 1 end
-		ApplyCornerRadius(10)
-		local Snow = Main:FindFirstChild("Snow")
-		if Snow then Snow.Visible = true end
-		if BlurEffect then BlurEffect:Destroy() BlurEffect = nil end
-		RefreshTheme()
-		ShowToast("Appearance defaults restored", Theme.Good)
-	end))
-	Track(AppearancePage.AncestryChanged:Connect(function(_, Parent)
-		if not Parent and BlurEffect then BlurEffect:Destroy() BlurEffect = nil end
-	end))
-end
-
 local Rolling = false
 Track(RandomButton.MouseButton1Click:Connect(function()
 	if State.Busy or Rolling then
@@ -5767,17 +5401,17 @@ Track(FriendlyFolder.ChildRemoved:Connect(UpdateFooter))
 --------------------------------------------------------------------
 UpdateFooter()
 RebuildHistory()
-Tween(Main.OpenScale, 0.45, { Scale = FitScale }, Enum.EasingStyle.Back)
+Tween(Main.OpenScale, 0.45, { Scale = State.EffectiveScale() }, Enum.EasingStyle.Back)
 
 if Camera then
 	Track(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		FitScale = ComputeFit()
-		Main.OpenScale.Scale = FitScale
+		Main.OpenScale.Scale = State.EffectiveScale()
 	end))
 end
 
 --------------------------------------------------------------------
--- V5 FEATURES: Tool Changer, Size, Effects, Name Tags
+-- V6 FEATURES: Tool Changer, Size, Effects, Name Tags
 --------------------------------------------------------------------
 xpcall(function()
 	local Features = { Scale = 1, Effect = "Off", Gear = nil, EmptyHands = false,
@@ -5849,7 +5483,7 @@ xpcall(function()
 	end
 
 	-- Accessory ID inserter dock. It is created here (right after the helpers, before any
-	-- other V5 section can fail) and docked to the BOTTOM of the Accessories page with
+	-- other V6 section can fail) and docked to the BOTTOM of the Accessories page with
 	-- scale/anchor sizing, so it never depends on the y-position of other controls, never
 	-- overlaps the browser rows above it, and stays inside the page at every window scale.
 	-- The real click handler is connected later in the Accessories section; until then the
@@ -6358,7 +5992,6 @@ xpcall(function()
 	}) do
 		BodyParts[Name] = true
 	end
-
 	local function HasGripAttachment(Handle)
 		for _, Child in ipairs(Handle:GetChildren()) do
 			if Child:IsA("Attachment") and Child.Name:find("Grip") then
@@ -7160,6 +6793,8 @@ xpcall(function()
 			Parent = Card,
 		})
 	end
+	ChangelogEntry("V6 \u{2022} Appearance Studio & New Design Language", "New",
+		"\u{2022} New APPEARANCE tab with 12 customization features, a live preview, APPLY & SAVE and RESET ALL. Settings autosave where the executor allows files.\n\u{2022} Themes: Christmas, Slate, Midnight, Ocean, Rose, Forest, Ember. Accent colour picker. Animated backgrounds (Aurora / Particles / Pulse).\n\u{2022} Custom cursor, button animation styles, GUI blur, UI scaling, corner roundness, notification customizer (time / position / style) and optional interface sounds.\n\u{2022} Sidebar customization (labels, indicator, row size, headers, transparency, page transition, remember last tab) and saveable profile presets.\n\u{2022} New design language on every tab: accent section markers, consistent cards, unified button / toggle / input animation, faster or slower transitions on request.\n\u{2022} Clothing tint now uses the shared colour picker. Nothing was removed.", -3)
 	ChangelogEntry("MAJOR \u{2022} Control Center, Themes & Announcements", "New",
 		"\u{2022} New CONTROL tab: switch between the Christmas and Slate themes (also the \u{25D0} button in the title bar; your choice is remembered).\n\u{2022} Sidebar grouped into AVATAR / BUILD / SYSTEM with an accent bar on the active tab. Settings moved into the SYSTEM group.\n\u{2022} Global search in the title bar finds tabs and tools.\n\u{2022} Target NPCs: change only the allies you tick instead of everyone.\n\u{2022} One-step UNDO for avatar, accessory and clothing changes.\n\u{2022} Backup: export/import your saved presets and settings.\n\u{2022} Owner tab can compose the announcement.json for the global announcement banner.", -2)
 	ChangelogEntry("Accessories \u{2022} Attachments, Preset Delete & Owner Tools", "New",
@@ -7356,8 +6991,7 @@ xpcall(function()
 		local Class = IsShirt and "Shirt" or "Pants"
 		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
 		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
-		local Key = Class .. ":" .. tostring(AssetId)
-		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
+		local Key = Class .. ":" .. tostring(AssetId)		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
 		if ClothingResolving[Key] then
 			local Waited = 0
 			while ClothingResolving[Key] and Waited < 15 do
@@ -8356,8 +7990,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		SelectListButton.Text = "▤  SELECT LIST (" .. Count .. "/8)"
 		SelectedLabel.Text = "SELECT LIST: " .. Count .. "/8  •  click catalog items to add/remove"
 		if Count == 0 then
-			Create("TextLabel", {
-				Size = UDim2.new(1, -8, 0, 38), BackgroundTransparency = 1,
+			Create("TextLabel", {				Size = UDim2.new(1, -8, 0, 38), BackgroundTransparency = 1,
 				Text = "Your selected accessories will appear here. Click catalog tiles to add them.",
 				Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, TextColor3 = Theme.SubText,
 				LayoutOrder = 1, ZIndex = 37, Parent = SelectListScroll,
@@ -9356,8 +8989,7 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 	end))
 	-- Sits in the navigation row between THEME and LAYOUT (it used to overlap the equip button).
 	local Refresh = MakeButton(AccessoriesPage, "↻  SEARCH", UDim2.fromOffset(406, 280), UDim2.fromOffset(104, 32), false)
-	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))
-	task.spawn(FetchHairCatalog)
+	Track(Refresh.MouseButton1Click:Connect(FetchHairCatalog))	task.spawn(FetchHairCatalog)
 end
 
 
@@ -9646,6 +9278,7 @@ do
 	Christmas.HeroB = Color3.fromRGB(70, 30, 52)
 	Christmas.HeroC = Color3.fromRGB(16, 96, 68)
 	Palettes.Christmas = Christmas
+	for Token, Value in pairs(Christmas) do Theme[Token] = Value end -- adds HeroA/B/C so recolouring can read them
 	Palettes.Slate = {
 		Background = Color3.fromRGB(15, 17, 23), Card = Color3.fromRGB(23, 26, 35), CardHover = Color3.fromRGB(36, 40, 54),
 		Text = Color3.fromRGB(234, 238, 246), SubText = Color3.fromRGB(146, 155, 172),
@@ -9661,23 +9294,15 @@ do
 		return string.format("%d,%d,%d", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
 	end
 
-	local function ApplyTheme(Name)
-		local Target = Palettes[Name]
-		if not Target or ApplyingTheme or Name == CurrentTheme then return false end
-		ApplyingTheme = true
-		local Map = {}
-		for Token, Old in pairs(Palettes[CurrentTheme]) do
-			if Target[Token] then Map[ColorKey(Old)] = Target[Token] end
-		end
-		for Token, Value in pairs(Target) do Theme[Token] = Value end
-		local Festive = Name == "Christmas"
-
+	-- Recolour every GUI object whose colour equals a key of Map (colour key -> new Color3).
+	local function Recolor(Map, Festive)
 		local function Swap(Object, Property)
 			local New = Map[ColorKey(Object[Property])]
 			if New then Object[Property] = New end
 		end
 		local function Process(Object)
 			if Object:IsA("GuiObject") then
+				if Object:GetAttribute("Swatch") then return end -- colour chips keep their exact colour
 				Swap(Object, "BackgroundColor3")
 				Swap(Object, "BorderColor3")
 				if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
@@ -9689,11 +9314,11 @@ do
 				elseif Object:IsA("ScrollingFrame") then
 					Swap(Object, "ScrollBarImageColor3")
 				end
-				if Object.Name == "Snow" or Object.Name == "Bulb" or Object.Name == "CandyStripe" then
+				if Festive ~= nil and (Object.Name == "Snow" or Object.Name == "Bulb" or Object.Name == "CandyStripe") then
 					Object.Visible = Festive -- Christmas-only decoration
 				end
 			elseif Object:IsA("UIStroke") then
-				Swap(Object, "Color")
+				if not (Object.Parent and Object.Parent:GetAttribute("Swatch")) then Swap(Object, "Color") end
 			elseif Object:IsA("UIGradient") then
 				local Keys, Changed = {}, false
 				for Index, Keypoint in ipairs(Object.Color.Keypoints) do
@@ -9704,7 +9329,6 @@ do
 				if Changed then Object.Color = ColorSequence.new(Keys) end
 			end
 		end
-
 		local Seen = 0
 		for _, Object in ipairs(Gui:GetDescendants()) do
 			local Ok, Err = pcall(Process, Object) -- an object can be destroyed mid-walk; skip it
@@ -9712,12 +9336,27 @@ do
 			Seen += 1
 			if Seen % 400 == 0 then task.wait() end -- keep the frame rate smooth on big windows
 		end
+	end
+
+	local function ApplyTheme(Name)
+		local Target = Palettes[Name]
+		if not Target or ApplyingTheme or Name == CurrentTheme then return false end
+		ApplyingTheme = true
+		-- Map the colours actually in use right now (including a custom accent) to the new palette.
+		local Map = {}
+		for Token, New in pairs(Target) do
+			local Old = Theme[Token]
+			if typeof(Old) == "Color3" then Map[ColorKey(Old)] = New end
+		end
+		for Token, Value in pairs(Target) do Theme[Token] = Value end
+		Recolor(Map, Name == "Christmas")
 		CurrentTheme = Name
 		ApplyingTheme = false
+		if State.OnThemeApplied then pcall(State.OnThemeApplied, Name) end
 		return true
 	end
 
-	local function SetTheme(Name)
+	local function SetTheme(Name, Silent)
 		if not Palettes[Name] then return end
 		local Ok, Err = pcall(ApplyTheme, Name)
 		if not Ok then
@@ -9729,8 +9368,13 @@ do
 		pcall(function() -- storage is executor-only and may be missing
 			if type(writefile) == "function" then writefile(ThemeFile, Name) end
 		end)
-		ShowToast("Theme: " .. Name, Theme.Accent1)
+		if not Silent then ShowToast("Theme: " .. Name, Theme.Accent1) end
+		pcall(UpdateFooter)
 	end
+	State.Palettes, State.ThemeOrder, State.ColorKey = Palettes, ThemeOrder, ColorKey
+	State.GetTheme = function() return CurrentTheme end
+	State.SetTheme = SetTheme
+	State.Recolor = function(Map) Recolor(Map, nil) end
 
 	State.CycleTheme = function()
 		for Index, Name in ipairs(ThemeOrder) do
@@ -9871,7 +9515,7 @@ do
 	-- Theme
 	Section("THEME", 62)
 	local ThemeButtons = {}
-	for Index, Name in ipairs(ThemeOrder) do
+	for Index, Name in ipairs({ "Christmas", "Slate" }) do -- the full list lives on the APPEARANCE tab
 		local Button = MakeButton(Page, Name:upper(), UDim2.new((Index - 1) / 2, Index == 1 and 12 or 4, 0, 82),
 			UDim2.new(0.5, -16, 0, 32), false)
 		Track(Button.MouseButton1Click:Connect(function() SetTheme(Name) end))
@@ -10173,6 +9817,1284 @@ do
 	end
 end
 
+-- V6 COLOUR PICKER BUILDER: one reusable picker (saturation/value square + hue bar) used by the
+-- Accent colour setting and the Clothing tint tool.
+do
+	local function IsPointer(Input)
+		return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch
+	end
+
+	-- Parent: container, Position: UDim2, Initial: Color3, OnChange(Color3). Returns { Holder, Set, Get }.
+	function State.BuildColorPicker(Parent, Position, Initial, OnChange)
+		local Hue, Sat, Val = Initial:ToHSV()
+		Hue = math.min(Hue, 0.999)
+		local Holder = Create("Frame", {
+			Name = "ColorPicker", Size = UDim2.fromOffset(234, 112), Position = Position, BackgroundTransparency = 1, Parent = Parent,
+		})
+		local SV = Create("TextButton", {
+			Name = "PickerSV", Size = UDim2.fromOffset(200, 112), BackgroundColor3 = Color3.fromHSV(Hue, 1, 1),
+			BorderSizePixel = 0, ClipsDescendants = true, Text = "", AutoButtonColor = false, Parent = Holder,
+		}, { Corner(8) })
+		SV:SetAttribute("NoFx", true)
+		Create("Frame", { -- white -> transparent, left to right
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Active = false, Parent = SV,
+		}, { Create("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+		Create("Frame", { -- transparent -> black, top to bottom
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Active = false, Parent = SV,
+		}, { Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }) }) })
+		local SVKnob = Create("Frame", {
+			Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 5, Parent = SV,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }) })
+
+		local HueBar = Create("TextButton", {
+			Name = "PickerHue", Size = UDim2.fromOffset(24, 112), Position = UDim2.fromOffset(208, 0), BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0, Text = "", AutoButtonColor = false, Parent = Holder,
+		}, { Corner(8), Create("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+			ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+			ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+			ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 1, 1)) }) }) })
+		HueBar:SetAttribute("NoFx", true)
+		local HueKnob = Create("Frame", {
+			Size = UDim2.new(1, 6, 0, 6), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 5, Active = false, Parent = HueBar,
+		}, { Corner(3), Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1 }) })
+
+		local Picker = { Holder = Holder }
+		local function Visuals()
+			SV.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
+			SVKnob.Position = UDim2.fromScale(Sat, 1 - Val)
+			HueKnob.Position = UDim2.new(0.5, 0, Hue, 0)
+		end
+		function Picker.Get() return Color3.fromHSV(Hue, Sat, Val) end
+		function Picker.Set(Color)
+			Hue, Sat, Val = Color:ToHSV()
+			Hue = math.min(Hue, 0.999)
+			Visuals()
+		end
+		Visuals()
+
+		local Dragging
+		local function Drag(Input)
+			if Dragging == "SV" then
+				Sat = math.clamp((Input.Position.X - SV.AbsolutePosition.X) / math.max(SV.AbsoluteSize.X, 1), 0, 1)
+				Val = 1 - math.clamp((Input.Position.Y - SV.AbsolutePosition.Y) / math.max(SV.AbsoluteSize.Y, 1), 0, 1)
+			elseif Dragging == "Hue" then
+				Hue = math.clamp((Input.Position.Y - HueBar.AbsolutePosition.Y) / math.max(HueBar.AbsoluteSize.Y, 1), 0, 0.999)
+			else
+				return
+			end
+			Visuals()
+			if OnChange then OnChange(Color3.fromHSV(Hue, Sat, Val)) end
+		end
+		Track(SV.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "SV" Drag(Input) end end))
+		Track(HueBar.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "Hue" Drag(Input) end end))
+		Track(UserInputService.InputChanged:Connect(function(Input)
+			if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+				Drag(Input)
+			end
+		end))
+		Track(UserInputService.InputEnded:Connect(function(Input) if IsPointer(Input) then Dragging = nil end end))
+		return Picker
+	end
+end
+
+-- V6 APPEARANCE ENGINE. All twelve cosmetic settings live in State.Appearance, are applied by
+-- the functions in State.AppearanceApply, are saved to FrostedAppearance_V6.json (where the
+-- executor supports files) and are edited from the APPEARANCE tab (built after this block).
+do
+	local Lighting = game:GetService("Lighting")
+	local SETTINGS_FILE = "FrostedAppearance_V6.json"
+	local PROFILES_FILE = "FrostedAppearanceProfiles_V6.json"
+	local LEGACY_THEME_FILE = "FrostedTheme.txt"
+
+	-- Version badge in the title bar
+	Create("TextLabel", {
+		Name = "VersionBadge", Size = UDim2.fromOffset(30, 18), Position = UDim2.new(1, -182, 0, 14), BackgroundColor3 = Theme.Accent2,
+		Text = "V6", Font = Enum.Font.GothamBlack, TextSize = 10, TextColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = TitleBar,
+	}, { Corner(9) })
+
+	local Files = {}
+	function Files.Read(Name)
+		local Text
+		pcall(function() if type(isfile) == "function" and isfile(Name) then Text = readfile(Name) end end)
+		return Text
+	end
+	function Files.Write(Name, Text)
+		local Ok = false
+		pcall(function() if type(writefile) == "function" then writefile(Name, Text) Ok = true end end)
+		return Ok
+	end
+	State.AppearanceFiles = Files
+
+	local function DeepCopy(Value)
+		if type(Value) ~= "table" then return Value end
+		local Copy = {}
+		for Key, Item in pairs(Value) do Copy[Key] = DeepCopy(Item) end
+		return Copy
+	end
+
+	local function Defaults()
+		return {
+			Theme = "Christmas",
+			Accent = nil, -- { r, g, b } 0-255, or nil to use the theme's own accent
+			Background = { Style = "Off", Speed = 1 },
+			Cursor = { On = false, Style = "Dot", Size = 14, UseAccent = true },
+			Buttons = { Style = "Press", Speed = 1 },
+			Blur = { On = false, Size = 10 },
+			Scale = 1,
+			Corner = 1,
+			Notify = { Duration = 1, Position = "Bottom", Style = "Solid" },
+			Sound = { On = false, Hover = false, Pack = "Classic", Volume = 0.5, Custom = { Click = "", Hover = "", Toggle = "", Notify = "" } },
+			Sidebar = { Labels = "Full", Indicator = "Both", Groups = true, Size = "Normal", Opacity = 0, Transition = "Slide", Remember = false, LastTab = "Home" },
+		}
+	end
+
+	-- Copy values from Src into Dst, keeping only keys that exist in Dst with the same type.
+	local function Merge(Dst, Src)
+		if type(Src) ~= "table" then return end
+		for Key, Value in pairs(Src) do
+			local Existing = Dst[Key]
+			if Key == "Accent" then
+				if type(Value) == "table" and type(Value[1]) == "number" and type(Value[2]) == "number" and type(Value[3]) == "number" then
+					Dst.Accent = { math.clamp(Value[1], 0, 255), math.clamp(Value[2], 0, 255), math.clamp(Value[3], 0, 255) }
+				end
+			elseif type(Existing) == "table" and type(Value) == "table" then
+				Merge(Existing, Value)
+			elseif Existing ~= nil and type(Existing) == type(Value) then
+				Dst[Key] = Value
+			end
+		end
+	end
+
+	local A = Defaults()
+	State.Appearance = A
+	local Apply = {}
+	State.AppearanceApply = Apply
+
+	local function Rebind()
+		State.SidebarCfg = A.Sidebar
+		State.UIScaleMult = math.clamp(A.Scale, 0.6, 1.5)
+		State.AnimSpeed = math.clamp(A.Buttons.Speed, 0.25, 3) -- global transition speed (higher = slower)
+		State.ToastDurationMult = math.clamp(A.Notify.Duration, 0.4, 3)
+		State.ToastTop = A.Notify.Position == "Top"
+		State.ToastStyle = A.Notify.Style
+	end
+	Rebind()
+
+	local SaveToken = 0
+	local function SaveNow()
+		local Ok, Text = pcall(function() return HttpService:JSONEncode({ version = 1, settings = A }) end)
+		return Ok and Files.Write(SETTINGS_FILE, Text)
+	end
+	local function Save()
+		SaveToken += 1
+		local Mine = SaveToken		task.delay(0.6, function() if Mine == SaveToken then SaveNow() end end)
+	end
+	State.AppearanceSave, State.AppearanceSaveNow = Save, SaveNow
+
+	-- Extra themes. Each palette uses 18 distinct colours so a live recolour never confuses two tokens.
+	do
+		local function C(R, G, B) return Color3.fromRGB(R, G, B) end
+		local Extra = {
+			Midnight = { Background = C(14, 12, 24), Card = C(24, 20, 40), CardHover = C(40, 33, 66), Text = C(240, 236, 252), SubText = C(160, 150, 190),
+				Accent1 = C(150, 98, 255), Accent2 = C(104, 60, 200), Ice = C(190, 176, 230), Pine = C(64, 188, 160), Gold = C(244, 190, 90),
+				GoldDeep = C(232, 130, 70), Good = C(96, 214, 150), Bad = C(244, 98, 120), Warn = C(244, 200, 100), Muted = C(96, 86, 130),
+				HeroA = C(64, 36, 120), HeroB = C(36, 24, 72), HeroC = C(28, 60, 96) },
+			Ocean = { Background = C(9, 18, 26), Card = C(14, 30, 42), CardHover = C(24, 50, 68), Text = C(230, 244, 250), SubText = C(136, 170, 186),
+				Accent1 = C(32, 178, 214), Accent2 = C(14, 120, 168), Ice = C(170, 214, 230), Pine = C(46, 184, 140), Gold = C(240, 200, 90),
+				GoldDeep = C(232, 138, 70), Good = C(80, 208, 150), Bad = C(240, 104, 104), Warn = C(240, 198, 96), Muted = C(78, 106, 122),
+				HeroA = C(12, 84, 124), HeroB = C(10, 46, 76), HeroC = C(14, 92, 92) },
+			Rose = { Background = C(24, 12, 18), Card = C(38, 20, 30), CardHover = C(60, 32, 48), Text = C(252, 238, 244), SubText = C(190, 150, 168),
+				Accent1 = C(240, 92, 150), Accent2 = C(186, 50, 108), Ice = C(236, 190, 212), Pine = C(80, 190, 150), Gold = C(246, 196, 96),
+				GoldDeep = C(236, 130, 84), Good = C(100, 212, 150), Bad = C(250, 100, 100), Warn = C(246, 200, 100), Muted = C(130, 92, 110),
+				HeroA = C(140, 30, 78), HeroB = C(80, 22, 52), HeroC = C(84, 36, 100) },
+			Forest = { Background = C(11, 20, 15), Card = C(18, 34, 25), CardHover = C(30, 56, 40), Text = C(234, 246, 238), SubText = C(146, 176, 154),
+				Accent1 = C(72, 196, 110), Accent2 = C(36, 140, 74), Ice = C(184, 220, 196), Pine = C(60, 170, 150), Gold = C(232, 190, 84),
+				GoldDeep = C(220, 128, 66), Good = C(112, 220, 132), Bad = C(236, 100, 100), Warn = C(236, 196, 92), Muted = C(84, 112, 92),
+				HeroA = C(24, 96, 52), HeroB = C(16, 58, 36), HeroC = C(22, 80, 84) },
+			Ember = { Background = C(20, 14, 10), Card = C(34, 24, 17), CardHover = C(56, 40, 28), Text = C(250, 242, 232), SubText = C(188, 164, 142),
+				Accent1 = C(255, 138, 40), Accent2 = C(206, 90, 16), Ice = C(238, 206, 170), Pine = C(96, 186, 120), Gold = C(248, 206, 92),
+				GoldDeep = C(232, 120, 56), Good = C(120, 214, 130), Bad = C(246, 92, 92), Warn = C(248, 204, 96), Muted = C(128, 104, 86),
+				HeroA = C(140, 64, 14), HeroB = C(84, 38, 14), HeroC = C(110, 30, 40) },
+		}
+		for _, Name in ipairs({ "Midnight", "Ocean", "Rose", "Forest", "Ember" }) do
+			State.Palettes[Name] = Extra[Name]
+			table.insert(State.ThemeOrder, Name)
+		end
+	end
+
+	----------------------------------------------------------------
+	-- 1. THEMES and 2. ACCENT COLOUR
+	----------------------------------------------------------------
+	local function KeyOf(Color) return State.ColorKey(Color) end
+
+	function Apply.Accent()
+		local Base = State.Palettes[State.GetTheme()]
+		if not Base then return end
+		local New1, New2 = Base.Accent1, Base.Accent2
+		if A.Accent then
+			New1 = Color3.fromRGB(A.Accent[1], A.Accent[2], A.Accent[3])
+			local H, S, V = New1:ToHSV()
+			New2 = Color3.fromHSV(H, S, V * 0.68)
+			-- never collide with another palette colour, or a later theme switch would recolour it too
+			for Token, Colour in pairs(Base) do
+				if Token ~= "Accent1" and Token ~= "Accent2" then
+					if KeyOf(Colour) == KeyOf(New1) then New1 = Color3.fromRGB(math.clamp(A.Accent[1] + 2, 0, 255), A.Accent[2], A.Accent[3]) end
+					if KeyOf(Colour) == KeyOf(New2) then New2 = Color3.fromHSV(H, S, V * 0.66) end
+				end
+			end
+		end
+		local Map = {}
+		if KeyOf(Theme.Accent1) ~= KeyOf(New1) then Map[KeyOf(Theme.Accent1)] = New1 end
+		if KeyOf(Theme.Accent2) ~= KeyOf(New2) then Map[KeyOf(Theme.Accent2)] = New2 end
+		Theme.Accent1, Theme.Accent2 = New1, New2
+		if next(Map) ~= nil then State.Recolor(Map) end
+	end
+
+	State.OnThemeApplied = function()
+		if A.Accent then Apply.Accent() end
+	end
+
+	function Apply.Theme(Silent)
+		if not State.Palettes[A.Theme] then A.Theme = State.GetTheme() return end
+		if State.GetTheme() ~= A.Theme then State.SetTheme(A.Theme, Silent) end
+	end
+
+	----------------------------------------------------------------
+	-- 3. ANIMATED BACKGROUNDS (behind every page, inside the window)
+	----------------------------------------------------------------
+	local BG = { Holder = nil, Items = {}, Style = "Off", Clock = 0, Tick = 0 }
+	local function BuildBackground()
+		if BG.Holder then BG.Holder:Destroy() BG.Holder = nil end
+		table.clear(BG.Items)
+		BG.Style = A.Background.Style
+		if BG.Style == "Off" then return end
+		BG.Holder = Create("Frame", {
+			Name = "AnimBG", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ClipsDescendants = true, ZIndex = 0, Active = false, Parent = Main,
+		}, { Corner(16) })
+		if BG.Style == "Aurora" then
+			for Index = 1, 2 do
+				local Layer = Create("Frame", {
+					Name = "Aurora" .. Index, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(2.2, 2.2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = Index == 1 and 0.9 or 0.93,
+					BorderSizePixel = 0, Active = false, Parent = BG.Holder,
+				}, { Create("UIGradient", { Name = "G", Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Theme.Accent1), ColorSequenceKeypoint.new(0.5, Theme.Ice), ColorSequenceKeypoint.new(1, Theme.Accent2) }) }) })
+				BG.Items[Index] = Layer
+			end
+		elseif BG.Style == "Particles" then
+			for Index = 1, 28 do
+				local Size = math.random(3, 7)
+				BG.Items[Index] = {
+					Frame = Create("Frame", {
+						Size = UDim2.fromOffset(Size, Size), Position = UDim2.fromScale(math.random(), math.random()),
+						BackgroundColor3 = Index % 2 == 0 and Theme.Accent1 or Theme.Ice, BackgroundTransparency = 0.72 + math.random() * 0.2,
+						BorderSizePixel = 0, Active = false, Parent = BG.Holder,
+					}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+					X = math.random(), Y = math.random(), Speed = 0.02 + math.random() * 0.05, Drift = (math.random() - 0.5) * 0.02,
+				}
+			end
+		elseif BG.Style == "Pulse" then
+			for Index = 1, 2 do
+				BG.Items[Index] = Create("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5), Position = Index == 1 and UDim2.fromScale(0.15, 0.2) or UDim2.fromScale(0.9, 0.9),
+					Size = UDim2.fromOffset(420, 420), BackgroundColor3 = Index == 1 and Theme.Accent1 or Theme.Accent2,
+					BackgroundTransparency = 0.92, BorderSizePixel = 0, Active = false, Parent = BG.Holder,
+				}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+			end
+		end
+	end
+	function Apply.Background() BuildBackground() end
+
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not BG.Holder or not Main.Visible then return end
+		BG.Tick += Delta
+		if BG.Tick < 1 / 30 then return end
+		local Step = BG.Tick
+		BG.Tick = 0
+		local Speed = math.clamp(A.Background.Speed, 0.2, 3)
+		BG.Clock += Step * Speed
+		if BG.Style == "Aurora" then
+			for Index, Layer in ipairs(BG.Items) do
+				Layer.Rotation = (BG.Clock * (Index == 1 and 6 or -4)) % 360
+				local Gradient = Layer:FindFirstChild("G")
+				if Gradient then
+					Gradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.Accent1), ColorSequenceKeypoint.new(0.5, Theme.Ice), ColorSequenceKeypoint.new(1, Theme.Accent2) })
+				end
+			end
+		elseif BG.Style == "Particles" then
+			for Index, Dot in ipairs(BG.Items) do
+				Dot.Y -= Dot.Speed * Step * Speed
+				Dot.X += Dot.Drift * Step * Speed
+				if Dot.Y < -0.05 then Dot.Y = 1.05 Dot.X = math.random() end
+				if Dot.X < -0.05 then Dot.X = 1.05 elseif Dot.X > 1.05 then Dot.X = -0.05 end
+				Dot.Frame.Position = UDim2.fromScale(Dot.X, Dot.Y)
+				Dot.Frame.BackgroundColor3 = Index % 2 == 0 and Theme.Accent1 or Theme.Ice
+			end
+		elseif BG.Style == "Pulse" then
+			for Index, Glow in ipairs(BG.Items) do
+				Glow.BackgroundTransparency = 0.9 + (math.sin(BG.Clock * 1.1 + Index * 2) + 1) * 0.035
+				Glow.BackgroundColor3 = Index == 1 and Theme.Accent1 or Theme.Accent2
+			end
+		end
+	end))
+
+	----------------------------------------------------------------
+	-- 4. CUSTOM CURSOR (mouse only; the system cursor is restored whenever it is hidden)
+	----------------------------------------------------------------
+	local Cursor = { Frame = nil, Hidden = false, Original = nil }
+	local function RestoreSystemCursor()
+		if Cursor.Hidden then
+			Cursor.Hidden = false
+			pcall(function() UserInputService.MouseIconEnabled = Cursor.Original ~= false end)
+		end
+	end
+	local function BuildCursor()
+		if Cursor.Frame then Cursor.Frame:Destroy() Cursor.Frame = nil end
+		if not A.Cursor.On or not UserInputService.MouseEnabled then RestoreSystemCursor() return end
+		local Size = math.clamp(A.Cursor.Size, 8, 40)
+		local Colour = A.Cursor.UseAccent and Theme.Accent1 or Color3.new(1, 1, 1)
+		local Root = Create("Frame", {
+			Name = "FrostedCursor", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(Size, Size), BackgroundTransparency = 1,
+			ZIndex = 9000, Active = false, Visible = false, Parent = Gui,
+		})
+		local Style = A.Cursor.Style
+		if Style == "Ring" then
+			Create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Active = false, ZIndex = 9001, Parent = Root },
+				{ Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Name = "Cur", Color = Colour, Thickness = 2.5 }) })
+		elseif Style == "Cross" then
+			for _, Spec in ipairs({ { UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 0.5, -1) }, { UDim2.new(0, 2, 1, 0), UDim2.new(0.5, -1, 0, 0) } }) do
+				Create("Frame", { Name = "Cur", Size = Spec[1], Position = Spec[2], BackgroundColor3 = Colour, BorderSizePixel = 0, Active = false, ZIndex = 9001, Parent = Root })
+			end
+		elseif Style == "Diamond" then
+			Create("Frame", { Name = "Cur", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), Rotation = 45,
+				BackgroundColor3 = Colour, BorderSizePixel = 0, Active = false, ZIndex = 9001, Parent = Root }, { Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.4 }) })
+		else -- Dot
+			Create("Frame", { Name = "Cur", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Colour, BorderSizePixel = 0, Active = false, ZIndex = 9001, Parent = Root },
+				{ Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.35 }) })
+		end
+		Cursor.Frame = Root
+	end
+	function Apply.Cursor()
+		if A.Cursor.On and not UserInputService.MouseEnabled then
+			A.Cursor.On = false
+			ShowToast("Custom cursor needs a mouse; this device has none", Theme.Warn)
+		end
+		BuildCursor()
+	end
+	Track(RunService.RenderStepped:Connect(function()
+		local Root = Cursor.Frame
+		if not Root then return end
+		local Point = UserInputService:GetMouseLocation()
+		local Position, Size = Main.AbsolutePosition, Main.AbsoluteSize
+		local Inside = Main.Visible and Point.X >= Position.X and Point.X <= Position.X + Size.X and Point.Y >= Position.Y and Point.Y <= Position.Y + Size.Y
+		Root.Visible = Inside
+		if Inside then
+			Root.Position = UDim2.fromOffset(Point.X, Point.Y)
+			if not Cursor.Hidden then
+				Cursor.Original = UserInputService.MouseIconEnabled
+				Cursor.Hidden = true
+			end
+			UserInputService.MouseIconEnabled = false
+		else
+			RestoreSystemCursor()
+		end
+	end))
+	Track(Gui.Destroying:Connect(RestoreSystemCursor))
+
+	----------------------------------------------------------------
+	-- 5. BUTTON ANIMATION STYLES and 10. UI SOUNDS (both wired once per button)
+	----------------------------------------------------------------
+	local Wired = setmetatable({}, { __mode = "k" })
+	local SoundHolder
+	local SoundObjects = {}
+	local Packs = {
+		Classic = { Click = "rbxasset://sounds/button.wav", Hover = "rbxasset://sounds/clickfast.wav", Toggle = "rbxasset://sounds/switch.wav", Notify = "rbxasset://sounds/electronicpingshort.wav" },
+	}
+	local PackSpeed = { Classic = { Click = 1, Hover = 1.25, Toggle = 1, Notify = 1 }, Soft = { Click = 1.5, Hover = 1.8, Toggle = 1.35, Notify = 1.3 } }
+	local function SoundIdFrom(Text)
+		Text = tostring(Text or ""):match("^%s*(.-)%s*$")
+		if Text:match("^%d+$") then return "rbxassetid://" .. Text end
+		if Text:match("^rbxassetid://%d+$") or Text:match("^rbxasset://[%w_/%.%-]+$") then return Text end
+		return nil
+	end
+	function State.PlayUISound(Kind, Force)
+		if not (A.Sound.On or Force) then return end
+		if Kind == "Hover" and not (A.Sound.Hover or Force) then return end
+		local Id, Speed, Volume
+		if A.Sound.Pack == "Custom" then
+			Id = SoundIdFrom(A.Sound.Custom[Kind])
+			Speed = 1
+			Volume = A.Sound.Volume
+		else
+			Id = Packs.Classic[Kind]
+			Speed = (PackSpeed[A.Sound.Pack] or PackSpeed.Classic)[Kind] or 1
+			Volume = A.Sound.Volume * (A.Sound.Pack == "Soft" and 0.6 or 1) * (Kind == "Hover" and 0.5 or 1)
+		end
+		if not Id then return end
+		if not SoundHolder or not SoundHolder.Parent then
+			SoundHolder = Create("Folder", { Name = "FrostedUISounds", Parent = Gui })
+			table.clear(SoundObjects)
+		end
+		local Sound = SoundObjects[Kind]
+		if not Sound or not Sound.Parent then
+			Sound = Create("Sound", { Name = Kind, Parent = SoundHolder })
+			SoundObjects[Kind] = Sound
+		end
+		if Sound.SoundId ~= Id then Sound.SoundId = Id end
+		Sound.Volume = math.clamp(Volume, 0, 2)
+		Sound.PlaybackSpeed = Speed
+		Sound.TimePosition = 0
+		Sound:Play()
+		return Sound
+	end
+
+	local function FxScale(Button)
+		local Existing = Button:FindFirstChild("PressScale") or Button:FindFirstChild("FrostedBtnScale")
+		if Existing and Existing:IsA("UIScale") then return Existing end
+		return Create("UIScale", { Name = "FrostedBtnScale", Parent = Button })
+	end
+	local function FxGlow(Button)
+		local Existing = Button:FindFirstChild("FrostedGlow")
+		if Existing then return Existing end
+		return Create("UIStroke", { Name = "FrostedGlow", Color = Theme.Accent1, Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = Button })
+	end
+	local function Wire(Object)
+		if Wired[Object] or not (Object:IsA("TextButton") or Object:IsA("ImageButton")) then return end
+		Wired[Object] = true
+		local Hovering = false
+		local function Animates()
+			if Object:GetAttribute("NoFx") then return false end
+			if State.Sidebar and Object.Parent == State.Sidebar.Bar then return false end
+			if Object:IsA("TextButton") and Object.Text == "" and Object.BackgroundTransparency >= 0.99 then return false end
+			return A.Buttons.Style ~= "Off" and A.Buttons.Style ~= nil
+		end
+		Object.MouseEnter:Connect(function()
+			Hovering = true
+			State.PlayUISound("Hover")
+			if not Animates() then return end
+			local Style = A.Buttons.Style
+			if Style == "Pop" then Tween(FxScale(Object), 0.15, { Scale = 1.06 }, Enum.EasingStyle.Back)
+			elseif Style == "Glow" then Tween(FxGlow(Object), 0.15, { Transparency = 0.15 }) end
+		end)
+		Object.MouseLeave:Connect(function()
+			Hovering = false
+			if not Animates() then return end
+			local Style = A.Buttons.Style
+			task.defer(function()
+				if Style == "Pop" or Style == "Press" then Tween(FxScale(Object), 0.15, { Scale = 1 }) end
+				if Style == "Glow" then Tween(FxGlow(Object), 0.2, { Transparency = 1, Thickness = 2 }) end
+			end)
+		end)
+		Object.MouseButton1Down:Connect(function()
+			if not Animates() then return end
+			local Style = A.Buttons.Style
+			task.defer(function()
+				if Style == "Pop" or Style == "Press" then Tween(FxScale(Object), 0.08, { Scale = 0.94 })
+				elseif Style == "Glow" then Tween(FxGlow(Object), 0.08, { Transparency = 0, Thickness = 3.5 }) end
+			end)
+		end)
+		Object.MouseButton1Up:Connect(function()
+			if not Animates() then return end
+			local Style = A.Buttons.Style
+			task.defer(function()
+				if Style == "Pop" then Tween(FxScale(Object), 0.14, { Scale = Hovering and 1.06 or 1 }, Enum.EasingStyle.Back)
+				elseif Style == "Press" then Tween(FxScale(Object), 0.14, { Scale = 1 }, Enum.EasingStyle.Back)
+				elseif Style == "Glow" then Tween(FxGlow(Object), 0.15, { Transparency = Hovering and 0.15 or 1, Thickness = 2 }) end
+			end)
+		end)
+		Object.MouseButton1Click:Connect(function()
+			local IsSwitch = Object:IsA("TextButton") and Object.Text == "" and math.abs(Object.Size.X.Offset - 42) < 1 and math.abs(Object.Size.Y.Offset - 20) < 1
+			State.PlayUISound(IsSwitch and "Toggle" or "Click")
+		end)
+	end
+	function Apply.Buttons()
+		-- Reset any leftover effect state when the style changes.
+		for Button in pairs(Wired) do
+			if Button.Parent then
+				local Glow = Button:FindFirstChild("FrostedGlow")
+				if Glow and A.Buttons.Style ~= "Glow" then Glow.Transparency = 1 end
+				local Scale = Button:FindFirstChild("FrostedBtnScale")
+				if Scale and A.Buttons.Style == "Off" then Scale.Scale = 1 end
+			end
+		end
+		Rebind()
+	end
+	Track(Gui.DescendantAdded:Connect(function(Object)
+		if Object:IsA("TextButton") or Object:IsA("ImageButton") then Wire(Object) end
+		if Object:IsA("UICorner") and Object:GetAttribute("FrostedBaseRadius") == nil and Object.CornerRadius.Scale == 0 then
+			Object:SetAttribute("FrostedBaseRadius", Object.CornerRadius.Offset)
+			if A.Corner ~= 1 then Object.CornerRadius = UDim.new(0, math.floor(Object.CornerRadius.Offset * A.Corner + 0.5)) end
+		end
+	end))
+	function Apply.WireAll()
+		local Seen = 0
+		for _, Object in ipairs(Gui:GetDescendants()) do
+			if Object:IsA("TextButton") or Object:IsA("ImageButton") then Wire(Object) end
+			Seen += 1
+			if Seen % 500 == 0 then task.wait() end
+		end
+	end
+
+	----------------------------------------------------------------
+	-- 6. GUI BLUR, 7. UI SCALE, 8. CORNERS
+	----------------------------------------------------------------
+	local Blur
+	function Apply.Blur()
+		if not Blur or not Blur.Parent then
+			Blur = Instance.new("BlurEffect")
+			Blur.Name = "FrostedGuiBlur"
+			Blur.Size = 0
+			Blur.Enabled = false
+			pcall(function() Blur.Parent = Lighting end)
+		end
+	end
+	Track(RunService.Heartbeat:Connect(function()
+		if not Blur or not Blur.Parent then return end
+		local Want = A.Blur.On and Main.Visible
+		local Size = Want and math.clamp(A.Blur.Size, 0, 30) or 0
+		if Blur.Size ~= Size then Blur.Size = Blur.Size + (Size - Blur.Size) * 0.25 end
+		if math.abs(Blur.Size - Size) < 0.2 then Blur.Size = Size end
+		Blur.Enabled = Blur.Size > 0.05
+	end))
+	Track(Gui.Destroying:Connect(function() if Blur then Blur:Destroy() end end))
+
+	function Apply.Scale()
+		Rebind()
+		local Effective = State.EffectiveScale()
+		Tween(Main.OpenScale, 0.2, { Scale = Effective })
+		local Pos = Main.Position
+		Main.Position = UDim2.new(Pos.X.Scale, Pos.X.Offset, 0.5, -(HEIGHT * Effective) / 2)
+	end
+
+	local CornerTouched = false
+	function Apply.Corner()
+		Rebind()
+		State.CornerScale = math.clamp(A.Corner, 0, 2)
+		if State.CornerScale == 1 and not CornerTouched then return end
+		CornerTouched = true
+		local Seen = 0
+		for _, Object in ipairs(Gui:GetDescendants()) do
+			if Object:IsA("UICorner") and Object.CornerRadius.Scale == 0 then
+				local Base = Object:GetAttribute("FrostedBaseRadius")
+				if Base == nil then
+					Base = Object.CornerRadius.Offset
+					Object:SetAttribute("FrostedBaseRadius", Base)
+				end
+				Object.CornerRadius = UDim.new(0, math.floor(Base * State.CornerScale + 0.5))
+			end
+			Seen += 1
+			if Seen % 600 == 0 then task.wait() end
+		end
+	end
+
+	----------------------------------------------------------------
+	-- 9. NOTIFICATIONS (read by ShowToast) and 11. SIDEBAR
+	----------------------------------------------------------------
+	function Apply.Notify() Rebind() end
+
+	function Apply.Sidebar()
+		State.SidebarCfg = A.Sidebar
+		local Side = State.Sidebar
+		if not Side then return end
+		local Cfg = A.Sidebar
+		local Height = ({ Compact = 28, Normal = 34, Large = 42 })[Cfg.Size] or 34
+		for Key, Data in pairs(Side.Buttons) do
+			Data.Button.Size = UDim2.new(1, -2, 0, Height)
+			local Full = Side.Labels[Key] or Data.Label.Text
+			if Cfg.Labels == "Icons" then
+				Data.Label.Text = Full:match("^(%S+)") or Full
+				Data.Label.TextXAlignment = Enum.TextXAlignment.Center
+				Data.Label.Position = UDim2.fromOffset(0, 0)
+				Data.Label.Size = UDim2.new(1, 0, 1, 0)
+				Data.Label.TextSize = 17
+			else
+				Data.Label.Text = Cfg.Labels == "Text" and ((Full:gsub("^%S+%s+", ""))) or Full
+				Data.Label.TextXAlignment = Enum.TextXAlignment.Left
+				Data.Label.Position = UDim2.fromOffset(10, 0)
+				Data.Label.Size = UDim2.new(1, -16, 1, 0)
+				Data.Label.TextSize = 10
+			end
+		end
+		for _, Child in ipairs(Side.Bar:GetChildren()) do
+			if Child:IsA("TextLabel") and Child.Name:sub(1, 5) == "Group" then Child.Visible = Cfg.Groups end
+		end
+		Side.Frame.BackgroundTransparency = math.clamp(Cfg.Opacity, 0, 0.9)
+		if State.RefreshTabStyles then State.RefreshTabStyles() end
+	end
+
+	function Apply.All()
+		local Steps = { "Theme", "Accent", "Background", "Cursor", "Buttons", "Blur", "Scale", "Corner", "Notify", "Sidebar" }
+		for _, Name in ipairs(Steps) do
+			local Ok, Err = pcall(Apply[Name], true)
+			if not Ok then warn("[Frosted NPC Avatar Changer] Appearance '" .. Name .. "' failed: " .. tostring(Err)) end
+		end
+	end
+
+	----------------------------------------------------------------
+	-- 12. PROFILES (named copies of every setting above)
+	----------------------------------------------------------------
+	local Profiles = {}
+	State.AppearanceProfiles = Profiles
+	Profiles.Builtin = {
+		{ Name = "Christmas Classic", Data = {} },
+		{ Name = "Clean Slate", Data = { Theme = "Slate", Corner = 0.6, Buttons = { Style = "Press" }, Sidebar = { Indicator = "Bar", Transition = "None" } } },
+		{ Name = "Neon Night", Data = { Theme = "Midnight", Accent = { 214, 74, 255 }, Corner = 1.4, Background = { Style = "Aurora", Speed = 1 },
+			Buttons = { Style = "Glow" }, Blur = { On = true, Size = 8 } } },
+		{ Name = "Minimal Dark", Data = { Theme = "Ocean", Corner = 0.35, Notify = { Style = "Minimal", Duration = 0.8 }, Sidebar = { Labels = "Icons", Groups = false, Size = "Compact" } } },
+	}
+	function Profiles.LoadSaved()
+		local Text = Files.Read(PROFILES_FILE)
+		local Out = {}
+		if Text then
+			local Ok, Decoded = pcall(function() return HttpService:JSONDecode(Text) end)
+			if Ok and type(Decoded) == "table" and type(Decoded.profiles) == "table" then
+				for _, Item in ipairs(Decoded.profiles) do
+					if type(Item) == "table" and type(Item.name) == "string" and type(Item.settings) == "table" then
+						table.insert(Out, { Name = Item.name:sub(1, 24), Data = Item.settings })
+					end
+				end
+			end
+		end
+		return Out
+	end
+	function Profiles.WriteSaved(List)
+		local Out = {}
+		for _, Item in ipairs(List) do table.insert(Out, { name = Item.Name, settings = Item.Data }) end
+		local Ok, Text = pcall(function() return HttpService:JSONEncode({ version = 1, profiles = Out }) end)
+		return Ok and Files.Write(PROFILES_FILE, Text)
+	end
+	function Profiles.Snapshot() return DeepCopy(A) end
+
+	-- Replace every setting with the defaults plus an optional partial override, then apply it all.
+	function State.AppearanceLoad(Partial)
+		local Fresh = Defaults()
+		Merge(Fresh, Partial or {})
+		for Key in pairs(A) do A[Key] = nil end
+		for Key, Value in pairs(Fresh) do A[Key] = Value end
+		Rebind()
+		Apply.All()
+		if State.AppearanceRefreshUI then State.AppearanceRefreshUI() end
+		Save()
+	end
+
+	-- Called once at the end of startup (replaces the old theme-only loader).
+	State.ApplySavedTheme = function()
+		local Text = Files.Read(SETTINGS_FILE)
+		local Loaded = false
+		if Text then
+			local Ok, Decoded = pcall(function() return HttpService:JSONDecode(Text) end)
+			if Ok and type(Decoded) == "table" and type(Decoded.settings) == "table" then
+				Merge(A, Decoded.settings)
+				Loaded = true
+			end
+		end
+		if not Loaded then
+			local Legacy = Files.Read(LEGACY_THEME_FILE)
+			if Legacy and State.Palettes[Legacy] then A.Theme = Legacy end
+		end
+		Rebind()
+		Apply.All()
+		Apply.WireAll()
+		if State.AppearanceRefreshUI then State.AppearanceRefreshUI() end
+		if A.Sidebar.Remember and TabPages[A.Sidebar.LastTab] and A.Sidebar.LastTab ~= "Owner" then
+			pcall(SwitchTab, A.Sidebar.LastTab)
+		end
+	end
+	State.OnTabChanged = function(Tab)
+		if A.Sidebar.Remember and Tab ~= "Owner" and A.Sidebar.LastTab ~= Tab then
+			A.Sidebar.LastTab = Tab
+			Save()
+		end
+	end
+
+	State.TestSounds = function()
+		local Sound = State.PlayUISound("Click", true)
+		if not Sound then
+			ShowToast("No valid sound is set for this pack", Theme.Warn)
+			return
+		end
+		task.delay(2.5, function()
+			if Sound.Parent and not Sound.IsLoaded then ShowToast("That sound could not be loaded on this client", Theme.Warn) end
+		end)
+	end
+end
+
+-- V6 APPEARANCE PAGE: scrolling list of cards, one per cosmetic feature, plus a live preview card.
+do
+	local Page = TabPages.Appearance
+	local A = State.Appearance
+	local Apply = State.AppearanceApply
+	local Refreshers = {}
+	local function SetSetting(Name) -- apply one feature and autosave
+		local Ok, Err = pcall(Apply[Name])
+		if not Ok then warn("[Frosted NPC Avatar Changer] Appearance '" .. Name .. "' failed: " .. tostring(Err)) end
+		State.AppearanceSave()
+	end
+
+	Title(Page, "APPEARANCE", "Customize how Frosted looks and feels. Every change applies live and is saved automatically.")
+
+	-- Pinned action bar
+	local ApplyBar = MakeButton(Page, "APPLY & SAVE", UDim2.fromOffset(12, 56), UDim2.fromOffset(130, 30), true)
+	local ResetBar = MakeButton(Page, "RESET ALL", UDim2.fromOffset(150, 56), UDim2.fromOffset(110, 30), false)
+	local StatusLabel = Create("TextLabel", {
+		Size = UDim2.new(1, -280, 0, 30), Position = UDim2.fromOffset(268, 56), BackgroundTransparency = 1, Text = "",
+		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Parent = Page,
+	})
+	local CanSave = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+	StatusLabel.Text = CanSave and "Autosaves to FrostedAppearance_V6.json" or "This executor has no file access: settings last for this session only."
+
+	local Scroll = Create("ScrollingFrame", {
+		Name = "AppearanceScroll", Size = UDim2.new(1, 0, 1, -96), Position = UDim2.fromOffset(0, 94), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Theme.Ice, ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = Page,
+	}, {
+		Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 10) }),
+		Create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 16) }),
+	})
+
+	----------------------------------------------------------------
+	-- Control builders
+	----------------------------------------------------------------
+	local UI = {}
+	local CardOrder = 0
+	local function Ord(Holder)
+		local N = (Holder:GetAttribute("n") or 0) + 1
+		Holder:SetAttribute("n", N)
+		return N
+	end
+
+	function UI.Card(Heading, Description)
+		CardOrder += 1
+		local Card = Create("Frame", {
+			Name = "Card", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Card,
+			BorderSizePixel = 0, LayoutOrder = CardOrder, Parent = Scroll,
+		}, {
+			Corner(12),
+			Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.9 }),
+			Create("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+			Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = Heading, Font = Enum.Font.GothamBlack, TextSize = 12,
+			TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = Ord(Card), Parent = Card,
+		})
+		Create("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = Description, Font = Enum.Font.Gotham,
+			TextSize = 11, TextColor3 = Theme.SubText, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = Ord(Card), Parent = Card,
+		})
+		return Card
+	end
+
+	local function Row(Card, Height)
+		return Create("Frame", { Size = UDim2.new(1, 0, 0, Height), BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card })
+	end
+
+	function UI.Segmented(Card, Label, Options, Get, OnChange)
+		local Holder = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }) })
+		Create("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = Label, Font = Enum.Font.GothamMedium, TextSize = 11,
+			TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, Parent = Holder,
+		})
+		local Strip = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2, Parent = Holder,
+		}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 6) }) })
+		local Buttons = {}
+		local function Paint()
+			local Current = Get()
+			for Value, Button in pairs(Buttons) do
+				local On = Value == Current
+				Button.BackgroundColor3 = On and Theme.Accent2 or Theme.CardHover
+				Button.TextColor3 = On and Color3.new(1, 1, 1) or Theme.SubText
+				local Stroke = Button:FindFirstChildOfClass("UIStroke")
+				if Stroke then Stroke.Transparency = On and 0.3 or 1 end
+			end
+		end
+		for Index, Option in ipairs(Options) do
+			local Value, Text = Option, Option
+			if type(Option) == "table" then Value, Text = Option[1], Option[2] end
+			Buttons[Value] = Create("TextButton", {
+				Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Theme.CardHover, Text = tostring(Text),
+				Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Theme.SubText, AutoButtonColor = false, LayoutOrder = Index, Parent = Strip,
+			}, { Corner(8), Create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+				Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+			Track(Buttons[Value].MouseButton1Click:Connect(function()
+				OnChange(Value)
+				Paint()
+			end))
+		end
+		Paint()
+		table.insert(Refreshers, Paint)
+		return { Paint = Paint, Holder = Holder }
+	end
+
+	function UI.Slider(Card, Label, Min, Max, Step, Get, Format, OnChange)
+		local Holder = Row(Card, 38)
+		Create("TextLabel", {
+			Size = UDim2.new(0.6, 0, 0, 16), BackgroundTransparency = 1, Text = Label, Font = Enum.Font.GothamMedium, TextSize = 11,
+			TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = Holder,
+		})
+		local ValueLabel = Create("TextLabel", {
+			Size = UDim2.new(0.4, 0, 0, 16), Position = UDim2.fromScale(0.6, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code,
+			TextSize = 11, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Right, Parent = Holder,
+		})
+		local TrackBar = Create("TextButton", {
+			Size = UDim2.new(1, -8, 0, 8), Position = UDim2.fromOffset(4, 24), BackgroundColor3 = Theme.Background, Text = "", AutoButtonColor = false, Parent = Holder,
+		}, { Corner(4) })
+		TrackBar:SetAttribute("NoFx", true)
+		local Fill = Create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent1, BorderSizePixel = 0, Active = false, Parent = TrackBar }, { Corner(4) })
+		local Knob = Create("Frame", {
+			Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0, Active = false, ZIndex = 3, Parent = TrackBar,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Theme.Accent1, Thickness = 2 }) })
+		local function Paint()
+			local Value = math.clamp(Get(), Min, Max)
+			local Alpha = (Value - Min) / (Max - Min)
+			Fill.Size = UDim2.fromScale(Alpha, 1)
+			Knob.Position = UDim2.fromScale(Alpha, 0.5)
+			ValueLabel.Text = Format(Value)
+		end
+		local Dragging = false
+		local function Drag(Input)
+			local Alpha = math.clamp((Input.Position.X - TrackBar.AbsolutePosition.X) / math.max(TrackBar.AbsoluteSize.X, 1), 0, 1)
+			local Value = Min + Alpha * (Max - Min)
+			Value = math.floor(Value / Step + 0.5) * Step
+			Value = math.clamp(tonumber(string.format("%.3f", Value)), Min, Max)
+			if Value ~= Get() then OnChange(Value) end
+			Paint()
+		end
+		local function IsPointer(Input) return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch end
+		Track(TrackBar.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = true Drag(Input) end end))
+		Track(UserInputService.InputChanged:Connect(function(Input)
+			if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then Drag(Input) end
+		end))
+		Track(UserInputService.InputEnded:Connect(function(Input) if IsPointer(Input) then Dragging = false end end))
+		Paint()
+		table.insert(Refreshers, Paint)
+		return { Paint = Paint }
+	end
+
+	function UI.Toggle(Card, Label, Get, OnChange)
+		local Holder = Row(Card, 28)
+		Create("TextLabel", {
+			Size = UDim2.new(1, -60, 1, 0), BackgroundTransparency = 1, Text = Label, Font = Enum.Font.GothamMedium, TextSize = 11,
+			TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = Holder,
+		})
+		local Switch = Create("TextButton", {
+			Size = UDim2.fromOffset(42, 20), Position = UDim2.new(1, -44, 0.5, -10), BackgroundColor3 = Theme.Background, Text = "", AutoButtonColor = false, Parent = Holder,
+		}, { Corner(10) })
+		local Knob = Create("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = Theme.SubText, Active = false, Parent = Switch }, { Corner(7) })
+		local function Paint(Animate)
+			local On = Get()
+			local Goal, KnobGoal = On and Theme.Pine or Theme.Background, On and Color3.new(1, 1, 1) or Theme.SubText
+			local KnobPos = On and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3)
+			if Animate then
+				Tween(Knob, 0.2, { Position = KnobPos, BackgroundColor3 = KnobGoal }, Enum.EasingStyle.Back)
+				Tween(Switch, 0.2, { BackgroundColor3 = Goal })
+			else
+				Knob.Position, Knob.BackgroundColor3, Switch.BackgroundColor3 = KnobPos, KnobGoal, Goal
+			end
+		end
+		Track(Switch.MouseButton1Click:Connect(function()
+			OnChange(not Get())
+			Paint(true)
+		end))
+		Paint(false)
+		table.insert(Refreshers, function() Paint(false) end)
+		return { Paint = Paint }
+	end
+
+	function UI.Button(Card, Text, OnClick, Primary, Width)
+		local Button = MakeButton(Card, Text, UDim2.new(), UDim2.fromOffset(Width or 170, 32), Primary)
+		Button.LayoutOrder = Ord(Card)
+		Track(Button.MouseButton1Click:Connect(OnClick))
+		return Button
+	end
+
+	function UI.Buttons(Card, Specs) -- a row of buttons {Text, OnClick, Primary}
+		local Holder = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		for Index, Spec in ipairs(Specs) do
+			local Button = MakeButton(Holder, Spec[1], UDim2.new(), UDim2.fromOffset(Spec[4] or 150, 32), Spec[3])
+			Button.LayoutOrder = Index
+			Track(Button.MouseButton1Click:Connect(Spec[2]))
+		end
+		return Holder
+	end
+
+	local Percent = function(Value) return string.format("%d%%", math.floor(Value * 100 + 0.5)) end
+
+	----------------------------------------------------------------
+	-- LIVE PREVIEW
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("LIVE PREVIEW", "These are real controls: they follow every setting below the moment you change it.")
+		local Strip = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		local One = MakeButton(Strip, "PRIMARY", UDim2.new(), UDim2.fromOffset(120, 34), true) One.LayoutOrder = 1
+		local Two = MakeButton(Strip, "SECONDARY", UDim2.new(), UDim2.fromOffset(120, 34), false) Two.LayoutOrder = 2
+		Track(One.MouseButton1Click:Connect(function() ShowToast("Preview: primary button", Theme.Accent1) end))
+		Track(Two.MouseButton1Click:Connect(function() ShowToast("Preview: secondary button", Theme.Good) end))
+		local Demo = false
+		UI.Toggle(Card, "Sample switch (try it)", function() return Demo end, function(Value) Demo = Value end)
+		UI.Buttons(Card, {
+			{ "TEST NOTIFICATION", function() ShowToast("This is how notifications look", Theme.Accent1) end, false, 170 },
+			{ "TEST SOUND", function() State.TestSounds() end, false, 140 },
+		})
+	end
+
+	----------------------------------------------------------------
+	-- 1. THEMES
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("1 \u{B7} CUSTOM UI THEMES", "Pick a colour scheme. The whole window is recoloured instantly; Christmas also shows the festive decorations.")
+		local Grid = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIGridLayout", { CellSize = UDim2.new(0.333, -6, 0, 46), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		local Buttons = {}
+		local function Paint()
+			for Name, Button in pairs(Buttons) do
+				local Stroke = Button:FindFirstChildOfClass("UIStroke")
+				if Stroke then
+					Stroke.Transparency = Name == A.Theme and 0.1 or 0.9
+					Stroke.Thickness = Name == A.Theme and 2 or 1
+				end
+			end
+		end
+		for Index, Name in ipairs(State.ThemeOrder) do
+			local Palette = State.Palettes[Name]
+			local Button = Create("TextButton", {
+				Name = Name, BackgroundColor3 = Palette.Card, Text = Name:upper(), Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Palette.Text,
+				TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, LayoutOrder = Index, Parent = Grid,
+			}, { Corner(10), Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }),
+				Create("UIStroke", { Color = Palette.Accent1, Thickness = 1, Transparency = 0.9, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+			Button:SetAttribute("Swatch", true) -- keeps the theme's own preview colours when the live theme changes
+			for Dot, Token in ipairs({ "Accent1", "Gold", "Pine", "Ice" }) do
+				local Chip = Create("Frame", {
+					Size = UDim2.fromOffset(12, 12), Position = UDim2.new(0, 10 + (Dot - 1) * 16, 1, -18), BackgroundColor3 = Palette[Token], BorderSizePixel = 0, Parent = Button,
+				}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+				Chip:SetAttribute("Swatch", true)
+			end
+			Buttons[Name] = Button
+			Track(Button.MouseButton1Click:Connect(function()
+				A.Theme = Name
+				SetSetting("Theme")
+				Paint()
+			end))
+		end
+		Paint()
+		table.insert(Refreshers, Paint)
+	end
+
+	----------------------------------------------------------------
+	-- 2. ACCENT COLOUR
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("2 \u{B7} ACCENT COLOR", "Override the theme's accent with any colour. Buttons, highlights, gradients and indicators all follow it.")
+		local Holder = Row(Card, 112)
+		local Swatch = Create("Frame", { Size = UDim2.fromOffset(54, 30), Position = UDim2.fromOffset(250, 0), BackgroundColor3 = Theme.Accent1, BorderSizePixel = 0, Parent = Holder }, { Corner(8) })
+		Swatch:SetAttribute("Swatch", true)
+		local Hex = Create("TextLabel", {
+			Size = UDim2.fromOffset(80, 20), Position = UDim2.fromOffset(250, 36), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, TextSize = 11,
+			TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, Parent = Holder,
+		})
+		local function ShowSwatch(Color)
+			Swatch.BackgroundColor3 = Color
+			Hex.Text = string.format("#%02X%02X%02X", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
+		end
+		local Picker
+		local PendingAccent = 0
+		Picker = State.BuildColorPicker(Holder, UDim2.fromOffset(0, 0), Theme.Accent1, function(Color)
+			A.Accent = { math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5) }
+			ShowSwatch(Color)
+			PendingAccent += 1
+			local Mine = PendingAccent
+			task.delay(0.12, function() -- wait for the drag to pause: recolouring walks the whole window
+				if Mine == PendingAccent then SetSetting("Accent") end
+			end)
+		end)
+		ShowSwatch(Theme.Accent1)
+		UI.Buttons(Card, { { "USE THEME ACCENT", function()
+			A.Accent = nil
+			SetSetting("Accent")
+			Picker.Set(Theme.Accent1)
+			ShowSwatch(Theme.Accent1)
+		end, false, 170 } })
+		table.insert(Refreshers, function()
+			Picker.Set(Theme.Accent1)
+			ShowSwatch(Theme.Accent1)
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 3. ANIMATED BACKGROUND
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("3 \u{B7} ANIMATED BACKGROUNDS", "A subtle moving layer behind the pages. Aurora drifts gradients, Particles floats dots, Pulse breathes a soft glow.")
+		UI.Segmented(Card, "Style", { "Off", "Aurora", "Particles", "Pulse" }, function() return A.Background.Style end, function(Value)
+			A.Background.Style = Value
+			SetSetting("Background")
+		end)
+		UI.Slider(Card, "Animation speed", 0.2, 3, 0.1, function() return A.Background.Speed end, function(V) return string.format("%.1fx", V) end, function(Value)
+			A.Background.Speed = Value
+			State.AppearanceSave()
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 4. CURSOR
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("4 \u{B7} CUSTOM CURSOR", "Replaces the mouse pointer while it is over the window. Mouse only: touch devices have no cursor to replace.")
+		UI.Toggle(Card, "Enable custom cursor", function() return A.Cursor.On end, function(Value)
+			A.Cursor.On = Value
+			SetSetting("Cursor")
+		end)
+		UI.Segmented(Card, "Shape", { "Dot", "Ring", "Cross", "Diamond" }, function() return A.Cursor.Style end, function(Value)
+			A.Cursor.Style = Value
+			SetSetting("Cursor")
+		end)
+		UI.Slider(Card, "Size", 8, 40, 1, function() return A.Cursor.Size end, function(V) return V .. " px" end, function(Value)
+			A.Cursor.Size = Value
+			SetSetting("Cursor")
+		end)
+		UI.Toggle(Card, "Use accent colour (off = white)", function() return A.Cursor.UseAccent end, function(Value)
+			A.Cursor.UseAccent = Value
+			SetSetting("Cursor")
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 5. BUTTON ANIMATION STYLES
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("5 \u{B7} BUTTON ANIMATION STYLES", "How buttons react to hover and click. Press shrinks on click, Pop also grows on hover, Glow lights an accent outline. Duration scales every interface animation.")
+		UI.Segmented(Card, "Hover / click effect", { "Off", "Press", "Pop", "Glow" }, function() return A.Buttons.Style end, function(Value)
+			A.Buttons.Style = Value
+			SetSetting("Buttons")
+		end)
+		UI.Slider(Card, "Animation duration", 0.25, 3, 0.05, function() return A.Buttons.Speed end, function(V) return string.format("%.2fx", V) end, function(Value)
+			A.Buttons.Speed = Value
+			SetSetting("Buttons")
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 6. BLUR
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("6 \u{B7} GUI BLUR EFFECT", "Blurs the game behind the window while it is open. Removed automatically when the window is hidden.")
+		UI.Toggle(Card, "Enable background blur", function() return A.Blur.On end, function(Value)
+			A.Blur.On = Value
+			SetSetting("Blur")
+		end)
+		UI.Slider(Card, "Blur strength", 2, 30, 1, function() return A.Blur.Size end, function(V) return tostring(V) end, function(Value)
+			A.Blur.Size = Value
+			SetSetting("Blur")
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 7. UI SCALE and 8. CORNERS
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("7 \u{B7} CUSTOM UI SCALING", "Resize the whole interface. It can shrink freely but never grows larger than your screen allows.")
+		UI.Slider(Card, "Interface size", 0.6, 1.5, 0.05, function() return A.Scale end, Percent, function(Value)
+			A.Scale = Value
+			SetSetting("Scale")
+		end)
+	end
+	do
+		local Card = UI.Card("8 \u{B7} ROUNDED CORNER SETTINGS", "Change how round every button, card and panel is, from sharp squares to extra soft.")
+		UI.Slider(Card, "Corner roundness", 0, 2, 0.1, function() return A.Corner end, Percent, function(Value)
+			A.Corner = Value
+			SetSetting("Corner")
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 9. NOTIFICATIONS
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("9 \u{B7} NOTIFICATION CUSTOMIZER", "Controls the pop-up messages: how long they stay, where they slide in from, and how they look.")
+		UI.Slider(Card, "Display time", 0.4, 3, 0.1, function() return A.Notify.Duration end, function(V) return string.format("%.1fx", V) end, function(Value)
+			A.Notify.Duration = Value
+			SetSetting("Notify")
+		end)
+		UI.Segmented(Card, "Position", { { "Bottom", "Bottom" }, { "Top", "Top" } }, function() return A.Notify.Position end, function(Value)
+			A.Notify.Position = Value
+			SetSetting("Notify")
+		end)
+		UI.Segmented(Card, "Style", { "Solid", "Accent", "Minimal" }, function() return A.Notify.Style end, function(Value)
+			A.Notify.Style = Value
+			SetSetting("Notify")
+		end)
+		UI.Buttons(Card, { { "SHOW TEST NOTIFICATION", function() ShowToast("Notification preview: " .. A.Notify.Style .. ", " .. A.Notify.Position, Theme.Good) end, true, 200 } })
+	end
+
+	----------------------------------------------------------------
+	-- 10. SOUNDS
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("10 \u{B7} SOUND EFFECTS SETTINGS", "Interface sounds for clicks, switches and notifications. Off by default. Classic and Soft use built-in Roblox sounds; Custom takes your own sound IDs.")
+		UI.Toggle(Card, "Enable interface sounds", function() return A.Sound.On end, function(Value)
+			A.Sound.On = Value
+			State.AppearanceSave()
+		end)
+		UI.Toggle(Card, "Hover sounds", function() return A.Sound.Hover end, function(Value)
+			A.Sound.Hover = Value
+			State.AppearanceSave()
+		end)
+		local CustomBox
+		UI.Segmented(Card, "Sound pack", { "Classic", "Soft", "Custom" }, function() return A.Sound.Pack end, function(Value)
+			A.Sound.Pack = Value
+			if CustomBox then CustomBox.Visible = Value == "Custom" end
+			State.AppearanceSave()
+		end)
+		UI.Slider(Card, "Volume", 0, 1, 0.05, function() return A.Sound.Volume end, Percent, function(Value)
+			A.Sound.Volume = Value
+			State.AppearanceSave()
+		end)
+		CustomBox = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = A.Sound.Pack == "Custom", LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }) })
+		local Boxes = {}
+		for Index, Kind in ipairs({ "Click", "Hover", "Toggle", "Notify" }) do
+			local Box = Input(CustomBox, Kind .. " sound ID (number or rbxassetid://...)", UDim2.new(), UDim2.new(1, 0, 0, 30))
+			Box.LayoutOrder = Index
+			Box.Text = A.Sound.Custom[Kind]
+			Boxes[Kind] = Box
+			Track(Box.FocusLost:Connect(function()
+				A.Sound.Custom[Kind] = Box.Text
+				State.AppearanceSave()
+			end))
+		end
+		table.insert(Refreshers, function()
+			CustomBox.Visible = A.Sound.Pack == "Custom"
+			for Kind, Box in pairs(Boxes) do Box.Text = A.Sound.Custom[Kind] end
+		end)
+		UI.Buttons(Card, { { "TEST SOUND", function() State.TestSounds() end, false, 140 } })
+	end
+
+	----------------------------------------------------------------
+	-- 11. SIDEBAR
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("11 \u{B7} SIDEBAR CUSTOMIZATION", "Change how navigation looks and behaves: label style, active-tab indicator, row size, headers, opacity and page transition.")
+		local function Set(Key, Value)			A.Sidebar[Key] = Value
+			SetSetting("Sidebar")
+		end
+		UI.Segmented(Card, "Labels", { { "Full", "Icon + text" }, { "Text", "Text only" }, { "Icons", "Icons only" } }, function() return A.Sidebar.Labels end, function(V) Set("Labels", V) end)
+		UI.Segmented(Card, "Active tab indicator", { { "Both", "Pill + bar" }, "Pill", "Bar", { "None", "Text only" } }, function() return A.Sidebar.Indicator end, function(V) Set("Indicator", V) end)
+		UI.Segmented(Card, "Row size", { "Compact", "Normal", "Large" }, function() return A.Sidebar.Size end, function(V) Set("Size", V) end)
+		UI.Segmented(Card, "Page transition", { "Slide", "Drop", "None" }, function() return A.Sidebar.Transition end, function(V) Set("Transition", V) end)
+		UI.Slider(Card, "Sidebar transparency", 0, 0.9, 0.05, function() return A.Sidebar.Opacity end, Percent, function(V) Set("Opacity", V) end)
+		UI.Toggle(Card, "Show group headers (AVATAR / BUILD / SYSTEM)", function() return A.Sidebar.Groups end, function(V) Set("Groups", V) end)
+		UI.Toggle(Card, "Reopen on the last tab I used", function() return A.Sidebar.Remember end, function(V)
+			A.Sidebar.Remember = V
+			if V then A.Sidebar.LastTab = CurrentTab end
+			State.AppearanceSave()
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- 12. PROFILES
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("12 \u{B7} PROFILE PRESETS", "Save everything above as a named profile and switch between looks in one tap. Built-in profiles can't be deleted.")
+		local NameBox = Input(Card, "New profile name...", UDim2.new(), UDim2.new(1, 0, 0, 32))
+		NameBox.LayoutOrder = Ord(Card)
+		local Saved = State.AppearanceProfiles.LoadSaved()
+		local ListHolder = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = Ord(Card), Parent = Card,
+		}, { Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }) })
+		local Armed = {}
+		local Rebuild
+		local function ProfileRow(Item, Order, Builtin)
+			local Line = Create("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = Theme.CardHover, BackgroundTransparency = 0.4, BorderSizePixel = 0, LayoutOrder = Order, Parent = ListHolder }, { Corner(8) })
+			Create("TextLabel", {
+				Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = Item.Name .. (Builtin and "  \u{B7}  built-in" or ""),
+				Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Line,
+			})
+			local Load = MakeButton(Line, "LOAD", UDim2.new(1, -160, 0.5, -12), UDim2.fromOffset(70, 24), true)
+			Track(Load.MouseButton1Click:Connect(function()
+				State.AppearanceLoad(Item.Data)
+				ShowToast("Loaded profile: " .. Item.Name, Theme.Good)
+			end))
+			if not Builtin then
+				local Delete = MakeButton(Line, "DELETE", UDim2.new(1, -82, 0.5, -12), UDim2.fromOffset(72, 24), false)
+				Track(Delete.MouseButton1Click:Connect(function()
+					if Armed[Item] and os.clock() - Armed[Item] < 4 then
+						for Index, Candidate in ipairs(Saved) do
+							if Candidate == Item then table.remove(Saved, Index) break end
+						end
+						State.AppearanceProfiles.WriteSaved(Saved)
+						Rebuild()
+						ShowToast("Deleted profile: " .. Item.Name, Theme.Accent1)
+					else
+						Armed[Item] = os.clock()
+						Delete.Text = "SURE?"
+						task.delay(4, function() if Delete.Parent then Delete.Text = "DELETE" end end)
+					end
+				end))
+			end
+		end
+		function Rebuild()
+			for _, Child in ipairs(ListHolder:GetChildren()) do
+				if Child:IsA("Frame") then Child:Destroy() end
+			end
+			local Order = 0
+			for _, Item in ipairs(State.AppearanceProfiles.Builtin) do Order += 1 ProfileRow(Item, Order, true) end
+			for _, Item in ipairs(Saved) do Order += 1 ProfileRow(Item, Order, false) end
+		end
+		Rebuild()
+		UI.Buttons(Card, { { "SAVE CURRENT AS PROFILE", function()
+			local Name = (NameBox.Text:gsub("[^%w _%-]", "")):match("^%s*(.-)%s*$"):sub(1, 24)
+			if Name == "" then ShowToast("Type a profile name first", Theme.Warn) return end
+			for Index, Existing in ipairs(Saved) do
+				if Existing.Name:lower() == Name:lower() then table.remove(Saved, Index) break end
+			end
+			table.insert(Saved, { Name = Name, Data = State.AppearanceProfiles.Snapshot() })
+			if #Saved > 20 then table.remove(Saved, 1) end
+			local Wrote = State.AppearanceProfiles.WriteSaved(Saved)
+			NameBox.Text = ""
+			Rebuild()
+			ShowToast(Wrote and ("Saved profile: " .. Name) or ("Saved for this session only: " .. Name), Wrote and Theme.Good or Theme.Warn)
+		end, true, 220 } })
+	end
+
+	----------------------------------------------------------------
+	-- Pinned buttons
+	----------------------------------------------------------------
+	State.AppearanceRefreshUI = function()
+		for _, Paint in ipairs(Refreshers) do pcall(Paint) end
+	end
+	Track(ApplyBar.MouseButton1Click:Connect(function()
+		State.AppearanceApply.All()
+		local Wrote = State.AppearanceSaveNow()
+		ShowToast(Wrote and "Appearance applied and saved" or "Applied (this executor cannot save files)", Wrote and Theme.Good or Theme.Warn)
+	end))
+	local ResetArmed = 0
+	Track(ResetBar.MouseButton1Click:Connect(function()
+		if os.clock() - ResetArmed < 4 then
+			ResetArmed = 0
+			ResetBar.Text = "RESET ALL"
+			State.AppearanceLoad({})
+			ShowToast("Appearance reset to defaults", Theme.Accent1)
+		else
+			ResetArmed = os.clock()
+			ResetBar.Text = "TAP AGAIN"
+			task.delay(4, function() if ResetBar.Parent then ResetBar.Text = "RESET ALL" end end)
+		end
+	end))
+end
+
 -- OWNER WHITELIST + JUMPSCARE: only the listed usernames may open the Owner tab. Anyone else is
 -- bounced back to Home and gets a jumpscare. (Soft lock: it is a client-side name check, so anyone
 -- who can edit the script can remove it.)
@@ -10412,15 +11334,15 @@ do
 	end))
 end
 
--- CLOTHING TINT: colour the shirts and/or pants of friendly NPCs with a colour picker (saturation/
--- value square + hue bar) or preset swatches. This sets Shirt.Color3 / Pants.Color3 (a multiply
--- tint on the clothing texture), client-side only. A light poll keeps the tint on when the game or
--- the clothing adder replaces the clothing. RESET puts the clothes back to white (no tint).
+-- CLOTHING TINT: colour the shirts and/or pants of friendly NPCs with the shared colour picker or
+-- preset swatches. This sets Shirt.Color3 / Pants.Color3 (a multiply tint on the clothing texture),
+-- client-side only. A light poll keeps the tint on when the game or the clothing adder replaces the
+-- clothing. RESET puts the clothes back to white (no tint).
 do
 	local Page = TabPages.Clothing
 	State.ClothingTint = {} -- Shirt / Pants -> Color3
-	local Hue, Sat, Val = 0.0, 0.8, 0.9
 	local Target = "Both"
+	local Current = Color3.fromHSV(0, 0.8, 0.9)
 
 	SectionLabel(Page, "TINT SHIRT / PANTS", 312)
 	local TargetButtons = {}
@@ -10437,42 +11359,14 @@ do
 	end
 	RefreshTargetButtons()
 
-	-- Saturation (x) / value (y) square over the current hue
-	local SV = Create("Frame", {
-		Name = "TintSV", Size = UDim2.fromOffset(190, 112), Position = UDim2.fromOffset(12, 368),
-		BackgroundColor3 = Color3.fromHSV(Hue, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, Parent = Page,
-	}, { Corner(8) })
-	Create("Frame", { -- white -> transparent (left to right)
-		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = SV,
-	}, { Create("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
-	Create("Frame", { -- transparent -> black (top to bottom)
-		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = SV,
-	}, { Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }) }) })
-	local SVKnob = Create("Frame", {
-		Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 5, Parent = SV,
-	}, { Corner(7), Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }) })
-
-	local HueBar = Create("Frame", {
-		Name = "TintHue", Size = UDim2.fromOffset(24, 112), Position = UDim2.fromOffset(210, 368),
-		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = Page,
-	}, { Corner(8), Create("UIGradient", { Rotation = 90, Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
-		ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
-		ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
-		ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 1, 1)) }) }) })
-	local HueKnob = Create("Frame", {
-		Size = UDim2.new(1, 6, 0, 6), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 5, Parent = HueBar,
-	}, { Corner(3), Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1 }) })
-
 	local Preview = Create("Frame", {
-		Size = UDim2.fromOffset(60, 28), Position = UDim2.fromOffset(12, 488), BackgroundColor3 = Color3.fromHSV(Hue, Sat, Val), BorderSizePixel = 0, Parent = Page,
+		Size = UDim2.fromOffset(60, 28), Position = UDim2.fromOffset(12, 488), BackgroundColor3 = Current, BorderSizePixel = 0, Parent = Page,
 	}, { Corner(8) })
+	Preview:SetAttribute("Swatch", true)
 	local HexLabel = Create("TextLabel", {
 		Size = UDim2.fromOffset(120, 28), Position = UDim2.fromOffset(80, 488), BackgroundTransparency = 1, Text = "",
 		Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, Parent = Page,
 	})
-
-	local function Current() return Color3.fromHSV(Hue, Sat, Val) end
 
 	local function Enforce()
 		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
@@ -10485,19 +11379,14 @@ do
 		end
 	end
 
-	local function UpdateVisuals()
-		local Color = Current()
-		SV.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
-		SVKnob.Position = UDim2.fromScale(Sat, 1 - Val)
-		HueKnob.Position = UDim2.new(0.5, 0, Hue, 0)
-		Preview.BackgroundColor3 = Color
-		HexLabel.Text = string.format("#%02X%02X%02X", math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5))
+	local function ShowCurrent()
+		Preview.BackgroundColor3 = Current
+		HexLabel.Text = string.format("#%02X%02X%02X", math.floor(Current.R * 255 + 0.5), math.floor(Current.G * 255 + 0.5), math.floor(Current.B * 255 + 0.5))
 	end
 
 	local function ApplyTint()
-		local Color = Current()
-		if Target == "Shirt" or Target == "Both" then State.ClothingTint.Shirt = Color end
-		if Target == "Pants" or Target == "Both" then State.ClothingTint.Pants = Color end
+		if Target == "Shirt" or Target == "Both" then State.ClothingTint.Shirt = Current end
+		if Target == "Pants" or Target == "Both" then State.ClothingTint.Pants = Current end
 		pcall(Enforce)
 	end
 
@@ -10516,31 +11405,11 @@ do
 		ShowToast("Tint reset on " .. string.lower(Target), Theme.Accent1)
 	end
 
-	-- Dragging (mouse and touch)
-	local Dragging
-	local function Drag(Input)
-		if Dragging == "SV" then
-			Sat = math.clamp((Input.Position.X - SV.AbsolutePosition.X) / math.max(SV.AbsoluteSize.X, 1), 0, 1)
-			Val = 1 - math.clamp((Input.Position.Y - SV.AbsolutePosition.Y) / math.max(SV.AbsoluteSize.Y, 1), 0, 1)
-		elseif Dragging == "Hue" then
-			Hue = math.clamp((Input.Position.Y - HueBar.AbsolutePosition.Y) / math.max(HueBar.AbsoluteSize.Y, 1), 0, 0.999)
-		else
-			return
-		end
-		UpdateVisuals()
+	local Picker = State.BuildColorPicker(Page, UDim2.fromOffset(12, 368), Current, function(Color)
+		Current = Color
+		ShowCurrent()
 		ApplyTint()
-	end
-	local function IsPointer(Input)
-		return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch
-	end
-	Track(SV.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "SV" Drag(Input) end end))
-	Track(HueBar.InputBegan:Connect(function(Input) if IsPointer(Input) then Dragging = "Hue" Drag(Input) end end))
-	Track(UserInputService.InputChanged:Connect(function(Input)
-		if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
-			Drag(Input)
-		end
-	end))
-	Track(UserInputService.InputEnded:Connect(function(Input) if IsPointer(Input) then Dragging = nil end end))
+	end)
 
 	-- Preset swatches (2 rows of 8)
 	local Presets = {
@@ -10552,24 +11421,25 @@ do
 	for Index, Color in ipairs(Presets) do
 		local Column, Row = (Index - 1) % 8, math.floor((Index - 1) / 8)
 		local Swatch = Create("TextButton", {
-			Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(250 + Column * 36, 368 + Row * 36),
+			Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(262 + Column * 36, 368 + Row * 36),
 			BackgroundColor3 = Color, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Parent = Page,
 		}, { Corner(8), Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.7 }) })
+		Swatch:SetAttribute("Swatch", true) -- keep the exact preset colour when the theme changes
 		Track(Swatch.MouseButton1Click:Connect(function()
-			Hue, Sat, Val = Color:ToHSV()
-			Hue = math.min(Hue, 0.999)
-			UpdateVisuals()
+			Current = Color
+			Picker.Set(Color)
+			ShowCurrent()
 			ApplyTint()
 		end))
 	end
-	local ApplyButton = MakeButton(Page, "APPLY TINT", UDim2.fromOffset(250, 444), UDim2.fromOffset(136, 34), true)
-	local ResetButton = MakeButton(Page, "RESET TINT", UDim2.fromOffset(394, 444), UDim2.fromOffset(136, 34), false)
+	local ApplyButton = MakeButton(Page, "APPLY TINT", UDim2.fromOffset(262, 444), UDim2.fromOffset(136, 34), true)
+	local ResetButton = MakeButton(Page, "RESET TINT", UDim2.fromOffset(406, 444), UDim2.fromOffset(136, 34), false)
 	Track(ApplyButton.MouseButton1Click:Connect(function()
 		ApplyTint()
 		ShowToast("Tinted " .. string.lower(Target), Theme.Good)
 	end))
 	Track(ResetButton.MouseButton1Click:Connect(Reset))
-	UpdateVisuals()
+	ShowCurrent()
 
 	local Clock = 0
 	Track(RunService.Heartbeat:Connect(function(Delta)
@@ -11116,8 +11986,7 @@ do
 		end
 
 		local function RecordTrack(Animator, AnimationTrack)
-			if not AnimationTrack or not AnimationTrack.Animation then return end
-			local NPC = FindFriendlyNPC(Animator)
+			if not AnimationTrack or not AnimationTrack.Animation then return end			local NPC = FindFriendlyNPC(Animator)
 			if not NPC then return end
 			local AnimationId = AnimationTrack.Animation.AnimationId
 			if type(AnimationId) ~= "string" or AnimationId == "" then return end
