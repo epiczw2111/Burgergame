@@ -16,7 +16,7 @@
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then
@@ -235,7 +235,7 @@ Stroke.Transparency = 0.35
 Stroke.Parent = Main
 
 local Header = Instance.new("TextLabel")
-Header.Size = UDim2.new(1, -24, 0, 34)
+Header.Size = UDim2.new(1, -88, 0, 34)
 Header.Position = UDim2.fromOffset(12, 9)
 Header.BackgroundTransparency = 1
 Header.Font = Enum.Font.GothamBold
@@ -244,6 +244,7 @@ Header.TextColor3 = Color3.fromRGB(225, 238, 255)
 Header.TextSize = 14
 Header.TextXAlignment = Enum.TextXAlignment.Left
 Header.Parent = Main
+Header.Active = true
 
 local Subtitle = Instance.new("TextLabel")
 Subtitle.Size = UDim2.new(1, -24, 0, 22)
@@ -314,6 +315,70 @@ Close.TextColor3 = Color3.new(1, 1, 1)
 Close.TextSize = 12
 Close.Parent = Main
 Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 6)
+
+local Minimize = Instance.new("TextButton")
+Minimize.Size = UDim2.fromOffset(26, 26)
+Minimize.Position = UDim2.new(1, -66, 0, 8)
+Minimize.BackgroundColor3 = Color3.fromRGB(48, 75, 112)
+Minimize.BorderSizePixel = 0
+Minimize.Font = Enum.Font.GothamBold
+Minimize.Text = "—"
+Minimize.TextColor3 = Color3.new(1, 1, 1)
+Minimize.TextSize = 14
+Minimize.Parent = Main
+Instance.new("UICorner", Minimize).CornerRadius = UDim.new(0, 6)
+
+-- Drag the window by its title area (mouse and touch supported).
+local dragging = false
+local dragInput
+local dragStart
+local startPosition
+
+Track(Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = Main.Position
+        dragInput = input
+    end
+end))
+
+Track(UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPosition.X.Scale, startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+        )
+    end
+end))
+
+Track(UserInputService.InputEnded:Connect(function(input)
+    if input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+        dragInput = nil
+    end
+end))
+
+local IsMinimized = false
+local ExpandedSize = Main.Size
+local function SetMinimized(state)
+    IsMinimized = state
+    Subtitle.Visible = not state
+    UserInput.Visible = not state
+    ApplyButton.Visible = not state
+    RefreshButton.Visible = not state
+    Status.Visible = not state
+    Main.Size = state and UDim2.fromOffset(390, 50) or ExpandedSize
+    Minimize.Text = state and "+" or "—"
+end
+
+Track(Minimize.MouseButton1Click:Connect(function()
+    SetMinimized(not IsMinimized)
+end))
 
 local function SetStatus(message, color)
     if Status and Status.Parent then
