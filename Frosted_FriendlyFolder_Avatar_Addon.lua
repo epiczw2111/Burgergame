@@ -165,6 +165,32 @@ local function ResolveUserId(value)
     return userId
 end
 
+-- Restore the classic R6 head alignment after an avatar is applied.
+-- R6 default: Head center is 1.5 studs above Torso, with no extra rotation.
+local function ResetR6Head(npc)
+    local humanoid = npc:FindFirstChildOfClass("Humanoid")
+    local head = npc:FindFirstChild("Head")
+    local torso = npc:FindFirstChild("Torso")
+    if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R6
+        or not head or not head:IsA("BasePart")
+        or not torso or not torso:IsA("BasePart") then
+        return false, "Not a standard R6 rig"
+    end
+
+    local neck = torso:FindFirstChild("Neck") or head:FindFirstChild("Neck")
+    if not neck or not neck:IsA("Motor6D") then
+        return false, "R6 Neck Motor6D not found"
+    end
+
+    neck.Part0 = torso
+    neck.Part1 = head
+    neck.C0 = CFrame.new(0, 1, 0)
+    neck.C1 = CFrame.new(0, -0.5, 0)
+    neck.Transform = CFrame.new()
+    head.CFrame = torso.CFrame * CFrame.new(0, 1.5, 0)
+    return true
+end
+
 local function ApplyToNPC(npc, description)
     if not Alive or not npc or not npc.Parent or not IsNPCModel(npc) then
         return false, "NPC model or Humanoid unavailable."
@@ -182,6 +208,10 @@ local function ApplyToNPC(npc, description)
     if ok then
         task.wait(APPLY_DELAY)
         if npc.Parent then
+            local headReset, headReason = ResetR6Head(npc)
+            if not headReset then
+                warn("[Frosted FriendlyFolder Add-on] R6 head reset skipped for " .. npc.Name .. ": " .. tostring(headReason))
+            end
             local checked, removed, repaired = ValidateAccessoryAttachments(npc)
             print(string.format(
                 "[Frosted FriendlyFolder Add-on] %s: avatar applied; accessories checked=%d, removed=%d, welds repaired=%d",
