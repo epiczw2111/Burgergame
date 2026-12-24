@@ -6945,7 +6945,7 @@ xpcall(function()
 	local AutoClothingPantsId = 17417459614
 	local PresetLabel = Create("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
-		BackgroundTransparency = 1, Text = "PRESET: WCRS (GLOVES)",
+		BackgroundTransparency = 1, Text = "PRESETS: WCRS + 3 CUSTOM SLOTS",
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.Ice,
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = ClothingPage,
 	})
@@ -6953,12 +6953,24 @@ xpcall(function()
 	local PantsBox = Input(ClothingPage, "Pants ID", UDim2.fromOffset(12, 140), UDim2.new(1, -24, 0, 34))
 	ShirtBox.Text = tostring(AutoClothingShirtId)
 	PantsBox.Text = tostring(AutoClothingPantsId)
-	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 36), false)
-	local ApplyButton = MakeButton(ClothingPage, "APPLY + AUTO-APPLY TO FRIENDLY NPCs", UDim2.fromOffset(12, 230), UDim2.new(1, -24, 0, 38), true)
+
+	-- Custom preset slots are session-local; users can save the IDs currently in the boxes
+	-- and load them again without changing the existing Apply workflow.
+	local ClothingPresets = {}
+	local SavePresetButtons, LoadPresetButtons = {}, {}
+	for Slot = 1, 3 do
+		local X = UDim2.new((Slot - 1) / 3, 12, 0, 184)
+		local W = UDim2.new(1 / 3, -20, 0, 32)
+		SavePresetButtons[Slot] = MakeButton(ClothingPage, "SAVE SLOT " .. Slot, X, W, false)
+		LoadPresetButtons[Slot] = MakeButton(ClothingPage, "LOAD SLOT " .. Slot,
+			UDim2.new((Slot - 1) / 3, 12, 0, 222), W, false)
+	end
+	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 262), UDim2.new(1, -24, 0, 34), false)
+	local ApplyButton = MakeButton(ClothingPage, "APPLY + AUTO-APPLY TO FRIENDLY NPCs", UDim2.fromOffset(12, 306), UDim2.new(1, -24, 0, 38), true)
 	Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 278),
+		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 354),
 		BackgroundTransparency = 1,
-		Text = "Automatic clothing starts after you press Apply. Newly spawned friendly NPCs will then wear the IDs you applied.",
+		Text = "Save the current Shirt and Pants IDs into a slot, then load that outfit whenever you need it. Presets are kept for this script session. Press Apply to wear the selected outfit on friendly NPCs.",
 		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Theme.SubText, Parent = ClothingPage,
@@ -7174,11 +7186,38 @@ xpcall(function()
 		end)
 	end
 
+	for Slot = 1, 3 do
+		local CurrentSlot = Slot
+		SavePresetButtons[CurrentSlot].MouseButton1Click:Connect(function()
+			local ShirtId = tonumber(ShirtBox.Text:match("%d+"))
+			local PantsId = tonumber(PantsBox.Text:match("%d+"))
+			if not ShirtId or not PantsId then
+				ShowToast("Enter valid Shirt and Pants IDs before saving", Theme.Warn)
+				return
+			end
+			ClothingPresets[CurrentSlot] = { Shirt = ShirtId, Pants = PantsId }
+			PresetLabel.Text = "SAVED CUSTOM PRESET SLOT " .. CurrentSlot
+			ShowToast("Clothing preset " .. CurrentSlot .. " saved", Theme.Good)
+		end)
+		LoadPresetButtons[CurrentSlot].MouseButton1Click:Connect(function()
+			local Preset = ClothingPresets[CurrentSlot]
+			if not Preset then
+				ShowToast("Preset slot " .. CurrentSlot .. " is empty", Theme.Warn)
+				return
+			end
+			ShirtBox.Text = tostring(Preset.Shirt)
+			PantsBox.Text = tostring(Preset.Pants)
+			PresetLabel.Text = "CUSTOM PRESET SLOT " .. CurrentSlot .. " LOADED"
+			ShowToast("Clothing preset " .. CurrentSlot .. " loaded", Theme.Good)
+		end)
+	end
+
 	PresetButton.MouseButton1Click:Connect(function()
 		AutoClothingShirtId = 17417478832
 		AutoClothingPantsId = 17417459614
 		ShirtBox.Text = tostring(AutoClothingShirtId)
 		PantsBox.Text = tostring(AutoClothingPantsId)
+		PresetLabel.Text = "PRESET: WCRS (GLOVES)"
 		ShowToast("WCRS preset loaded", Theme.Good)
 	end)
 
