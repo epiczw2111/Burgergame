@@ -7379,9 +7379,10 @@ xpcall(function()
 					for _, Item in ipairs(Pages:GetCurrentPage()) do
 						local Id = tonumber(Item.Id or Item.AssetId or Item.id)
 						local Name = Item.Name or Item.name
-						local AssetType = Item.AssetType or Item.assetType
-						local CorrectType = AssetType == nil or AssetType == Which
-						if Id and type(Name) == "string" and not Seen[Id] and CorrectType then
+						-- SearchCatalogAsync already filters by Params.AssetTypes. Do not
+						-- compare Item.AssetType to a string here: Roblox may return an
+						-- EnumItem or numeric asset type, which would discard valid Pants.
+						if Id and type(Name) == "string" and not Seen[Id] then
 							Seen[Id] = true
 							table.insert(Results, { Id = Id, Name = Name })
 						end
