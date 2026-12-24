@@ -7287,6 +7287,39 @@ xpcall(function()
 			local Key = Which .. "|" .. Keyword
 			if Cache[Key] then return Cache[Key] end
 
+			-- Prefer Roblox's in-client catalog service. This avoids the HTTP 403
+			-- responses returned by catalog.roblox.com in some executor environments.
+			local EngineOk, EngineItems = pcall(function()
+				local Params = CatalogSearchParams.new()
+				Params.AssetTypes = { Which == "Shirt" and Enum.AvatarAssetType.Shirt or Enum.AvatarAssetType.Pants }
+				Params.Limit = 120
+				if Keyword ~= "" then Params.SearchKeyword = Keyword end
+				local Pages = game:GetService("AvatarEditorService"):SearchCatalogAsync(Params)
+				local Results, Seen = {}, {}
+				local PageCount = 0
+				repeat
+					PageCount += 1
+					for _, Item in ipairs(Pages:GetCurrentPage()) do
+						local Id = tonumber(Item.Id or Item.AssetId or Item.id)
+						local Name = Item.Name or Item.name
+						if Id and type(Name) == "string" and not Seen[Id] then
+							Seen[Id] = true
+							table.insert(Results, { Id = Id, Name = Name })
+						end
+					end
+					if Pages.IsFinished or PageCount >= 3 then break end
+					Pages:AdvanceToNextPageAsync()
+					task.wait(0.1)
+				until Pages.IsFinished
+				return Results
+			end)
+			if EngineOk and type(EngineItems) == "table" and #EngineItems > 0 then
+				Cache[Key] = EngineItems
+				return EngineItems
+			end
+
+			-- HTTP fallback is retained for environments where AvatarEditorService
+			-- is unavailable. The in-client route above is the preferred path.
 			local function SearchEndpoint(Version)
 				local Results, Seen, Cursor, LastError = {}, {}, nil, nil
 				for _ = 1, 3 do
@@ -7294,37 +7327,22 @@ xpcall(function()
 					if Version == 2 then
 						Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", KINDS[Which].AssetType)
 					else
-						-- SearchV1 is a compatibility fallback for clients/executors where
-						-- SearchV2 is blocked or returns an unusable response.
 						local Subcategory = Which == "Shirt" and 56 or 57
 						Url = string.format("https://catalog.roblox.com/v1/search/items/details?Category=3&Subcategory=%d&Limit=30", Subcategory)
 					end
-					if Keyword ~= "" then
-						Url ..= (Version == 2 and "&keyword=" or "&Keyword=") .. HttpService:UrlEncode(Keyword)
-					end
-					if Cursor then
-						Url ..= (Version == 2 and "&cursor=" or "&Cursor=") .. HttpService:UrlEncode(Cursor)
-					end
-
+					if Keyword ~= "" then Url ..= (Version == 2 and "&keyword=" or "&Keyword=") .. HttpService:UrlEncode(Keyword) end
+					if Cursor then Url ..= (Version == 2 and "&cursor=" or "&Cursor=") .. HttpService:UrlEncode(Cursor) end
 					local Body, Why = HttpGet(Url)
 					if not Body then LastError = Why break end
 					local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Body)
-					if not Ok or type(Data) ~= "table" or type(Data.data) ~= "table" then
-						LastError = "catalog returned invalid data"
-						break
-					end
-
+					if not Ok or type(Data) ~= "table" or type(Data.data) ~= "table" then LastError = "catalog returned invalid data" break end
 					for _, Item in ipairs(Data.data) do
-						local Id = tonumber(Item.Id or Item.id)
-						local Name = Item.Name or Item.name
-						local AssetType = tonumber(Item.AssetType or Item.assetType)
-						if Id and type(Name) == "string" and not Seen[Id]
-							and (not AssetType or AssetType == KINDS[Which].AssetType) then
+						local Id, Name = tonumber(Item.Id or Item.id), Item.Name or Item.name
+						if Id and type(Name) == "string" and not Seen[Id] then
 							Seen[Id] = true
 							table.insert(Results, { Id = Id, Name = Name })
 						end
 					end
-
 					Cursor = Data.nextPageCursor
 					if type(Cursor) ~= "string" or Cursor == "" then break end
 					task.wait(0.15)
@@ -7338,9 +7356,9 @@ xpcall(function()
 				local Fallback, V1Error = SearchEndpoint(1)
 				if Fallback then
 					Results = Fallback
-					warn("[Frosted NPC Avatar Changer] Clothing catalog used SearchV1 compatibility fallback after SearchV2 failed: " .. tostring(V2Error))
 				else
-					return nil, "SearchV2: " .. tostring(V2Error) .. " | SearchV1 fallback: " .. tostring(V1Error)
+					local EngineError = EngineOk and "Roblox catalog service returned no results" or tostring(EngineItems)
+					return nil, "In-client search: " .. EngineError .. " | SearchV2: " .. tostring(V2Error) .. " | SearchV1: " .. tostring(V1Error)
 				end
 			end
 			Cache[Key] = Results
