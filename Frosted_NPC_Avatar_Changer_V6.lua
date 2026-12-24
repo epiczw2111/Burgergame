@@ -7286,29 +7286,65 @@ xpcall(function()
 		local function FetchItems(Which, Keyword)
 			local Key = Which .. "|" .. Keyword
 			if Cache[Key] then return Cache[Key] end
-			local Results, Seen, Cursor, LastError = {}, {}, nil, nil
-			for _ = 1, 3 do
-				local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", KINDS[Which].AssetType)
-				if Keyword ~= "" then Url ..= "&keyword=" .. HttpService:UrlEncode(Keyword) end
-				if Cursor then Url ..= "&cursor=" .. HttpService:UrlEncode(Cursor) end
-				local Body, Why = HttpGet(Url)
-				if not Body then LastError = Why break end
-				local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Body)
-				if not Ok or type(Data) ~= "table" or type(Data.data) ~= "table" then LastError = "catalog returned invalid data" break end
-				for _, Item in ipairs(Data.data) do
-					local Id = tonumber(Item.Id or Item.id)
-					local Name = Item.Name or Item.name
-					if Id and type(Name) == "string" and not Seen[Id] then
-						Seen[Id] = true
-						table.insert(Results, { Id = Id, Name = Name })
+
+			local function SearchEndpoint(Version)
+				local Results, Seen, Cursor, LastError = {}, {}, nil, nil
+				for _ = 1, 3 do
+					local Url
+					if Version == 2 then
+						Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", KINDS[Which].AssetType)
+					else
+						-- SearchV1 is a compatibility fallback for clients/executors where
+						-- SearchV2 is blocked or returns an unusable response.
+						local Subcategory = Which == "Shirt" and 56 or 57
+						Url = string.format("https://catalog.roblox.com/v1/search/items/details?Category=3&Subcategory=%d&Limit=30", Subcategory)
 					end
+					if Keyword ~= "" then
+						Url ..= (Version == 2 and "&keyword=" or "&Keyword=") .. HttpService:UrlEncode(Keyword)
+					end
+					if Cursor then
+						Url ..= (Version == 2 and "&cursor=" or "&Cursor=") .. HttpService:UrlEncode(Cursor)
+					end
+
+					local Body, Why = HttpGet(Url)
+					if not Body then LastError = Why break end
+					local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Body)
+					if not Ok or type(Data) ~= "table" or type(Data.data) ~= "table" then
+						LastError = "catalog returned invalid data"
+						break
+					end
+
+					for _, Item in ipairs(Data.data) do
+						local Id = tonumber(Item.Id or Item.id)
+						local Name = Item.Name or Item.name
+						local AssetType = tonumber(Item.AssetType or Item.assetType)
+						if Id and type(Name) == "string" and not Seen[Id]
+							and (not AssetType or AssetType == KINDS[Which].AssetType) then
+							Seen[Id] = true
+							table.insert(Results, { Id = Id, Name = Name })
+						end
+					end
+
+					Cursor = Data.nextPageCursor
+					if type(Cursor) ~= "string" or Cursor == "" then break end
+					task.wait(0.15)
 				end
-				Cursor = Data.nextPageCursor
-				if type(Cursor) ~= "string" or Cursor == "" then break end
-				task.wait(0.15)
+				if #Results > 0 then return Results end
+				return nil, LastError or "no items found"
 			end
-			if #Results > 0 then Cache[Key] = Results return Results end
-			return nil, LastError or "no items found"
+
+			local Results, V2Error = SearchEndpoint(2)
+			if not Results then
+				local Fallback, V1Error = SearchEndpoint(1)
+				if Fallback then
+					Results = Fallback
+					warn("[Frosted NPC Avatar Changer] Clothing catalog used SearchV1 compatibility fallback after SearchV2 failed: " .. tostring(V2Error))
+				else
+					return nil, "SearchV2: " .. tostring(V2Error) .. " | SearchV1 fallback: " .. tostring(V1Error)
+				end
+			end
+			Cache[Key] = Results
+			return Results
 		end
 
 		local function Build()
