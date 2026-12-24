@@ -7287,13 +7287,17 @@ xpcall(function()
 			local Key = Which .. "|" .. Keyword
 			if Cache[Key] then return Cache[Key] end
 
-			-- Prefer Roblox's in-client catalog service. This avoids the HTTP 403
-			-- responses returned by catalog.roblox.com in some executor environments.
+			-- Use Roblox's official in-client catalog search first. Roblox currently
+			-- has a classic-clothing keyword-filter bug unless a price bound is set.
+			local EngineError = "not attempted"
 			local EngineOk, EngineItems = pcall(function()
 				local Params = CatalogSearchParams.new()
-				Params.AssetTypes = { Which == "Shirt" and Enum.AvatarAssetType.Shirt or Enum.AvatarAssetType.Pants }
-				Params.Limit = 120
+				local WantedType = Which == "Shirt" and Enum.AvatarAssetType.Shirt or Enum.AvatarAssetType.Pants
+				Params.AssetTypes = { WantedType }
+				Params.Limit = 30
+				Params.MaxPrice = 100000
 				if Keyword ~= "" then Params.SearchKeyword = Keyword end
+
 				local Pages = game:GetService("AvatarEditorService"):SearchCatalogAsync(Params)
 				local Results, Seen = {}, {}
 				local PageCount = 0
@@ -7302,7 +7306,9 @@ xpcall(function()
 					for _, Item in ipairs(Pages:GetCurrentPage()) do
 						local Id = tonumber(Item.Id or Item.AssetId or Item.id)
 						local Name = Item.Name or Item.name
-						if Id and type(Name) == "string" and not Seen[Id] then
+						local AssetType = Item.AssetType or Item.assetType
+						local CorrectType = AssetType == nil or AssetType == Which
+						if Id and type(Name) == "string" and not Seen[Id] and CorrectType then
 							Seen[Id] = true
 							table.insert(Results, { Id = Id, Name = Name })
 						end
@@ -7317,9 +7323,9 @@ xpcall(function()
 				Cache[Key] = EngineItems
 				return EngineItems
 			end
+			EngineError = EngineOk and "Roblox catalog search returned no matching classic clothing items" or tostring(EngineItems)
 
-			-- HTTP fallback is retained for environments where AvatarEditorService
-			-- is unavailable. The in-client route above is the preferred path.
+			-- Keep the HTTP routes as secondary fallbacks for supported environments.
 			local function SearchEndpoint(Version)
 				local Results, Seen, Cursor, LastError = {}, {}, nil, nil
 				for _ = 1, 3 do
@@ -7357,8 +7363,7 @@ xpcall(function()
 				if Fallback then
 					Results = Fallback
 				else
-					local EngineError = EngineOk and "Roblox catalog service returned no results" or tostring(EngineItems)
-					return nil, "In-client search: " .. EngineError .. " | SearchV2: " .. tostring(V2Error) .. " | SearchV1: " .. tostring(V1Error)
+					return nil, "Roblox catalog search: " .. EngineError .. " | HTTP V2: " .. tostring(V2Error) .. " | HTTP V1: " .. tostring(V1Error)
 				end
 			end
 			Cache[Key] = Results
