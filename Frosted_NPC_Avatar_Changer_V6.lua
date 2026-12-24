@@ -6957,6 +6957,36 @@ xpcall(function()
 	-- Custom preset slots are session-local; users can save the IDs currently in the boxes
 	-- and load them again without changing the existing Apply workflow.
 	local ClothingPresets = {}
+	local ClothingPresetFile = "FrostedClothingPresets_" .. tostring(LocalPlayer.UserId) .. ".json"
+	local function SaveClothingPresets()
+		if type(writefile) ~= "function" then return false end
+		local Ok = pcall(function()
+			local ToSave = {}
+			for Slot = 1, 3 do
+				local Preset = ClothingPresets[Slot]
+				if type(Preset) == "table" and tonumber(Preset.Shirt) and tonumber(Preset.Pants) then
+					ToSave[tostring(Slot)] = { Shirt = tonumber(Preset.Shirt), Pants = tonumber(Preset.Pants) }
+				end
+			end
+			writefile(ClothingPresetFile, HttpService:JSONEncode({ Version = 1, Slots = ToSave }))
+		end)
+		return Ok
+	end
+	local function LoadClothingPresets()
+		if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+		local Exists = false
+		pcall(function() Exists = isfile(ClothingPresetFile) end)
+		if not Exists then return end
+		local Ok, Data = pcall(function() return HttpService:JSONDecode(readfile(ClothingPresetFile)) end)
+		if not Ok or type(Data) ~= "table" or type(Data.Slots) ~= "table" then return end
+		for Slot = 1, 3 do
+			local Preset = Data.Slots[tostring(Slot)]
+			if type(Preset) == "table" and tonumber(Preset.Shirt) and tonumber(Preset.Pants) then
+				ClothingPresets[Slot] = { Shirt = tonumber(Preset.Shirt), Pants = tonumber(Preset.Pants) }
+			end
+		end
+	end
+	LoadClothingPresets()
 	local SavePresetButtons, LoadPresetButtons = {}, {}
 	for Slot = 1, 3 do
 		local X = UDim2.new((Slot - 1) / 3, 12, 0, 184)
@@ -7196,8 +7226,12 @@ xpcall(function()
 				return
 			end
 			ClothingPresets[CurrentSlot] = { Shirt = ShirtId, Pants = PantsId }
+			if not SaveClothingPresets() then
+				ShowToast("Preset saved for this session only (file saving unavailable)", Theme.Warn, 5)
+				return
+			end
 			PresetLabel.Text = "SAVED CUSTOM PRESET SLOT " .. CurrentSlot
-			ShowToast("Clothing preset " .. CurrentSlot .. " saved", Theme.Good)
+			ShowToast("Clothing preset " .. CurrentSlot .. " saved permanently on this executor", Theme.Good)
 		end)
 		LoadPresetButtons[CurrentSlot].MouseButton1Click:Connect(function()
 			local Preset = ClothingPresets[CurrentSlot]
