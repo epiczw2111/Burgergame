@@ -13,7 +13,7 @@
 
 ## 📂 Projects
 
-- ❄️ **Frosted NPC Avatar Changer V5**
+- ❄️ **Frosted NPC Avatar Changer V6** — `Frosted_NPC_Avatar_Changer_V6.lua` (Appearance tab with themes, accent picker, animated backgrounds, cursor, sounds, sidebar and profile presets)
 - ⚔️ **Enemy Loadout Sandbox** — `EnemyLoadoutSandboxNewest.lua` plus 24 `ENEMY_LOADOUT_*.lua` stage/boss configurations
 - 📱 **Burgergame Instructions (Android)** — offline guide app in [`InstructionApp/`](InstructionApp/). Build the APK from the **Actions** tab (*Build Burgergame Instruction App*) or grab it from [Releases](../../releases)
 

@@ -20,5 +20,5 @@ jobs:
 
       - name: Compile the complete avatar changer (all features)
         run: |
-          luau-bin/luau-compile Frosted_NPC_Avatar_Changer_V5_smallest_update.lua > /dev/null
+          luau-bin/luau-compile Frosted_NPC_Avatar_Changer_V6.lua > /dev/null
           echo "All features passed Luau syntax compilation."
