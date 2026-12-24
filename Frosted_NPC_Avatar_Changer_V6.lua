@@ -7242,6 +7242,191 @@ xpcall(function()
 		end)
 	end))
 
+	----------------------------------------------------------------
+	-- CLASSIC CLOTHING CATALOG: browse Classic Shirts / Classic Pants from the Roblox catalog and
+	-- pick one for the Shirt ID / Pants ID boxes above. Selecting only fills the boxes; the
+	-- existing APPLY button still does the applying.
+	----------------------------------------------------------------
+	do
+		local KINDS = {
+			Shirt = { AssetType = 11, Box = ShirtBox, Label = "SHIRTS" },
+			Pants = { AssetType = 12, Box = PantsBox, Label = "PANTS" },
+		}
+		local Cache = {}          -- "Shirt|" / "Pants|keyword" -> list of { Id, Name }
+		local Kind, Token, Query = "Shirt", 0, ""
+		local Modal
+
+		local BrowseButton = MakeButton(ClothingPage, "\u{1F6CD}  BROWSE CATALOG", UDim2.new(1, -184, 0, 62), UDim2.fromOffset(172, 26), false)
+
+		local function HttpGet(Url)
+			local Env = (getgenv and getgenv()) or _G
+			local Syn = Env.syn
+			local Request = Env.request or Env.http_request or (type(Syn) == "table" and Syn.request) or request
+			local Err
+			if type(Request) == "function" then
+				local Ok, Response = pcall(Request, { Url = Url, Method = "GET", Headers = { ["Accept"] = "application/json" } })
+				if Ok and type(Response) == "table" then
+					local Code = tonumber(Response.StatusCode or Response.Status or 0) or 0
+					local Body = Response.Body or Response.body
+					if type(Body) == "string" and Response.Success ~= false and (Code == 0 or (Code >= 200 and Code < 300)) then return Body end
+					Err = "HTTP " .. tostring(Code)
+				elseif Ok and type(Response) == "string" then
+					return Response
+				else
+					Err = tostring(Response)
+				end
+			end
+			local Ok, Body = pcall(function() return game:HttpGet(Url) end)
+			if Ok and type(Body) == "string" then return Body end
+			Ok, Body = pcall(function() return HttpService:GetAsync(Url) end)
+			if Ok and type(Body) == "string" then return Body end
+			return nil, Err or tostring(Body)
+		end
+
+		local function FetchItems(Which, Keyword)
+			local Key = Which .. "|" .. Keyword
+			if Cache[Key] then return Cache[Key] end
+			local Results, Seen, Cursor, LastError = {}, {}, nil, nil
+			for _ = 1, 3 do
+				local Url = string.format("https://catalog.roblox.com/v2/search/items/details?assetTypeIds=%d&limit=120", KINDS[Which].AssetType)
+				if Keyword ~= "" then Url ..= "&keyword=" .. HttpService:UrlEncode(Keyword) end
+				if Cursor then Url ..= "&cursor=" .. HttpService:UrlEncode(Cursor) end
+				local Body, Why = HttpGet(Url)
+				if not Body then LastError = Why break end
+				local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Body)
+				if not Ok or type(Data) ~= "table" or type(Data.data) ~= "table" then LastError = "catalog returned invalid data" break end
+				for _, Item in ipairs(Data.data) do
+					local Id = tonumber(Item.Id or Item.id)
+					local Name = Item.Name or Item.name
+					if Id and type(Name) == "string" and not Seen[Id] then
+						Seen[Id] = true
+						table.insert(Results, { Id = Id, Name = Name })
+					end
+				end
+				Cursor = Data.nextPageCursor
+				if type(Cursor) ~= "string" or Cursor == "" then break end
+				task.wait(0.15)
+			end
+			if #Results > 0 then Cache[Key] = Results return Results end
+			return nil, LastError or "no items found"
+		end
+
+		local function Build()
+			if Modal and Modal.Parent then return Modal end
+			Modal = Create("Frame", {
+				Name = "ClothingCatalog", Size = UDim2.new(1, -PAGE_X - 8, 1, -TITLE_H - 10), Position = UDim2.fromOffset(PAGE_X, TITLE_H + 4),
+				BackgroundColor3 = Theme.Background, BorderSizePixel = 0, Active = true, ZIndex = 40, Visible = false, Parent = Main,
+			}, { Corner(14), Create("UIStroke", { Color = Theme.Accent1, Thickness = 1, Transparency = 0.5 }) })
+			local function Z(Props) Props.ZIndex = 41 return Props end
+			Create("TextLabel", Z({ Size = UDim2.new(1, -120, 0, 22), Position = UDim2.fromOffset(14, 10), BackgroundTransparency = 1,
+				Text = "CLASSIC CLOTHING CATALOG", Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left, Parent = Modal }))
+			Create("TextLabel", Z({ Size = UDim2.new(1, -120, 0, 14), Position = UDim2.fromOffset(14, 32), BackgroundTransparency = 1,
+				Text = "Tap an item to put its ID in the Shirt / Pants box. Press APPLY on the Clothing tab to wear it.", Font = Enum.Font.Gotham,
+				TextSize = 10, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, Parent = Modal }))
+			local Close = MakeButton(Modal, "DONE", UDim2.new(1, -88, 0, 10), UDim2.fromOffset(76, 28), true)
+			Close.ZIndex = 41
+			local ShirtTab = MakeButton(Modal, "SHIRTS", UDim2.fromOffset(14, 56), UDim2.fromOffset(100, 28), true)
+			local PantsTab = MakeButton(Modal, "PANTS", UDim2.fromOffset(120, 56), UDim2.fromOffset(100, 28), false)
+			ShirtTab.ZIndex, PantsTab.ZIndex = 41, 41
+			local Search = Input(Modal, "Search classic items (press Enter)", UDim2.fromOffset(228, 53), UDim2.new(1, -242, 0, 34))
+			Search.ZIndex = 41
+			local Status = Create("TextLabel", Z({ Size = UDim2.new(1, -28, 0, 14), Position = UDim2.fromOffset(14, 94), BackgroundTransparency = 1,
+				Text = "", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Theme.Ice, TextXAlignment = Enum.TextXAlignment.Left, Parent = Modal }))
+			local Scroll = Create("ScrollingFrame", Z({ Size = UDim2.new(1, -20, 1, -144), Position = UDim2.fromOffset(10, 112), BackgroundTransparency = 1,
+				BorderSizePixel = 0, ScrollBarThickness = 3, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = Modal }), {
+				Create("UIGridLayout", { CellSize = UDim2.fromOffset(104, 132), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+				Create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 6) }),
+			})
+			local Footer = Create("TextLabel", Z({ Size = UDim2.new(1, -28, 0, 22), Position = UDim2.new(0, 14, 1, -28), BackgroundTransparency = 1,
+				Text = "", Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, Parent = Modal }))
+
+			local function RefreshFooter()
+				Footer.Text = "SHIRT ID: " .. (ShirtBox.Text ~= "" and ShirtBox.Text or "-") .. "    PANTS ID: " .. (PantsBox.Text ~= "" and PantsBox.Text or "-")
+			end
+			local function Render(Items)
+				for _, Child in ipairs(Scroll:GetChildren()) do
+					if Child:IsA("GuiObject") then Child:Destroy() end
+				end
+				for Index, Item in ipairs(Items) do
+					local Picked = tostring(KINDS[Kind].Box.Text):match("%d+") == tostring(Item.Id)
+					local Card = Create("TextButton", {
+						LayoutOrder = Index, BackgroundColor3 = Picked and Theme.CardHover or Theme.Card, Text = "", AutoButtonColor = false,
+						BorderSizePixel = 0, ZIndex = 41, Parent = Scroll,
+					}, { Corner(10), Create("UIStroke", { Name = "Rim", Color = Picked and Theme.Accent1 or Theme.Ice, Thickness = 1, Transparency = Picked and 0.2 or 0.9 }) })
+					Create("ImageLabel", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(10, 6), BackgroundTransparency = 1, ZIndex = 42,
+						Image = "rbxthumb://type=Asset&id=" .. Item.Id .. "&w=150&h=150", Parent = Card })
+					Create("TextLabel", { Size = UDim2.new(1, -10, 0, 32), Position = UDim2.fromOffset(5, 92), BackgroundTransparency = 1, ZIndex = 42,
+						Text = Item.Name, Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Theme.Text, TextWrapped = true,
+						TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, Parent = Card })
+					Card.MouseButton1Click:Connect(function()
+						KINDS[Kind].Box.Text = tostring(Item.Id)
+						ShowToast(Kind .. " selected: " .. Item.Name:sub(1, 32), Theme.Good)
+						RefreshFooter()
+						for _, Other in ipairs(Scroll:GetChildren()) do
+							if Other:IsA("TextButton") then
+								local Rim = Other:FindFirstChild("Rim")
+								Tween(Other, 0.12, { BackgroundColor3 = Other == Card and Theme.CardHover or Theme.Card })
+								if Rim then Tween(Rim, 0.12, { Transparency = Other == Card and 0.2 or 0.9, Color = Other == Card and Theme.Accent1 or Theme.Ice }) end
+							end
+						end
+					end)
+				end
+			end
+			local function Load()
+				Token += 1
+				local Mine = Token
+				local Which, Keyword = Kind, Query
+				Status.Text = "Loading classic " .. KINDS[Which].Label:lower() .. "..."
+				task.spawn(function()
+					local Items, Why = FetchItems(Which, Keyword)
+					if Mine ~= Token or not Modal.Parent then return end
+					if not Items then
+						Render({})
+						Status.Text = "Could not load the catalog: " .. tostring(Why):sub(1, 80) .. ". You can still type an ID by hand."
+						return
+					end
+					Render(Items)
+					Status.Text = string.format("%d classic %s%s  \u{2022}  tap to select", #Items, KINDS[Which].Label:lower(), Keyword ~= "" and (" for \"" .. Keyword .. "\"") or "")
+				end)
+			end
+			local function SetKind(Which)
+				Kind = Which
+				for _, Pair in ipairs({ { ShirtTab, "Shirt" }, { PantsTab, "Pants" } }) do
+					local Active = Pair[2] == Which
+					local Grad = Pair[1]:FindFirstChildOfClass("UIGradient")
+					if Grad then Grad.Enabled = Active end
+					Pair[1].BackgroundColor3 = Active and Color3.new(1, 1, 1) or Theme.Card
+				end
+				Load()
+			end
+			ShirtTab.MouseButton1Click:Connect(function() if Kind ~= "Shirt" then SetKind("Shirt") end end)
+			PantsTab.MouseButton1Click:Connect(function() if Kind ~= "Pants" then SetKind("Pants") end end)
+			Search.FocusLost:Connect(function(Enter)
+				if not Enter then return end
+				local New = Search.Text:gsub("^%s+", ""):gsub("%s+$", "")
+				if New ~= Query then Query = New Load() end
+			end)
+			Close.MouseButton1Click:Connect(function() Modal.Visible = false end)
+			local Show = Instance.new("BindableEvent")
+			Show.Name = "Show"
+			Show.Parent = Modal
+			Show.Event:Connect(function() RefreshFooter() SetKind(Kind) end)
+			return Modal
+		end
+
+		BrowseButton.MouseButton1Click:Connect(function()
+			local Window = Build()
+			Window.Visible = true
+			local Show = Window:FindFirstChild("Show")
+			if Show then Show:Fire() end
+		end)
+		-- Leaving the Clothing tab closes the browser so it never covers another page.
+		Track(ClothingPage:GetPropertyChangedSignal("Visible"):Connect(function()
+			if Modal and not ClothingPage.Visible then Modal.Visible = false end
+		end))
+	end
+
 	local GearPage = TabPages.Gear
 	local Search = Input(GearPage, "Search gear", UDim2.fromOffset(12, 6), UDim2.new(1, -24, 0, 34))
 	local Grid = Create("Frame", {
