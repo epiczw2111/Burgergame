@@ -12458,6 +12458,163 @@ if Config.ApplyOnStart and Config.StartUserId then
 	end
 end
 
+----------------------------------------------------------------
+-- V6 "STUDIO" REDESIGN. Restyles the shell (window, title bar, sidebar) and then runs one
+-- idempotent style pass over every page (cards, inputs, scrollbars, buttons). No control is
+-- moved or removed, so every feature keeps its place and behaviour.
+----------------------------------------------------------------
+do local StudioOk, StudioErr = pcall(function()
+	local Restyle = {}
+	local RimStroke = Main:FindFirstChildOfClass("UIStroke")
+	local RimGradient = RimStroke and RimStroke:FindFirstChildOfClass("UIGradient")
+	State.Studio = Restyle
+
+	-- Window: calm 1px rim instead of the spinning rainbow border, softer top light.
+	pcall(function()
+		RimStroke.Thickness = 1
+		RimStroke.Transparency = 0.7
+		RimGradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Accent1),
+			ColorSequenceKeypoint.new(0.5, Theme.Ice),
+			ColorSequenceKeypoint.new(1, Theme.Accent1),
+		})
+		local Light = Main:FindFirstChildOfClass("UIGradient")
+		if Light then
+			Light.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(226, 228, 238))
+		end
+	end)
+
+	-- Title bar: brand mark, title + live breadcrumb, glow strip, hairline.
+	local TitleLabel
+	for _, Child in ipairs(TitleBar:GetChildren()) do
+		if Child:IsA("TextLabel") and Child.Text == "Frosted NPC Avatar Changer" then TitleLabel = Child end
+	end
+	local Logo = TitleBar:FindFirstChild("Logo")
+	local Crumb
+	pcall(function()
+		if Logo then
+			Logo.Visible = true
+			Logo.Size = UDim2.fromOffset(30, 30)
+			Logo.Position = UDim2.fromOffset(12, 8)
+		end
+		if TitleLabel then
+			TitleLabel.Position = UDim2.fromOffset(52, 5)
+			TitleLabel.Size = UDim2.fromOffset(240, 20)
+			TitleLabel.TextSize = 15
+		end
+		Crumb = Create("TextLabel", {
+			Name = "Breadcrumb", Size = UDim2.fromOffset(240, 14), Position = UDim2.fromOffset(52, 26),
+			BackgroundTransparency = 1, Text = "AVATAR STUDIO  \u{203A}  HOME", Font = Enum.Font.Code, TextSize = 9,
+			TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = TitleBar,
+		})
+		local Glow = Create("Frame", {
+			Name = "TitleGlow", Size = UDim2.new(1, 0, 0, TITLE_H), BackgroundColor3 = Theme.Accent1,
+			BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 0, Parent = TitleBar,
+		}, { Create("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.85), NumberSequenceKeypoint.new(1, 1) }) }) })
+		Restyle.Glow = Glow
+	end)
+
+	local Names = {
+		Home = "HOME", Presets = "PRESETS", UserPresets = "MY PRESETS", Faces = "FACES", FacePresets = "FACE PRESETS",
+		Saved = "SAVED", Gear = "GEAR", Accessories = "ACCESSORIES", Handles = "HANDLES", Clothing = "CLOTHING",
+		Size = "SIZE", Effects = "EFFECTS", Tags = "TAGS", Settings = "SETTINGS", AnimationScanner = "ANIMATIONS",
+		Changelog = "CHANGELOG", Feedback = "FEEDBACK", Owner = "OWNER", Control = "CONTROL", Appearance = "APPEARANCE",
+	}
+	local function SetCrumb(Tab)
+		if Crumb then Crumb.Text = "AVATAR STUDIO  \u{203A}  " .. (Names[Tab] or tostring(Tab):upper()) end
+	end
+	local PreviousTabHook = State.OnTabChanged
+	State.OnTabChanged = function(Tab)
+		SetCrumb(Tab)
+		if PreviousTabHook then PreviousTabHook(Tab) end
+	end
+
+	-- Sidebar: deeper surface, rounder, quieter rim.
+	pcall(function()
+		Sidebar.BackgroundColor3 = Theme.Card
+		Sidebar.BackgroundTransparency = 0.15
+		local Corner13 = Sidebar:FindFirstChildOfClass("UICorner")
+		if Corner13 then Corner13.CornerRadius = UDim.new(0, 16) end
+		local Rim = Sidebar:FindFirstChildOfClass("UIStroke")
+		if Rim then Rim.Transparency = 0.92 end
+	end)
+
+	-- One pass over every object. Safe to run repeatedly (marks what it has styled).
+	local CardKey = nil
+	local function Style(Object)
+		if Object:GetAttribute("Swatch") or Object:GetAttribute("StudioDone") then return end
+		if Object:IsA("ScrollingFrame") then
+			Object.ScrollBarThickness = math.min(Object.ScrollBarThickness == 0 and 0 or 3, 3)
+			Object.ScrollBarImageColor3 = Theme.Accent1
+			Object.ScrollBarImageTransparency = 0.35
+		elseif Object:IsA("TextBox") then
+			local Stroke = Object:FindFirstChildOfClass("UIStroke")
+			if not Stroke then
+				Stroke = Create("UIStroke", { Color = Theme.Ice, Thickness = 1, Transparency = 0.86,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = Object })
+			end
+			local Rest, Rest2 = Stroke.Color, Stroke.Transparency
+			Track(Object.Focused:Connect(function()
+				Tween(Stroke, 0.15, { Color = Theme.Accent1, Transparency = 0.15 })
+			end))
+			Track(Object.FocusLost:Connect(function()
+				Tween(Stroke, 0.2, { Color = Rest, Transparency = Rest2 })
+			end))
+		elseif (Object:IsA("Frame") or Object:IsA("TextButton")) and Object.BackgroundTransparency < 0.5
+			and Object.BackgroundColor3 == Theme.Card and Object.Name ~= "AnimBG" then
+			-- Card surfaces: consistent hairline rim and a minimum corner radius.
+			local Radius = Object:FindFirstChildOfClass("UICorner")
+			if Radius and Radius.CornerRadius.Offset >= 4 and Radius.CornerRadius.Offset < 12 and Object.AbsoluteSize.Y > 40 then
+				Radius.CornerRadius = UDim.new(0, 12)
+			end
+			if not Object:FindFirstChildOfClass("UIStroke") and Object.AbsoluteSize.X > 60 and Object.AbsoluteSize.Y > 24 then
+				Create("UIStroke", { Name = "StudioRim", Color = Theme.Ice, Thickness = 1, Transparency = 0.9,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = Object })
+			end
+		end
+		Object:SetAttribute("StudioDone", true)
+	end
+
+	function Restyle.Run()
+		local Count = 0
+		for _, Object in ipairs(Main:GetDescendants()) do
+			if pcall(Style, Object) then Count += 1 end
+		end
+		return Count
+	end
+
+	-- Late-built UI (lists, result rows, dialogs) gets the same treatment, debounced.
+	local Pending = false
+	Track(Main.DescendantAdded:Connect(function()
+		if Pending then return end
+		Pending = true
+		task.delay(0.15, function()
+			Pending = false
+			if Main.Parent then Restyle.Run() end
+		end)
+	end))
+
+	-- Gradients are not recoloured by the theme engine, so refresh them on a theme change.
+	local PreviousApplied = State.OnThemeApplied
+	State.OnThemeApplied = function(...)
+		if PreviousApplied then PreviousApplied(...) end
+		pcall(function()
+			RimGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.Accent1),
+				ColorSequenceKeypoint.new(0.5, Theme.Ice),
+				ColorSequenceKeypoint.new(1, Theme.Accent1),
+			})
+			if Restyle.Glow then Restyle.Glow.BackgroundColor3 = Theme.Accent1 end
+			if Crumb then Crumb.TextColor3 = Theme.Muted end
+		end)
+	end
+
+	local Ok, Err = pcall(Restyle.Run)
+	if not Ok then warn("[Frosted NPC Avatar Changer] Studio restyle skipped: " .. tostring(Err)) end
+end)
+if not StudioOk then warn("[Frosted NPC Avatar Changer] Studio redesign failed: " .. tostring(StudioErr)) end end
+
 SetStartupProgress(97, "Applying saved settings and completing startup checks...")
 if State.ApplySavedTheme then
 	local Ok, Err = pcall(State.ApplySavedTheme)
