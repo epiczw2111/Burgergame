@@ -422,6 +422,7 @@ SetStartupProgress(42, "NPC structure verified • preparing avatar systems")
 -- AVATAR LOGIC
 --------------------------------------------------------------------
 local Snapshots = setmetatable({}, { __mode = "k" })
+State.Restored = setmetatable({}, { __mode = "k" }) -- NPCs the user restored: the "keep applied" fixes leave them alone
 
 local ClothingClasses = { "Shirt", "Pants", "ShirtGraphic" }
 local ColorPartNames = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
@@ -953,6 +954,7 @@ local function RestoreNPC(NPC)
 		return false
 	end
 
+	State.Restored[NPC] = true
 	ClearLock(NPC) -- otherwise the lock would fight the restore
 
 	for _, ClassName in ipairs(ClothingClasses) do
@@ -1253,6 +1255,69 @@ function AccessoryFit.Verify(NPC, Accessory, Repair)
 	return "repaired", Detail
 end
 
+-- Attaches ONE accessory from an avatar model to an NPC (clone, scale, weld to the matching body
+-- attachment). Returns the new Accessory, or nil when it cannot be attached. Used by ApplyAccessories
+-- and by the "always show applied accessories" setting to put back a single missing item.
+function AccessoryFit.Attach(NPC, Source, NPCScale)
+	local Accessory = Source:Clone()
+	local Handle = Accessory:FindFirstChild("Handle")
+	if not Handle or not Handle:IsA("BasePart") then
+		Accessory:Destroy()
+		return nil
+	end
+	local AccessoryAttachment = Handle:FindFirstChildWhichIsA("Attachment")
+	if not AccessoryAttachment then
+		Accessory:Destroy()
+		return nil
+	end
+	local TargetAttachment = AccessoryFit.FindBodyAttachment(NPC, AccessoryAttachment.Name, Accessory)
+	if not TargetAttachment then
+		Accessory:Destroy()
+		return nil
+	end
+
+	-- Record the unscaled geometry first so later size changes can be measured against it.
+	local Natural = AccessoryFit.Geometry(Accessory)
+	if Natural then
+		Accessory:SetAttribute("FrostedNaturalGeom", Natural)
+		Accessory:SetAttribute("FrostedWatchdogAccessory", true)
+		Accessory:SetAttribute("FrostedAccessoryScale", NPCScale)
+	end
+
+	for _, Descendant in ipairs(Accessory:GetDescendants()) do
+		if Descendant:IsA("BasePart") then
+			Descendant:SetAttribute("FrostedOrigTransparency", Descendant.Transparency)
+			Descendant.Size *= NPCScale
+			Descendant.CanCollide = false
+			Descendant.CanTouch = false
+			Descendant.CanQuery = false
+			Descendant.Massless = true
+		elseif Descendant:IsA("SpecialMesh") then
+			Descendant.Scale *= NPCScale
+		elseif Descendant:IsA("Attachment") then
+			Descendant.Position *= NPCScale
+		end
+	end
+
+	Accessory.Parent = NPC
+
+	local BodyPart = TargetAttachment.Parent
+	RemoveAccessoryJoints(Handle)
+
+	Handle.CFrame = BodyPart.CFrame
+		* TargetAttachment.CFrame
+		* AccessoryAttachment.CFrame:Inverse()
+
+	local Weld = Instance.new("Weld")
+	Weld.Name = "AccessoryWeld"
+	Weld.Part0 = BodyPart
+	Weld.Part1 = Handle
+	Weld.C0 = TargetAttachment.CFrame
+	Weld.C1 = AccessoryAttachment.CFrame
+	Weld.Parent = Handle
+	return Accessory
+end
+
 local function ApplyAccessories(NPC, Appearance, NPCScale)
 	for _, Object in ipairs(NPC:GetChildren()) do
 		if Object:IsA("Accessory") then
@@ -1264,70 +1329,16 @@ local function ApplyAccessories(NPC, Appearance, NPCScale)
 		return
 	end
 
+	local Index = 0
 	for _, Source in ipairs(Appearance:GetChildren()) do
-		if not Source:IsA("Accessory") then
-			continue
-		end
-
-		local Accessory = Source:Clone()
-		local Handle = Accessory:FindFirstChild("Handle")
-
-		if not Handle or not Handle:IsA("BasePart") then
-			Accessory:Destroy()
-			continue
-		end
-
-		local AccessoryAttachment = Handle:FindFirstChildWhichIsA("Attachment")
-		if not AccessoryAttachment then
-			Accessory:Destroy()
-			continue
-		end
-
-		local TargetAttachment = AccessoryFit.FindBodyAttachment(NPC, AccessoryAttachment.Name, Accessory)
-
-		if not TargetAttachment then
-			Accessory:Destroy()
-			continue
-		end
-
-		-- Record the unscaled geometry first so later size changes can be measured against it.
-		local Natural = AccessoryFit.Geometry(Accessory)
-		if Natural then
-			Accessory:SetAttribute("FrostedNaturalGeom", Natural)
-			Accessory:SetAttribute("FrostedWatchdogAccessory", true)
-			Accessory:SetAttribute("FrostedAccessoryScale", NPCScale)
-		end
-
-		for _, Descendant in ipairs(Accessory:GetDescendants()) do
-			if Descendant:IsA("BasePart") then
-				Descendant.Size *= NPCScale
-				Descendant.CanCollide = false
-				Descendant.CanTouch = false
-				Descendant.CanQuery = false
-				Descendant.Massless = true
-			elseif Descendant:IsA("SpecialMesh") then
-				Descendant.Scale *= NPCScale
-			elseif Descendant:IsA("Attachment") then
-				Descendant.Position *= NPCScale
+		if Source:IsA("Accessory") then
+			Index += 1
+			local Accessory = AccessoryFit.Attach(NPC, Source, NPCScale)
+			if Accessory then
+				-- Which accessory of the applied avatar this is, so a missing one can be put back.
+				Accessory:SetAttribute("FrostedApplierIndex", Index)
 			end
 		end
-
-		Accessory.Parent = NPC
-
-		local BodyPart = TargetAttachment.Parent
-		RemoveAccessoryJoints(Handle)
-
-		Handle.CFrame = BodyPart.CFrame
-			* TargetAttachment.CFrame
-			* AccessoryAttachment.CFrame:Inverse()
-
-		local Weld = Instance.new("Weld")
-		Weld.Name = "AccessoryWeld"
-		Weld.Part0 = BodyPart
-		Weld.Part1 = Handle
-		Weld.C0 = TargetAttachment.CFrame
-		Weld.C1 = AccessoryAttachment.CFrame
-		Weld.Parent = Handle
 	end
 end
 
@@ -1517,6 +1528,7 @@ local function ApplyAppearance(NPC, Appearance)
 
 	Snapshot(NPC)
 	RestoreNPC(NPC) -- always start clean so avatars never stack
+	State.Restored[NPC] = nil -- a fresh apply puts the NPC back under the "keep applied" settings
 
 	local SavedFaces = SaveOriginalFace(Head)
 	local NPCScale = GetNPCScale(NPC)
@@ -5211,6 +5223,127 @@ do
 	end))
 end
 
+-- AVATAR FIXES (Settings). Three switches, all on by default, all checked once a second:
+--   Keep applied accessories: every accessory of the avatar you applied is put back if the game removes
+--     it and made visible again if the game hides it. NPCs you pressed "Restore originals" on are left alone
+--     until you apply an avatar to them again.
+--   Accessories match heads: managed accessories on the head are re-welded to the head attachment and sized
+--     to the head (a classic head mesh that is not the standard 1.25 carries its hats and hair with it).
+--   Fix head meshes: a classic (Part) head whose SpecialMesh is not a Head mesh, carries a mesh id or has a
+--     degenerate scale is turned back into a normal head mesh. MeshPart heads are not touched.
+State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true }
+do
+	local Skipped = setmetatable({}, { __mode = "k" }) -- avatar accessories that can never attach to this rig
+	local LastToast = 0
+	local function Note(Text)
+		if os.clock() - LastToast > 4 then
+			LastToast = os.clock()
+			ShowToast(Text, Theme.Good)
+		end
+	end
+
+	local function KeepAccessories(NPC)
+		local Appearance = State.Current and State.Current.Model
+		if not Appearance or State.NoAccessories then return end
+		local Have = {}
+		for _, Child in ipairs(NPC:GetChildren()) do
+			local Index = Child:IsA("Accessory") and Child:GetAttribute("FrostedApplierIndex")
+			if Index then
+				Have[Index] = true
+				for _, Part in ipairs(Child:GetDescendants()) do
+					local Original = Part:IsA("BasePart") and Part:GetAttribute("FrostedOrigTransparency")
+					if Original ~= nil and Part.Transparency > Original then Part.Transparency = Original end
+				end
+			end
+		end
+		local Index, Restored = 0, 0
+		for _, Source in ipairs(Appearance:GetChildren()) do
+			if Source:IsA("Accessory") then
+				Index += 1
+				if not Have[Index] and not Skipped[Source] then
+					local Accessory = AccessoryFit.Attach(NPC, Source, GetNPCScale(NPC))
+					if Accessory then
+						Accessory:SetAttribute("FrostedApplierIndex", Index)
+						if AccessoryFit.Fit then pcall(AccessoryFit.Fit, NPC, Accessory) end
+						Restored += 1
+					else
+						Skipped[Source] = true
+					end
+				end
+			end
+		end
+		if Restored > 0 then Note(string.format("Put back %d missing accessory(ies) on %s", Restored, NPC.Name)) end
+	end
+
+	local function MatchHeads(NPC)
+		for _, Accessory in ipairs(NPC:GetChildren()) do
+			if Accessory:IsA("Accessory") and Accessory:GetAttribute("FrostedWatchdogAccessory") then
+				local Handle = Accessory:FindFirstChild("Handle")
+				local HandleAttachment = Handle and Handle:FindFirstChildWhichIsA("Attachment")
+				local BodyAttachment = HandleAttachment and AccessoryFit.FindBodyAttachment(NPC, HandleAttachment.Name, Accessory)
+				if BodyAttachment and BodyAttachment.Parent and BodyAttachment.Parent.Name == "Head" then
+					if AccessoryFit.Fit then pcall(AccessoryFit.Fit, NPC, Accessory) end
+					AccessoryFit.Verify(NPC, Accessory, true)
+				end
+			end
+		end
+	end
+
+	local function FixHeadMesh(NPC)
+		local Head = NPC:FindFirstChild("Head")
+		if not Head or not Head:IsA("Part") then return 0 end
+		local Mesh = Head:FindFirstChildOfClass("SpecialMesh")
+		if not Mesh then return 0 end
+		local Changed = 0
+		if Mesh.MeshType ~= Enum.MeshType.Head or Mesh.MeshId ~= "" then
+			Mesh.MeshId = ""
+			Mesh.MeshType = Enum.MeshType.Head
+			Changed += 1
+		end
+		local Scale = Mesh.Scale
+		if Scale.X < 0.2 or Scale.Y < 0.2 or Scale.Z < 0.2 or Scale.X > 6 or Scale.Y > 6 or Scale.Z > 6 then
+			Mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+			Changed += 1
+		end
+		return Changed
+	end
+
+	local Clock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		local Fixes = State.Fixes
+		if not (Fixes.KeepAccessories or Fixes.MatchHead or Fixes.HeadMesh) then return end
+		Clock += Delta
+		if Clock < 1 then return end
+		Clock = 0
+		local MeshFixed = 0
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and State.IsTarget(NPC) and not State.Restored[NPC] then
+				if Fixes.HeadMesh then
+					local Ok, Count = pcall(FixHeadMesh, NPC)
+					if Ok then MeshFixed += Count end
+				end
+				if Fixes.KeepAccessories then pcall(KeepAccessories, NPC) end
+				if Fixes.MatchHead then pcall(MatchHeads, NPC) end
+			end
+		end
+		if MeshFixed > 0 then Note(string.format("Fixed %d head mesh(es)", MeshFixed)) end
+	end))
+
+	SectionLabel(ToolsPage, "AVATAR FIXES", 552)
+	MakeToggle("Always show applied accessories (unless restored)", 570, State.Fixes.KeepAccessories, function(Value)
+		State.Fixes.KeepAccessories = Value
+		ShowToast(Value and "Applied accessories will always appear" or "Accessories can be removed by the game again")
+	end, ToolsPage)
+	MakeToggle("Accessories match their heads", 612, State.Fixes.MatchHead, function(Value)
+		State.Fixes.MatchHead = Value
+		ShowToast(Value and "Head accessories will be re-welded and sized to the head" or "Head matching off")
+	end, ToolsPage)
+	MakeToggle("Fix incorrect head meshes", 654, State.Fixes.HeadMesh, function(Value)
+		State.Fixes.HeadMesh = Value
+		ShowToast(Value and "Classic heads will be turned back into head meshes" or "Head mesh fix off")
+	end, ToolsPage)
+end
+
 -- NPC INSPECTOR: lightweight diagnostics and optional visual highlighting.
 local InspectorHighlights = {}
 local InspectorEnabled = false
@@ -5699,22 +5832,34 @@ xpcall(function()
 	-- attachment lands on. Roblox R15 parts carry an OriginalSize value, so Size / OriginalSize
 	-- is that part's true proportion (model scale x body scales). Without it, fall back to the
 	-- model scale. Returns the factor and where it came from, for diagnostics.
+	-- With the "accessories match heads" setting on, a classic head whose SpecialMesh is scaled away
+	-- from the standard 1.25 carries its hats and hair with it. 1 when off or not a classic head.
+	function AccessoryFit.HeadFactor(Body)
+		if not (State.Fixes and State.Fixes.MatchHead) or not Body or Body.Name ~= "Head" then return 1 end
+		local Mesh = Body:FindFirstChildOfClass("SpecialMesh")
+		if not Mesh or Mesh.MeshType ~= Enum.MeshType.Head then return 1 end
+		local Average = (Mesh.Scale.X + Mesh.Scale.Y + Mesh.Scale.Z) / 3
+		if Average <= 0 then return 1 end
+		return math.clamp(Average / 1.25, 0.2, 5)
+	end
+
 	function AccessoryFit.TargetScale(NPC, Accessory)
 		local Handle = Accessory:FindFirstChild("Handle")
 		local HandleAttachment = Handle and Handle:FindFirstChildWhichIsA("Attachment")
 		local BodyAttachment = HandleAttachment and AccessoryFit.FindBodyAttachment(NPC, HandleAttachment.Name, Accessory)
 		local Body = BodyAttachment and BodyAttachment.Parent
+		local HeadFactor = AccessoryFit.HeadFactor(Body)
 		if Body then
 			local Original = Body:FindFirstChild("OriginalSize")
 			if Original and Original:IsA("Vector3Value") then
 				local O, S = Original.Value, Body.Size
 				if O.X > 0 and O.Y > 0 and O.Z > 0 then
 					local Factor = ((S.X / O.X) * (S.Y / O.Y) * (S.Z / O.Z)) ^ (1 / 3)
-					return math.clamp(Factor, 0.05, 20), "body part " .. Body.Name .. " Size/OriginalSize"
+					return math.clamp(Factor * HeadFactor, 0.05, 20), "body part " .. Body.Name .. " Size/OriginalSize" .. (HeadFactor ~= 1 and " x head mesh" or "")
 				end
 			end
 		end
-		return math.clamp(NPC:GetScale(), 0.05, 20), "model scale (no OriginalSize on the attach part)"
+		return math.clamp(NPC:GetScale() * HeadFactor, 0.05, 20), "model scale (no OriginalSize on the attach part)"
 	end
 
 	-- Measure first, then correct only the difference, then verify. Accessories that were not
@@ -6898,7 +7043,7 @@ xpcall(function()
 		})
 	end
 	ChangelogEntry("V7 \u{2022} NPC Browser, Diagnostics & Share Codes", "New",
-		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} STATUS BAR along the bottom: NPC count, target mode, auto-apply, FPS and undo state, plus your interface key.\n\u{2022} APPEARANCE: choose your own show / hide key.\n\u{2022} NPC Browser: target all shown / clear targets, numbered duplicates. Diagnostics: executor name and a real file save test.\n\u{2022} Page headers redesigned on the tabs that use the shared header.\n\u{2022} SETTINGS: Anti-Transparency makes see-through limbs solid again and removes extra parts inside them; accessories from the avatar applier are never touched (undo on the Control tab).\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
+		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} STATUS BAR along the bottom: NPC count, target mode, auto-apply, FPS and undo state, plus your interface key.\n\u{2022} APPEARANCE: choose your own show / hide key.\n\u{2022} NPC Browser: target all shown / clear targets, numbered duplicates. Diagnostics: executor name and a real file save test.\n\u{2022} Page headers redesigned on the tabs that use the shared header.\n\u{2022} SETTINGS: Anti-Transparency makes see-through limbs solid again and removes extra parts inside them; accessories from the avatar applier are never touched (undo on the Control tab).\n\u{2022} SETTINGS (now scrolls): AVATAR FIXES - always show applied accessories (until you restore originals), accessories match their heads, fix incorrect head meshes. All on by default.\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
 	ChangelogEntry("V6 \u{2022} Appearance Studio & New Design Language", "New",
 		"\u{2022} New APPEARANCE tab with 12 customization features, a live preview, APPLY & SAVE and RESET ALL. Settings autosave where the executor allows files.\n\u{2022} Themes: Christmas, Slate, Midnight, Ocean, Rose, Forest, Ember. Accent colour picker. Animated backgrounds (Aurora / Particles / Pulse).\n\u{2022} Custom cursor, button animation styles, GUI blur, UI scaling, corner roundness, notification customizer (time / position / style) and optional interface sounds.\n\u{2022} Sidebar customization (labels, indicator, row size, headers, transparency, page transition, remember last tab) and saveable profile presets.\n\u{2022} New design language on every tab: accent section markers, consistent cards, unified button / toggle / input animation, faster or slower transitions on request.\n\u{2022} Clothing tint now uses the shared colour picker. Nothing was removed.", -3)
 	ChangelogEntry("MAJOR \u{2022} Control Center, Themes & Announcements", "New",
@@ -13542,6 +13687,22 @@ do local StudioOk, StudioErr = pcall(function()
 	if not Ok then warn("[Frosted NPC Avatar Changer] Studio restyle skipped: " .. tostring(Err)) end
 end)
 if not StudioOk then warn("[Frosted NPC Avatar Changer] Studio redesign failed: " .. tostring(StudioErr)) end end
+
+-- The Settings page now holds more than one screen of controls: move everything on it into a scrolling
+-- host (positions are unchanged) and keep moving anything added to the page later.
+do
+	local Host = Create("ScrollingFrame", {
+		Name = "SettingsScroll", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Accent1, ScrollingDirection = Enum.ScrollingDirection.Y,
+		CanvasSize = UDim2.fromOffset(0, 720), Parent = ToolsPage,
+	})
+	for _, Child in ipairs(ToolsPage:GetChildren()) do
+		if Child ~= Host and Child:IsA("GuiObject") then Child.Parent = Host end
+	end
+	Track(ToolsPage.ChildAdded:Connect(function(Child)
+		if Child ~= Host and Child:IsA("GuiObject") then Child.Parent = Host end
+	end))
+end
 
 SetStartupProgress(97, "Applying saved settings and completing startup checks...")
 if State.ApplySavedTheme then
