@@ -5289,23 +5289,51 @@ do
 		end
 	end
 
+	-- What a converted head should measure: the head scale of the avatar you applied when it is a normal
+	-- head mesh, otherwise the standard 1.25. (A head mesh Scale multiplies the head Part's Size, so the same
+	-- Scale keeps the proportions when the NPC itself is resized.)
+	local HeadOriginals = setmetatable({}, { __mode = "k" }) -- SpecialMesh -> its values before the fix
+	local function ReferenceHeadScale()
+		local Model = State.Current and State.Current.Model
+		local AvatarHead = Model and Model:FindFirstChild("Head")
+		local Mesh = AvatarHead and AvatarHead:FindFirstChildOfClass("SpecialMesh")
+		if Mesh and Mesh.MeshType == Enum.MeshType.Head then
+			local Scale = Mesh.Scale
+			if Scale.X >= 0.2 and Scale.Y >= 0.2 and Scale.Z >= 0.2 and Scale.X <= 6 and Scale.Y <= 6 and Scale.Z <= 6 then return Scale end
+		end
+		return Vector3.new(1.25, 1.25, 1.25)
+	end
+
 	local function FixHeadMesh(NPC)
 		local Head = NPC:FindFirstChild("Head")
 		if not Head or not Head:IsA("Part") then return 0 end
 		local Mesh = Head:FindFirstChildOfClass("SpecialMesh")
 		if not Mesh then return 0 end
-		local Changed = 0
-		if Mesh.MeshType ~= Enum.MeshType.Head or Mesh.MeshId ~= "" then
-			Mesh.MeshId = ""
-			Mesh.MeshType = Enum.MeshType.Head
-			Changed += 1
-		end
+		local Wrong = Mesh.MeshType ~= Enum.MeshType.Head or Mesh.MeshId ~= ""
 		local Scale = Mesh.Scale
-		if Scale.X < 0.2 or Scale.Y < 0.2 or Scale.Z < 0.2 or Scale.X > 6 or Scale.Y > 6 or Scale.Z > 6 then
-			Mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
-			Changed += 1
+		local Degenerate = Scale.X < 0.2 or Scale.Y < 0.2 or Scale.Z < 0.2 or Scale.X > 6 or Scale.Y > 6 or Scale.Z > 6
+		if not (Wrong or Degenerate) then return 0 end
+		if not HeadOriginals[Mesh] then
+			HeadOriginals[Mesh] = { MeshType = Mesh.MeshType, MeshId = Mesh.MeshId, Scale = Mesh.Scale, Offset = Mesh.Offset }
 		end
-		return Changed
+		Mesh.MeshId = ""
+		Mesh.MeshType = Enum.MeshType.Head
+		Mesh.Scale = ReferenceHeadScale()
+		Mesh.Offset = Vector3.new(0, 0, 0)
+		return 1
+	end
+	function State.RevertHeadMeshes()
+		for Mesh, Original in pairs(HeadOriginals) do
+			if Mesh.Parent then
+				pcall(function()
+					Mesh.MeshType = Original.MeshType
+					Mesh.MeshId = Original.MeshId
+					Mesh.Scale = Original.Scale
+					Mesh.Offset = Original.Offset
+				end)
+			end
+			HeadOriginals[Mesh] = nil
+		end
 	end
 
 	local Clock = 0
@@ -5340,7 +5368,8 @@ do
 	end, ToolsPage)
 	MakeToggle("Fix incorrect head meshes", 654, State.Fixes.HeadMesh, function(Value)
 		State.Fixes.HeadMesh = Value
-		ShowToast(Value and "Classic heads will be turned back into head meshes" or "Head mesh fix off")
+		if not Value then State.RevertHeadMeshes() end
+		ShowToast(Value and "Classic heads will be turned back into head meshes" or "Head mesh fix off: original head meshes put back")
 	end, ToolsPage)
 end
 
