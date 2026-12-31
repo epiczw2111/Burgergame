@@ -5122,6 +5122,114 @@ do
 	end))
 end
 
+-- ANTI-TRANSPARENCY (Settings): while on, any body part of a friendly NPC that is see-through
+-- (Transparency >= 0.5) is made solid again and the parts attached to it are removed: parts parented
+-- inside that limb and accessories whose handle is welded to it. HumanoidRootPart is never touched
+-- (it is meant to be invisible). Client-side only; the UNDO button on the Control tab restores it.
+do
+	local LIMBS = {}
+	for _, Name in ipairs({
+		"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg",
+		"UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+		"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+	}) do LIMBS[Name] = true end
+	local THRESHOLD = 0.5
+	local Enabled = false
+	local LastToast = 0
+
+	local function WeldedTo(Accessory, Limb)
+		local Handle = Accessory:FindFirstChild("Handle")
+		if not Handle then return false end
+		for _, Item in ipairs(Handle:GetDescendants()) do
+			if (Item:IsA("JointInstance") or Item:IsA("WeldConstraint")) and (Item.Part0 == Limb or Item.Part1 == Limb) then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- Returns limbs fixed, parts removed and an undo list for one NPC.
+	local function Clean(NPC)
+		local Fixed, Removed, UndoList = 0, 0, {}
+		for _, Limb in ipairs(NPC:GetChildren()) do
+			if LIMBS[Limb.Name] and Limb:IsA("BasePart") and Limb.Transparency >= THRESHOLD then
+				table.insert(UndoList, { Limb = Limb, Transparency = Limb.Transparency })
+				Limb.Transparency = 0
+				Fixed += 1
+				for _, Inner in ipairs(Limb:GetChildren()) do
+					if Inner:IsA("BasePart") then
+						local Ok, Copy = pcall(function() return Inner:Clone() end)
+						table.insert(UndoList, { Parent = Limb, Copy = Ok and Copy or nil })
+						Inner:Destroy()
+						Removed += 1
+					end
+				end
+				for _, Accessory in ipairs(NPC:GetChildren()) do
+					if Accessory:IsA("Accessory") and WeldedTo(Accessory, Limb) then
+						local Ok, Copy = pcall(function() return Accessory:Clone() end)
+						table.insert(UndoList, { Parent = NPC, Copy = Ok and Copy or nil })
+						Accessory:Destroy()
+						Removed += 1
+					end
+				end
+			end
+		end
+		return Fixed, Removed, UndoList
+	end
+
+	local function CleanAll(Announce)
+		local TotalFixed, TotalRemoved, Everything = 0, 0, {}
+		for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+			if NPC:IsA("Model") and State.IsTarget(NPC) then
+				local Ok, Fixed, Removed, UndoList = pcall(Clean, NPC)
+				if Ok then
+					TotalFixed += Fixed
+					TotalRemoved += Removed
+					for _, Entry in ipairs(UndoList) do table.insert(Everything, Entry) end
+				end
+			end
+		end
+		if TotalFixed > 0 then
+			State.PushUndo("Anti-Transparency", function()
+				Enabled = false
+				for _, Entry in ipairs(Everything) do
+					if Entry.Limb and Entry.Limb.Parent then
+						Entry.Limb.Transparency = Entry.Transparency
+					elseif Entry.Copy and Entry.Parent and Entry.Parent.Parent then
+						Entry.Copy.Parent = Entry.Parent
+					end
+				end
+			end)
+			if Announce or os.clock() - LastToast > 3 then -- a game that keeps re-hiding limbs must not spam toasts
+				LastToast = os.clock()
+				ShowToast(string.format("Anti-Transparency: %d limb(s) made solid, %d part(s) removed", TotalFixed, TotalRemoved), Theme.Good)
+			end
+		elseif Announce then
+			ShowToast("Anti-Transparency is on: no transparent limbs found yet (watching)", Theme.Accent1)
+		end
+		return TotalFixed
+	end
+
+	SectionLabel(ToolsPage, "ANTI-TRANSPARENCY", 490)
+	MakeToggle("Anti-Transparency (solid limbs, remove parts on them)", 508, false, function(Value)
+		Enabled = Value
+		if Value then
+			CleanAll(true)
+		else
+			ShowToast("Anti-Transparency off")
+		end
+	end, ToolsPage)
+
+	local Clock = 0
+	Track(RunService.Heartbeat:Connect(function(Delta)
+		if not Enabled then return end
+		Clock += Delta
+		if Clock < 0.5 then return end
+		Clock = 0
+		CleanAll(false)
+	end))
+end
+
 -- NPC INSPECTOR: lightweight diagnostics and optional visual highlighting.
 local InspectorHighlights = {}
 local InspectorEnabled = false
@@ -6809,7 +6917,7 @@ xpcall(function()
 		})
 	end
 	ChangelogEntry("V7 \u{2022} NPC Browser, Diagnostics & Share Codes", "New",
-		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} STATUS BAR along the bottom: NPC count, target mode, auto-apply, FPS and undo state, plus your interface key.\n\u{2022} APPEARANCE: choose your own show / hide key.\n\u{2022} NPC Browser: target all shown / clear targets, numbered duplicates. Diagnostics: executor name and a real file save test.\n\u{2022} Page headers redesigned on the tabs that use the shared header.\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
+		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} STATUS BAR along the bottom: NPC count, target mode, auto-apply, FPS and undo state, plus your interface key.\n\u{2022} APPEARANCE: choose your own show / hide key.\n\u{2022} NPC Browser: target all shown / clear targets, numbered duplicates. Diagnostics: executor name and a real file save test.\n\u{2022} Page headers redesigned on the tabs that use the shared header.\n\u{2022} SETTINGS: Anti-Transparency makes see-through limbs solid again and removes the parts attached to them (undo on the Control tab).\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
 	ChangelogEntry("V6 \u{2022} Appearance Studio & New Design Language", "New",
 		"\u{2022} New APPEARANCE tab with 12 customization features, a live preview, APPLY & SAVE and RESET ALL. Settings autosave where the executor allows files.\n\u{2022} Themes: Christmas, Slate, Midnight, Ocean, Rose, Forest, Ember. Accent colour picker. Animated backgrounds (Aurora / Particles / Pulse).\n\u{2022} Custom cursor, button animation styles, GUI blur, UI scaling, corner roundness, notification customizer (time / position / style) and optional interface sounds.\n\u{2022} Sidebar customization (labels, indicator, row size, headers, transparency, page transition, remember last tab) and saveable profile presets.\n\u{2022} New design language on every tab: accent section markers, consistent cards, unified button / toggle / input animation, faster or slower transitions on request.\n\u{2022} Clothing tint now uses the shared colour picker. Nothing was removed.", -3)
 	ChangelogEntry("MAJOR \u{2022} Control Center, Themes & Announcements", "New",
