@@ -7316,55 +7316,20 @@ xpcall(function()
 	-- something that is not an image, the template renders blank and the body looks bare,
 	-- with no error. The real template is stored inside the Shirt/Pants object, so load
 	-- that object and read its template.
+	-- Do not use game:GetObjects for clothing: many executors block it, and
+	-- catalog clothing IDs can be assigned directly to the classic clothing template
+	-- properties. The known defaults use their verified template image IDs.
 	local function ResolveClothingTemplate(IsShirt)
 		local Class = IsShirt and "Shirt" or "Pants"
-		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
-		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
-		local Key = Class .. ":" .. tostring(AssetId)		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
-		if ClothingResolving[Key] then
-			local Waited = 0
-			while ClothingResolving[Key] and Waited < 15 do
-				Waited += task.wait(0.1)
-			end
-			return ClothingTemplateCache[Key], "template resolution timed out or failed"
+		local AssetId = math.floor(tonumber(IsShirt and AutoClothingShirtId or AutoClothingPantsId) or 0)
+		if AssetId <= 0 then
+			return nil, "invalid " .. string.lower(Class) .. " ID"
 		end
-		ClothingResolving[Key] = true
-		local Template, Why
-		local Ok, Objects = pcall(function()
-			return game:GetObjects("rbxassetid://" .. tostring(AssetId))
-		end)
-		if not Ok then
-			Why = "GetObjects error: " .. tostring(Objects)
-		elseif type(Objects) ~= "table" or #Objects == 0 then
-			Why = "GetObjects returned nothing (asset missing, not public, or not loadable here)"
-		else
-			for _, Object in ipairs(Objects) do
-				local Item = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
-				if Item and type(Item[Property]) == "string" and Item[Property] ~= "" then
-					Template = Item[Property]
-					break
-				end
-			end
-			if not Template then
-				Why = "asset " .. tostring(AssetId) .. " contains no " .. Class .. " with a " .. Property
-			end
-			for _, Object in ipairs(Objects) do
-				pcall(function() Object:Destroy() end) -- probe objects; destroy is best-effort
-			end
-		end
-		if not Template then
-			local Known = ClothingKnownTextures[Class][AssetId]
-			if Known then
-				warn("[Frosted NPC Avatar Changer] " .. Class .. " " .. tostring(AssetId) .. " could not be loaded (" ..
-					tostring(Why) .. "); using the known texture " .. Known)
-				Template = Known
-			else
-				warn("[Frosted NPC Avatar Changer] Cannot resolve " .. Class .. " " .. tostring(AssetId) .. ": " .. tostring(Why))
-			end
-		end
-		if Template then ClothingTemplateCache[Key] = Template end
-		ClothingResolving[Key] = nil
-		return Template, Why
+
+		local Known = ClothingKnownTextures[Class][AssetId]
+		local Template = Known or ("rbxassetid://" .. tostring(AssetId))
+		ClothingTemplateCache[Class .. ":" .. tostring(AssetId)] = Template
+		return Template
 	end
 
 	local function ApplyAutoClothing(NPC)
