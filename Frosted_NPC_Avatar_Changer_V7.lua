@@ -4051,17 +4051,7 @@ do
 				Texture = CustomAsset(File)
 			end
 		end)
-		if not Texture then
-			pcall(function()
-				for _, Object in ipairs(game:GetObjects("rbxassetid://" .. Key)) do
-					local Decal = Object:IsA("Decal") and Object or Object:FindFirstChildWhichIsA("Decal", true)
-					if Decal and Decal.Texture ~= "" then
-						Texture = Decal.Texture
-					end
-					Object:Destroy()
-				end
-			end)
-		end
+		-- Skip local asset loading: this client environment blocks LoadLocalAsset.
 		Textures[Key] = Texture
 		return Texture
 	end
@@ -6365,12 +6355,8 @@ xpcall(function()
 		if Templates[Id] then
 			return Templates[Id]
 		end
-		local Ok, Objects = pcall(function()
-			return game:GetObjects("rbxassetid://" .. Id)
-		end)
-		if not Ok or type(Objects) ~= "table" then
-			return nil
-		end
+		-- Gear models require LoadLocalAsset, which is unavailable in this client.
+		return nil
 		for _, Object in ipairs(Objects) do
 			local Handle = Object:FindFirstChild("Handle", true)
 			if Handle and Handle:IsA("BasePart") then
@@ -9258,8 +9244,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		if not SelectedAccessory then PreviewTitle.Text = "LIVE NPC PREVIEW  •  SELECT ITEM" return end
 		local NPC = GetEligibleNPCs()[1]
 		if not NPC then PreviewTitle.Text = "NO ELIGIBLE NPC FOUND" return end
-		local Ok, Objects = pcall(function() return game:GetObjects("rbxassetid://" .. tostring(SelectedAccessory.Id)) end)
-		if not Ok or type(Objects) ~= "table" then PreviewTitle.Text = "PREVIEW UNAVAILABLE" return end
+		-- Accessory preview requires LoadLocalAsset, unavailable in this client.
+		PreviewTitle.Text = "PREVIEW UNAVAILABLE"
+		return
 		local SourceAccessory
 		for _, Object in ipairs(Objects) do
 			if Object:IsA("Accessory") then SourceAccessory = Object break end
@@ -9348,13 +9335,9 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			local AppliedTotal = 0
 			local WorkerOk, WorkerError = xpcall(function()
 			if not Quiet then ShowToast("Loading " .. AccessoryToEquip.Name .. "...") end
-			local Ok, Objects = pcall(function()
-				return game:GetObjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
-			end)
-			if not Ok or type(Objects) ~= "table" then
-				if not Quiet then ShowToast("That accessory could not be loaded", Theme.Bad) end
-				return
-			end
+			-- Accessory model loading requires LoadLocalAsset, unavailable in this client.
+			if not Quiet then ShowToast("Accessory loading is unavailable in this client", Theme.Bad) end
+			return
 			local SourceAccessory
 			for _, Object in ipairs(Objects) do
 				if Object:IsA("Accessory") then
@@ -9856,26 +9839,8 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		task.spawn(function()
 			-- The whole async body is guarded so a failure can never leave the button stuck on CHECKING...
 			local Done, Err = xpcall(function()
-				local Ok, Objects = pcall(function()
-					return game:GetObjects("rbxassetid://" .. Key)
-				end)
-				local SourceAccessory
-				if Ok and type(Objects) == "table" then
-					for _, Object in ipairs(Objects) do
-						if Object:IsA("Accessory") then
-							SourceAccessory = Object
-							break
-						end
-						SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
-						if SourceAccessory then break end
-					end
-				end
-				local AccessoryName = SourceAccessory and SourceAccessory.Name or nil
-				if type(Objects) == "table" then
-					for _, Object in ipairs(Objects) do
-						pcall(function() Object:Destroy() end) -- best-effort cleanup of the probe objects
-					end
-				end
+				-- ID validation previously called GetObjects, which invokes blocked LoadLocalAsset.
+				local AccessoryName = nil
 				InsertAccessoryIdButton.Text = "＋ INSERT ID"
 				InsertAccessoryIdButton.Active = true
 				AccessoryIdBusy = false
