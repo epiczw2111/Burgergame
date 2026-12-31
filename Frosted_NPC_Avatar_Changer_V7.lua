@@ -7324,7 +7324,7 @@ xpcall(function()
 		ClothingResolving[Key] = true
 		local Template, Why
 		local Ok, Objects = pcall(function()
-			return game:GetObjects("rbxassetid://" .. tostring(AssetId))
+			return getobjects("rbxassetid://" .. tostring(AssetId))
 		end)
 		if not Ok then
 			Why = "GetObjects error: " .. tostring(Objects)
