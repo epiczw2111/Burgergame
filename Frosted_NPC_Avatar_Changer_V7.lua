@@ -1855,7 +1855,7 @@ local Gui = Create("ScreenGui", {
 	Parent = GetGuiParent(),
 })
 
-local WIDTH, HEIGHT, TITLE_H, TAB_H = 860, 620, 46, 48
+local WIDTH, HEIGHT, TITLE_H, TAB_H = 860, 644, 46, 48 -- HEIGHT includes the 24px status bar
 
 -- Shrink the window to fit small phone screens
 local Camera = workspace.CurrentCamera
@@ -2045,7 +2045,7 @@ local PAGE_Y = TITLE_H
 
 local Sidebar = Create("Frame", {
 	Name = "CommandSidebar",
-	Size = UDim2.new(0, SIDEBAR_W, 1, -TITLE_H - 12),
+	Size = UDim2.new(0, SIDEBAR_W, 1, -TITLE_H - 12 - 24),
 	Position = UDim2.fromOffset(8, TITLE_H + 6),
 	BackgroundColor3 = Theme.Card,
 	BorderSizePixel = 0,
@@ -2115,7 +2115,7 @@ Create("UIPadding", {
 local function MakePage(Name)
 	return Create("Frame", {
 		Name = Name,
-		Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8),
+		Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8 - 24),
 		Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -2288,7 +2288,7 @@ do
 			return false
 		end
 		Page.Name = Name .. "Page"
-		Page.Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8)
+		Page.Size = UDim2.new(1, -PAGE_X - 8, 1, -PAGE_Y - 8 - 24)
 		Page.Position = UDim2.fromOffset(PAGE_X, PAGE_Y + 4)
 		Page.Visible = false
 		Page.Parent = Main
@@ -5369,7 +5369,7 @@ Track(UserInputService.InputBegan:Connect(function(Input, Processed)
 	if Processed then
 		return
 	end
-	if Input.KeyCode == Config.ToggleKey then
+	if Input.KeyCode == Config.ToggleKey and not State.RebindingKey then
 		Main.Visible = not Main.Visible
 	end
 end))
@@ -7606,13 +7606,16 @@ xpcall(function()
 		local GoButton = MakeButton(Page, "GO TO NPC", UDim2.new(0.5, -5, 0, 368), UDim2.new(0.5, -149, 0, 34), false)
 		local CopyButton = MakeButton(Page, "COPY NAME + PATH", UDim2.fromOffset(286, 410), UDim2.new(0.5, -155, 0, 34), false)
 		local RefreshButton = MakeButton(Page, "REFRESH LIST", UDim2.new(0.5, -5, 0, 410), UDim2.new(0.5, -149, 0, 34), false)
+		local TargetShownButton = MakeButton(Page, "TARGET ALL SHOWN", UDim2.fromOffset(286, 452), UDim2.new(0.5, -155, 0, 34), false)
+		local ClearTargetsButton = MakeButton(Page, "CLEAR TARGETS", UDim2.new(0.5, -5, 0, 452), UDim2.new(0.5, -149, 0, 34), false)
 		Create("TextLabel", {
-			Size = UDim2.new(1, -298, 0, 44), Position = UDim2.fromOffset(286, 454), BackgroundTransparency = 1, TextWrapped = true,
+			Size = UDim2.new(1, -298, 0, 44), Position = UDim2.fromOffset(286, 496), BackgroundTransparency = 1, TextWrapped = true,
 			Text = "Camera focus and highlight are local to you and are undone when you leave this tab or the NPC disappears. EnemyFolder is not listed.",
 			Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = Page,
 		})
 
 		local Selected, Filter, Focusing, Highlight, OriginalSubject = nil, "", false, nil, nil
+		local Visible = {} -- NPCs currently shown by the filter
 
 		local function Humanoid(NPC) return NPC and NPC:FindFirstChildOfClass("Humanoid") end
 
@@ -7684,24 +7687,34 @@ xpcall(function()
 			for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
 				if NPC:IsA("Model") then table.insert(Entries, NPC) end
 			end
-			table.sort(Entries, function(A, B) return A.Name:lower() < B.Name:lower() end)
+			table.sort(Entries, function(A, B)
+				local NA, NB = A.Name:lower(), B.Name:lower()
+				if NA ~= NB then return NA < NB end
+				return A:GetFullName() < B:GetFullName()
+			end)
 			local Shown = 0
+			local Seen = {}
+			Visible = {}
 			for _, NPC in ipairs(Entries) do
-				if Filter == "" or NPC.Name:lower():find(Filter, 1, true) then
+				local Key = NPC.Name:lower()
+				Seen[Key] = (Seen[Key] or 0) + 1
+				local Label = Seen[Key] > 1 and string.format("%s #%d", NPC.Name, Seen[Key]) or NPC.Name
+				if Filter == "" or Label:lower():find(Filter, 1, true) then
 					Shown += 1
+					table.insert(Visible, NPC)
 					local Active = NPC == Selected
 					local Row = Create("TextButton", {
 						Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.CardHover, BackgroundTransparency = Active and 0.15 or 0.7,
 						BorderSizePixel = 0, AutoButtonColor = false, LayoutOrder = Shown, Parent = List,
-						Text = (State.Targets[NPC] and "\u{25CF} " or "") .. NPC.Name, Font = Enum.Font.GothamMedium, TextSize = 11,
+						Text = (State.Targets[NPC] and "\u{25CF} " or "") .. Label, Font = Enum.Font.GothamMedium, TextSize = 11,
 						TextColor3 = Active and Theme.Text or Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 					}, { Corner(7), Create("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }) })
-					Track(Row.MouseButton1Click:Connect(function()
+					Row.MouseButton1Click:Connect(function() -- not tracked: the row (and this connection) is destroyed on every rebuild
 						if Selected ~= NPC then StopFocus() StopHighlight() end
 						Selected = NPC
 						RefreshList()
 						RefreshDetail()
-					end))
+					end)
 				end
 			end
 			Count.Text = string.format("%d shown  \u{2022}  %d friendly NPC(s)", Shown, #Entries)
@@ -7739,6 +7752,24 @@ xpcall(function()
 			ShowToast(State.TargetMode == "selected" and "Target list updated (selected-only mode)" or "No targets left: changing all friendly NPCs", Theme.Accent1)
 			RefreshList()
 			RefreshDetail()
+		end))
+		local function AfterTargetChange()
+			local Any = false
+			for _, NPC in ipairs(FriendlyFolder:GetChildren()) do if State.Targets[NPC] then Any = true break end end
+			State.TargetMode = Any and "selected" or "all"
+			RefreshList()
+			RefreshDetail()
+		end
+		Track(TargetShownButton.MouseButton1Click:Connect(function()
+			if #Visible == 0 then ShowToast("No NPCs match the filter", Theme.Warn) return end
+			for _, NPC in ipairs(Visible) do State.Targets[NPC] = true end
+			AfterTargetChange()
+			ShowToast(string.format("%d NPC(s) targeted (selected-only mode)", #Visible), Theme.Accent1)
+		end))
+		Track(ClearTargetsButton.MouseButton1Click:Connect(function()
+			table.clear(State.Targets)
+			AfterTargetChange()
+			ShowToast("Targets cleared: changing all friendly NPCs", Theme.Accent1)
 		end))
 		Track(GoButton.MouseButton1Click:Connect(function()
 			local Root = Selected and (Selected:FindFirstChild("HumanoidRootPart") or Selected.PrimaryPart)
@@ -7801,7 +7832,7 @@ xpcall(function()
 			{ "Hidden GUI parent", "Safer GUI placement", Has("gethui") },
 			{ "Custom assets", "Welcome video, jumpscare image", Has("getcustomasset", "getsynasset") },
 			{ "Global env", "Shared state", Has("getgenv") },
-			{ "AvatarEditorService", "Catalog search", (pcall(function() return game:GetService("AvatarEditorService") end)) },
+			{ "AvatarEditorService present", "Catalog search", (pcall(function() return game:GetService("AvatarEditorService") end)) },
 		}
 		local Supported = 0
 		for _, Check in ipairs(Checks) do if Check[3] then Supported += 1 end end
@@ -7826,9 +7857,28 @@ xpcall(function()
 			Font = Enum.Font.Code, TextSize = 11, TextColor3 = Theme.SubText, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top, Parent = LiveCard })
 
-		local Frames, Elapsed, FPS = 0, 0, 0
+		local Frames, Elapsed, FPS, GuiObjects, ObjectClock = 0, 0, 0, 0, 99
+		local ExecutorName = "unknown"
+		pcall(function()
+			local Identify = Env.identifyexecutor
+			if type(Identify) == "function" then ExecutorName = tostring((Identify())) end
+		end)
+		-- Real write / read / compare / delete round trip, run only when you press a button.
+		local function FileTest()
+			if not (Has("writefile") and Has("readfile") and Has("isfile")) then return "not supported" end
+			local Name, Token = "FrostedDiagnosticTest.tmp", tostring(os.clock())
+			local Ok, Result = pcall(function()
+				Env.writefile(Name, Token)
+				local Back = Env.readfile(Name)
+				if type(Env.delfile) == "function" then pcall(Env.delfile, Name) end
+				return Back == Token
+			end)
+			if not Ok then return "failed: " .. tostring(Result):sub(1, 40) end
+			return Result and "ok" or "read back a different value"
+		end
 		local function BuildReport()
-			local Lines = { "Frosted NPC Avatar Changer V7 diagnostics", string.format("Place %s  |  FPS %d", tostring(game.PlaceId), FPS) }
+			local Lines = { "Frosted NPC Avatar Changer V7 diagnostics", string.format("Executor %s  |  Place %s  |  FPS %d", ExecutorName, tostring(game.PlaceId), FPS),
+				"File round trip: " .. FileTest() }
 			for _, Check in ipairs(Checks) do table.insert(Lines, string.format("[%s] %s", Check[3] and "ok" or "missing", Check[1])) end
 			table.insert(Lines, "Theme: " .. tostring(State.GetTheme and State.GetTheme() or "?"))
 			table.insert(Lines, "Target mode: " .. tostring(State.TargetMode))
@@ -7838,13 +7888,15 @@ xpcall(function()
 		local function RefreshLive()
 			local Targets = 0
 			for _, NPC in ipairs(FriendlyFolder:GetChildren()) do if State.Targets[NPC] then Targets += 1 end end
+			ObjectClock += 1
+			if ObjectClock >= 4 then ObjectClock = 0 GuiObjects = #Gui:GetDescendants() end -- every ~2s: this call builds a large table
 			local Memory = "n/a"
 			pcall(function() Memory = string.format("%.0f MB", game:GetService("Stats"):GetTotalMemoryUsageMb()) end)
 			LiveText.Text = table.concat({
 				"FPS            " .. FPS,
 				"Friendly NPCs  " .. #FriendlyFolder:GetChildren(),
 				"Targeted       " .. Targets .. (State.TargetMode == "selected" and "  (selected-only)" or "  (all NPCs)"),
-				"GUI objects    " .. #Gui:GetDescendants(),
+				"GUI objects    " .. GuiObjects,
 				"Client memory  " .. Memory,
 				"Theme          " .. tostring(State.GetTheme and State.GetTheme() or "?"),
 				"UI scale       " .. string.format("%.2f", State.EffectiveScale and State.EffectiveScale() or 1),
@@ -7857,7 +7909,7 @@ xpcall(function()
 			if Elapsed < 0.5 then return end
 			FPS = math.floor(Frames / Elapsed + 0.5)
 			Frames, Elapsed = 0, 0
-			if Page.Visible then RefreshLive() end
+			if Page.Visible then pcall(RefreshLive) end
 		end))
 		Track(Page:GetPropertyChangedSignal("Visible"):Connect(function() if Page.Visible then RefreshLive() end end))
 
@@ -7868,9 +7920,13 @@ xpcall(function()
 		}, { Corner(10), Create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
 		local BuildButton = MakeButton(Page, "BUILD REPORT", UDim2.fromOffset(12, 334), UDim2.new(0.5, -18, 0, 32), true)
 		local CopyReport = MakeButton(Page, "COPY REPORT", UDim2.new(0.5, 6, 0, 334), UDim2.new(0.5, -18, 0, 32), false)
-		Track(BuildButton.MouseButton1Click:Connect(function() ReportBox.Text = BuildReport() end))
+		local function SafeReport()
+			local Ok, Text = pcall(BuildReport)
+			return Ok and Text or ("Report failed: " .. tostring(Text))
+		end
+		Track(BuildButton.MouseButton1Click:Connect(function() ReportBox.Text = SafeReport() end))
 		Track(CopyReport.MouseButton1Click:Connect(function()
-			ReportBox.Text = BuildReport()
+			ReportBox.Text = SafeReport()
 			local Clip = Env.setclipboard or Env.toclipboard
 			if type(Clip) ~= "function" then ShowToast("No clipboard here: select the text above and copy it by hand", Theme.Warn) return end
 			local Ok = pcall(Clip, ReportBox.Text)
@@ -10580,6 +10636,7 @@ do
 			Blur = { On = false, Size = 10 },
 			Scale = 1,
 			Corner = 1,
+			ToggleKey = "RightShift",
 			Notify = { Duration = 1, Position = "Bottom", Style = "Solid" },
 			Sound = { On = false, Hover = false, Pack = "Classic", Volume = 0.5, Custom = { Click = "", Hover = "", Toggle = "", Notify = "" } },
 			Sidebar = { Labels = "Full", Indicator = "Both", Groups = true, Size = "Normal", Opacity = 0, Transition = "Slide", Remember = false, LastTab = "Home" },
@@ -11031,6 +11088,12 @@ do
 	-- 9. NOTIFICATIONS (read by ShowToast) and 11. SIDEBAR
 	----------------------------------------------------------------
 	function Apply.Notify() Rebind() end
+	function Apply.ToggleKey()
+		local Ok, Key = pcall(function() return Enum.KeyCode[A.ToggleKey] end)
+		if not Ok or not Key or Key == Enum.KeyCode.Unknown then A.ToggleKey = "RightShift" Key = Enum.KeyCode.RightShift end
+		Config.ToggleKey = Key
+		pcall(UpdateFooter)
+	end
 
 	function Apply.Sidebar()
 		State.SidebarCfg = A.Sidebar
@@ -11063,7 +11126,7 @@ do
 	end
 
 	function Apply.All()
-		local Steps = { "Theme", "Accent", "Background", "Cursor", "Buttons", "Blur", "Scale", "Corner", "Notify", "Sidebar" }
+		local Steps = { "Theme", "Accent", "Background", "Cursor", "Buttons", "Blur", "Scale", "Corner", "Notify", "Sidebar", "ToggleKey" }
 		for _, Name in ipairs(Steps) do
 			local Ok, Err = pcall(Apply[Name], true)
 			if not Ok then warn("[Frosted NPC Avatar Changer] Appearance '" .. Name .. "' failed: " .. tostring(Err)) end
@@ -11736,6 +11799,51 @@ do
 				ShowToast("Look imported and applied", Theme.Good)
 			end, false, 150 },
 		})
+	end
+
+	----------------------------------------------------------------
+	-- 13. INTERFACE KEY (the key that shows / hides the window)
+	----------------------------------------------------------------
+	do
+		local Card = UI.Card("13 \u{B7} INTERFACE KEY", "Choose the key that shows and hides Frosted. Press ESC while listening to cancel. Typing in a text box never triggers it.")
+		local KeyButton
+		local Listening, Connection = false, nil
+		local function Paint()
+			if Listening then KeyButton.Text = "PRESS ANY KEY..." else KeyButton.Text = "KEY: " .. tostring(A.ToggleKey):upper() .. "   (click to change)" end
+		end
+		local function Stop()
+			Listening = false
+			State.RebindingKey = false
+			if Connection then Connection:Disconnect() Connection = nil end
+			Paint()
+		end
+		KeyButton = UI.Button(Card, "", function()
+			if Listening then Stop() return end
+			Listening = true
+			State.RebindingKey = true
+			Paint()
+			Connection = UserInputService.InputBegan:Connect(function(Input)
+				if Input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+				if Input.KeyCode == Enum.KeyCode.Escape then Stop() return end
+				if Input.KeyCode == Enum.KeyCode.Unknown then return end
+				A.ToggleKey = Input.KeyCode.Name
+				Apply.ToggleKey()
+				State.AppearanceSave()
+				ShowToast("Interface key set to " .. Input.KeyCode.Name, Theme.Good)
+				task.defer(Stop) -- after this input has been handled, so the new key does not also toggle the window
+			end)
+		end, true, 260)
+		UI.Button(Card, "RESET KEY TO RIGHTSHIFT", function()
+			Stop()
+			A.ToggleKey = "RightShift"
+			Apply.ToggleKey()
+			State.AppearanceSave()
+			Paint()
+			ShowToast("Interface key reset", Theme.Good)
+		end, false, 220)
+		table.insert(Refreshers, Paint)
+		Paint()
+		Track(Gui.Destroying:Connect(Stop))
 	end
 
 	----------------------------------------------------------------
@@ -13274,6 +13382,58 @@ do local StudioOk, StudioErr = pcall(function()
 			if Restyle.Glow then Restyle.Glow.BackgroundColor3 = Theme.Accent1 end
 			if Crumb then Crumb.TextColor3 = Theme.Muted end
 		end)
+	end
+
+	-- V7 STATUS BAR: a 24px strip along the bottom of the window with live numbers.
+	-- The window is 24px taller than V6 and every page is 24px shorter, so page layouts did not change.
+	do
+		local Bar = Create("Frame", {
+			Name = "StatusBar", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), BackgroundColor3 = Theme.Card,
+			BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 5, Parent = Main,
+		}, {
+			Create("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Ice, BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 5 }),
+		})
+		local Dot = Create("Frame", {
+			Size = UDim2.fromOffset(7, 7), Position = UDim2.new(0, 12, 0.5, -3), BackgroundColor3 = Theme.Good, BorderSizePixel = 0, ZIndex = 6, Parent = Bar,
+		}, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		local Left = Create("TextLabel", {
+			Name = "StatusLeft", Size = UDim2.new(1, -250, 1, 0), Position = UDim2.fromOffset(26, 0), BackgroundTransparency = 1, Text = "",
+			Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6, Parent = Bar,
+		})
+		local Right = Create("TextLabel", {
+			Name = "StatusRight", Size = UDim2.fromOffset(220, 24), Position = UDim2.new(1, -232, 0, 0), BackgroundTransparency = 1, Text = "",
+			Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 6, Parent = Bar,
+		})
+		local Frames, Elapsed, FPS = 0, 0, 0
+		local function Refresh()
+			local Count = 0
+			for _, NPC in ipairs(FriendlyFolder:GetChildren()) do
+				if NPC:IsA("Model") then Count += 1 end
+			end
+			local Targets = 0
+			if State.TargetMode == "selected" then
+				for _, NPC in ipairs(FriendlyFolder:GetChildren()) do if State.Targets[NPC] then Targets += 1 end end
+			end
+			local Parts = {
+				string.format("%d NPC%s", Count, Count == 1 and "" or "s"),
+				State.TargetMode == "selected" and string.format("TARGET %d SELECTED", Targets) or "TARGET ALL",
+				State.AutoApply and "AUTO-APPLY ON" or "AUTO-APPLY OFF",
+				FPS .. " FPS",
+			}
+			if State.Undo then table.insert(Parts, "UNDO READY") end
+			Left.Text = table.concat(Parts, "  \u{2022}  ")
+			Dot.BackgroundColor3 = Count > 0 and Theme.Good or Theme.Warn
+			Right.Text = string.format("%s hides / shows  \u{2022}  V7", Config.ToggleKey.Name)
+		end
+		Track(RunService.Heartbeat:Connect(function(Delta)
+			Frames += 1
+			Elapsed += Delta
+			if Elapsed < 0.5 then return end
+			FPS = math.floor(Frames / Elapsed + 0.5)
+			Frames, Elapsed = 0, 0
+			if Main.Visible then pcall(Refresh) end
+		end))
+		pcall(Refresh)
 	end
 
 	local Ok, Err = pcall(Restyle.Run)
