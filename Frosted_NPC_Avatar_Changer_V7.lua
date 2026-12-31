@@ -4051,7 +4051,17 @@ do
 				Texture = CustomAsset(File)
 			end
 		end)
-		-- Skip local asset loading: this client environment blocks LoadLocalAsset.
+		if not Texture then
+			pcall(function()
+				for _, Object in ipairs(getobjects("rbxassetid://" .. Key)) do
+					local Decal = Object:IsA("Decal") and Object or Object:FindFirstChildWhichIsA("Decal", true)
+					if Decal and Decal.Texture ~= "" then
+						Texture = Decal.Texture
+					end
+					Object:Destroy()
+				end
+			end)
+		end
 		Textures[Key] = Texture
 		return Texture
 	end
@@ -6355,8 +6365,12 @@ xpcall(function()
 		if Templates[Id] then
 			return Templates[Id]
 		end
-		-- Gear models require LoadLocalAsset, which is unavailable in this client.
-		return nil
+		local Ok, Objects = pcall(function()
+			return getobjects("rbxassetid://" .. Id)
+		end)
+		if not Ok or type(Objects) ~= "table" then
+			return nil
+		end
 		for _, Object in ipairs(Objects) do
 			local Handle = Object:FindFirstChild("Handle", true)
 			if Handle and Handle:IsA("BasePart") then
@@ -7281,15 +7295,8 @@ xpcall(function()
 	-- Fallback ONLY: texture ids for the two default Dominion items, used if the asset
 	-- itself cannot be loaded. The configured asset ids above are never changed.
 	local ClothingKnownTextures = {
-		-- Accept both catalog item IDs and the template/image IDs used by the built-in preset.
-		Shirt = {
-			[17417478853] = "rbxassetid://17417478832",
-			[17417478832] = "rbxassetid://17417478832",
-		},
-		Pants = {
-			[17417459733] = "rbxassetid://17417459614",
-			[17417459614] = "rbxassetid://17417459614",
-		},
+		Shirt = { [17417478853] = "rbxassetid://17417478832" },
+		Pants = { [17417459733] = "rbxassetid://17417459614" },
 	}
 
 	local function ClothingOn()
@@ -7302,20 +7309,55 @@ xpcall(function()
 	-- something that is not an image, the template renders blank and the body looks bare,
 	-- with no error. The real template is stored inside the Shirt/Pants object, so load
 	-- that object and read its template.
-	-- Do not use game:GetObjects for clothing: many executors block it, and
-	-- catalog clothing IDs can be assigned directly to the classic clothing template
-	-- properties. The known defaults use their verified template image IDs.
 	local function ResolveClothingTemplate(IsShirt)
 		local Class = IsShirt and "Shirt" or "Pants"
-		local AssetId = math.floor(tonumber(IsShirt and AutoClothingShirtId or AutoClothingPantsId) or 0)
-		if AssetId <= 0 then
-			return nil, "invalid " .. string.lower(Class) .. " ID"
+		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
+		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
+		local Key = Class .. ":" .. tostring(AssetId)		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
+		if ClothingResolving[Key] then
+			local Waited = 0
+			while ClothingResolving[Key] and Waited < 15 do
+				Waited += task.wait(0.1)
+			end
+			return ClothingTemplateCache[Key], "template resolution timed out or failed"
 		end
-
-		local Known = ClothingKnownTextures[Class][AssetId]
-		local Template = Known or ("rbxassetid://" .. tostring(AssetId))
-		ClothingTemplateCache[Class .. ":" .. tostring(AssetId)] = Template
-		return Template
+		ClothingResolving[Key] = true
+		local Template, Why
+		local Ok, Objects = pcall(function()
+			return getobjects("rbxassetid://" .. tostring(AssetId))
+		end)
+		if not Ok then
+			Why = "GetObjects error: " .. tostring(Objects)
+		elseif type(Objects) ~= "table" or #Objects == 0 then
+			Why = "GetObjects returned nothing (asset missing, not public, or not loadable here)"
+		else
+			for _, Object in ipairs(Objects) do
+				local Item = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
+				if Item and type(Item[Property]) == "string" and Item[Property] ~= "" then
+					Template = Item[Property]
+					break
+				end
+			end
+			if not Template then
+				Why = "asset " .. tostring(AssetId) .. " contains no " .. Class .. " with a " .. Property
+			end
+			for _, Object in ipairs(Objects) do
+				pcall(function() Object:Destroy() end) -- probe objects; destroy is best-effort
+			end
+		end
+		if not Template then
+			local Known = ClothingKnownTextures[Class][AssetId]
+			if Known then
+				warn("[Frosted NPC Avatar Changer] " .. Class .. " " .. tostring(AssetId) .. " could not be loaded (" ..
+					tostring(Why) .. "); using the known texture " .. Known)
+				Template = Known
+			else
+				warn("[Frosted NPC Avatar Changer] Cannot resolve " .. Class .. " " .. tostring(AssetId) .. ": " .. tostring(Why))
+			end
+		end
+		if Template then ClothingTemplateCache[Key] = Template end
+		ClothingResolving[Key] = nil
+		return Template, Why
 	end
 
 	local function ApplyAutoClothing(NPC)
@@ -9244,9 +9286,8 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		if not SelectedAccessory then PreviewTitle.Text = "LIVE NPC PREVIEW  •  SELECT ITEM" return end
 		local NPC = GetEligibleNPCs()[1]
 		if not NPC then PreviewTitle.Text = "NO ELIGIBLE NPC FOUND" return end
-		-- Accessory preview requires LoadLocalAsset, unavailable in this client.
-		PreviewTitle.Text = "PREVIEW UNAVAILABLE"
-		return
+		local Ok, Objects = pcall(function() return getobjects("rbxassetid://" .. tostring(SelectedAccessory.Id)) end)
+		if not Ok or type(Objects) ~= "table" then PreviewTitle.Text = "PREVIEW UNAVAILABLE" return end
 		local SourceAccessory
 		for _, Object in ipairs(Objects) do
 			if Object:IsA("Accessory") then SourceAccessory = Object break end
@@ -9335,9 +9376,13 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 			local AppliedTotal = 0
 			local WorkerOk, WorkerError = xpcall(function()
 			if not Quiet then ShowToast("Loading " .. AccessoryToEquip.Name .. "...") end
-			-- Accessory model loading requires LoadLocalAsset, unavailable in this client.
-			if not Quiet then ShowToast("Accessory loading is unavailable in this client", Theme.Bad) end
-			return
+			local Ok, Objects = pcall(function()
+				return getobjects("rbxassetid://" .. tostring(AccessoryToEquip.Id))
+			end)
+			if not Ok or type(Objects) ~= "table" then
+				if not Quiet then ShowToast("That accessory could not be loaded", Theme.Bad) end
+				return
+			end
 			local SourceAccessory
 			for _, Object in ipairs(Objects) do
 				if Object:IsA("Accessory") then
@@ -9839,8 +9884,26 @@ END OF CHANGELOG]], Parent = ChangelogScroll,
 		task.spawn(function()
 			-- The whole async body is guarded so a failure can never leave the button stuck on CHECKING...
 			local Done, Err = xpcall(function()
-				-- ID validation previously called GetObjects, which invokes blocked LoadLocalAsset.
-				local AccessoryName = nil
+				local Ok, Objects = pcall(function()
+					return getobjects("rbxassetid://" .. Key)
+				end)
+				local SourceAccessory
+				if Ok and type(Objects) == "table" then
+					for _, Object in ipairs(Objects) do
+						if Object:IsA("Accessory") then
+							SourceAccessory = Object
+							break
+						end
+						SourceAccessory = Object:FindFirstChildWhichIsA("Accessory", true)
+						if SourceAccessory then break end
+					end
+				end
+				local AccessoryName = SourceAccessory and SourceAccessory.Name or nil
+				if type(Objects) == "table" then
+					for _, Object in ipairs(Objects) do
+						pcall(function() Object:Destroy() end) -- best-effort cleanup of the probe objects
+					end
+				end
 				InsertAccessoryIdButton.Text = "＋ INSERT ID"
 				InsertAccessoryIdButton.Active = true
 				AccessoryIdBusy = false
