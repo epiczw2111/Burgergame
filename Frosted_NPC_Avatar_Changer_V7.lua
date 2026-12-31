@@ -7295,8 +7295,15 @@ xpcall(function()
 	-- Fallback ONLY: texture ids for the two default Dominion items, used if the asset
 	-- itself cannot be loaded. The configured asset ids above are never changed.
 	local ClothingKnownTextures = {
-		Shirt = { [17417478853] = "rbxassetid://17417478832" },
-		Pants = { [17417459733] = "rbxassetid://17417459614" },
+		-- Accept both catalog item IDs and the template/image IDs used by the built-in preset.
+		Shirt = {
+			[17417478853] = "rbxassetid://17417478832",
+			[17417478832] = "rbxassetid://17417478832",
+		},
+		Pants = {
+			[17417459733] = "rbxassetid://17417459614",
+			[17417459614] = "rbxassetid://17417459614",
+		},
 	}
 
 	local function ClothingOn()
