@@ -7224,8 +7224,8 @@ xpcall(function()
 	local AutoClothingShirtId = 17417478832
 	local AutoClothingPantsId = 17417459614
 	local PresetLabel = Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 64),
-		BackgroundTransparency = 1, Text = "PRESETS: WCRS + 3 CUSTOM SLOTS",
+		Size = UDim2.new(1, -210, 0, 30), Position = UDim2.fromOffset(12, 62),
+		BackgroundTransparency = 1, Text = "CLOTHING PRESETS",
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Theme.Ice,
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = ClothingPage,
 	})
@@ -7269,18 +7269,18 @@ xpcall(function()
 	LoadClothingPresets()
 	local SavePresetButtons, LoadPresetButtons = {}, {}
 	for Slot = 1, 3 do
-		local X = UDim2.new((Slot - 1) / 3, 12, 0, 184)
+		local X = UDim2.new((Slot - 1) / 3, 12, 0, 278)
 		local W = UDim2.new(1 / 3, -20, 0, 32)
 		SavePresetButtons[Slot] = MakeButton(ClothingPage, "SAVE SLOT " .. Slot, X, W, false)
 		LoadPresetButtons[Slot] = MakeButton(ClothingPage, "LOAD SLOT " .. Slot,
-			UDim2.new((Slot - 1) / 3, 12, 0, 222), W, false)
+			UDim2.new((Slot - 1) / 3, 12, 0, 316), W, false)
 	end
-	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 262), UDim2.new(1, -24, 0, 34), false)
-	local ApplyButton = MakeButton(ClothingPage, "APPLY + AUTO-APPLY TO FRIENDLY NPCs", UDim2.fromOffset(12, 306), UDim2.new(1, -24, 0, 38), true)
+	local PresetButton = MakeButton(ClothingPage, "LOAD WCRS PRESET", UDim2.fromOffset(12, 236), UDim2.new(1, -24, 0, 34), false)
+	local ApplyButton = MakeButton(ClothingPage, "WEAR OUTFIT", UDim2.fromOffset(12, 184), UDim2.new(1, -24, 0, 42), true)
 	Create("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 354),
+		Size = UDim2.new(1, -24, 0, 48), Position = UDim2.fromOffset(12, 356),
 		BackgroundTransparency = 1,
-		Text = "Save the current Shirt and Pants IDs into a slot, then load that outfit whenever you need it. Presets are kept for this script session. Press Apply to wear the selected outfit on friendly NPCs.",
+		Text = "Enter IDs or choose items from the catalog, then press WEAR OUTFIT to dress friendly NPCs. Wearing an outfit also keeps it applied to future friendly NPCs. Save and load custom outfit slots below.",
 		Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Theme.SubText, Parent = ClothingPage,
