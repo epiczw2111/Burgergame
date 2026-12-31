@@ -5435,10 +5435,23 @@ xpcall(function()
 	end
 
 	local function Title(Page, Text, Sub)
-		SectionLabel(Page, Text, 8)
+		-- V7 page header: larger heading with an accent bar, muted subtitle, hairline divider.
+		local Heading = SectionLabel(Page, Text, 5)
+		Heading.TextSize = 16
+		Heading.Size = UDim2.new(1, -40, 0, 20)
+		Heading.Position = UDim2.fromOffset(20, 5)
+		local Marker = Heading:FindFirstChild("SectionMarker")
+		if Marker then
+			Marker.Size = UDim2.fromOffset(4, 18)
+			Marker.Position = UDim2.fromOffset(-10, 1)
+		end
+		Create("Frame", {
+			Name = "HeaderDivider", Size = UDim2.new(1, -28, 0, 1), Position = UDim2.fromOffset(14, 58),
+			BackgroundColor3 = Theme.Ice, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = Page,
+		})
 		Create("TextLabel", {
-			Size = UDim2.new(1, -28, 0, 30),
-			Position = UDim2.fromOffset(14, 24),
+			Size = UDim2.new(1, -40, 0, 30),
+			Position = UDim2.fromOffset(20, 26),
 			BackgroundTransparency = 1,
 			Text = Sub,
 			Font = Enum.Font.Gotham,
@@ -6796,7 +6809,7 @@ xpcall(function()
 		})
 	end
 	ChangelogEntry("V7 \u{2022} NPC Browser, Diagnostics & Share Codes", "New",
-		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
+		"\u{2022} NPC BROWSER tab: live list of friendly NPCs with a filter, plus a detail panel (health, rig, distance, height, accessories, tools, shirt / pants / face IDs). Actions: focus camera, highlight, add or remove from targets, go to NPC, copy name and path. EnemyFolder is not listed.\n\u{2022} DIAGNOSTICS tab: which executor functions are available (files, clipboard, HTTP, hidden GUI, custom assets), live FPS / NPC / GUI numbers and a copyable report.\n\u{2022} APPEARANCE: export your whole look as a share code and import one from a friend. Import only accepts known settings.\n\u{2022} New Studio look on every tab (window rim, title-bar breadcrumb, card outlines, focus-highlighted inputs) and the Classic Shirt / Pants catalog on the Clothing tab.\n\u{2022} STATUS BAR along the bottom: NPC count, target mode, auto-apply, FPS and undo state, plus your interface key.\n\u{2022} APPEARANCE: choose your own show / hide key.\n\u{2022} NPC Browser: target all shown / clear targets, numbered duplicates. Diagnostics: executor name and a real file save test.\n\u{2022} Page headers redesigned on the tabs that use the shared header.\n\u{2022} V6 file is unchanged. Nothing was removed.", -4)
 	ChangelogEntry("V6 \u{2022} Appearance Studio & New Design Language", "New",
 		"\u{2022} New APPEARANCE tab with 12 customization features, a live preview, APPLY & SAVE and RESET ALL. Settings autosave where the executor allows files.\n\u{2022} Themes: Christmas, Slate, Midnight, Ocean, Rose, Forest, Ember. Accent colour picker. Animated backgrounds (Aurora / Particles / Pulse).\n\u{2022} Custom cursor, button animation styles, GUI blur, UI scaling, corner roundness, notification customizer (time / position / style) and optional interface sounds.\n\u{2022} Sidebar customization (labels, indicator, row size, headers, transparency, page transition, remember last tab) and saveable profile presets.\n\u{2022} New design language on every tab: accent section markers, consistent cards, unified button / toggle / input animation, faster or slower transitions on request.\n\u{2022} Clothing tint now uses the shared colour picker. Nothing was removed.", -3)
 	ChangelogEntry("MAJOR \u{2022} Control Center, Themes & Announcements", "New",
