@@ -1527,19 +1527,35 @@ local function ApplyAppearance(NPC, Appearance)
 	end
 
 	Snapshot(NPC)
+	-- Capture the face currently on the NPC before restoring its original snapshot.
+	-- This lets a face added after an earlier application survive the next re-apply.
+	local SavedFaces = nil
+	if State.Fixes and State.Fixes.PreservePastFaces then
+		SavedFaces = SaveOriginalFace(Head)
+	end
 	RestoreNPC(NPC) -- always start clean so avatars never stack
 	State.Restored[NPC] = nil -- a fresh apply puts the NPC back under the "keep applied" settings
 
-	local SavedFaces = SaveOriginalFace(Head)
+	if SavedFaces then
+		RestoreOriginalFace(Head, SavedFaces)
+	else
+		SavedFaces = SaveOriginalFace(Head)
+	end
 	local NPCScale = GetNPCScale(NPC)
 
 	ApplyBodyColors(NPC, Appearance)
 
-	-- Keep Clothes leaves the NPC's original Shirt, Pants and ShirtGraphic intact.
-	-- Snapshot(NPC) and RestoreNPC(NPC) above already restore the original clothing
-	-- before each avatar application, so skipping this block prevents avatar clothes
-	-- from replacing it without creating duplicate clothing instances.
-	if not (State.Fixes and State.Fixes.KeepClothes) then
+	-- Keep original clothing when it exists. If the NPC has no clothing at all,
+	-- fall back to the avatar's clothing so the NPC is not left without an outfit.
+	local HasOriginalClothes = false
+	for _, ClassName in ipairs(ClothingClasses) do
+		if NPC:FindFirstChildOfClass(ClassName) then
+			HasOriginalClothes = true
+			break
+		end
+	end
+	local PreserveClothes = State.Fixes and State.Fixes.KeepClothes and HasOriginalClothes
+	if not PreserveClothes then
 		for _, ClassName in ipairs(ClothingClasses) do
 			local Old = NPC:FindFirstChildOfClass(ClassName)
 			if Old then
@@ -5237,7 +5253,7 @@ end
 --     to the head (a classic head mesh that is not the standard 1.25 carries its hats and hair with it).
 --   Fix head meshes: a classic (Part) head whose SpecialMesh is not a Head mesh, carries a mesh id or has a
 --     degenerate scale is turned back into a normal head mesh. MeshPart heads are not touched.
-State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true, KeepClothes = false }
+State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true, KeepClothes = false, PreservePastFaces = true }
 do
 	local Skipped = setmetatable({}, { __mode = "k" }) -- avatar accessories that can never attach to this rig
 	local LastToast = 0
@@ -5379,7 +5395,11 @@ do
 	end, ToolsPage)
 	MakeToggle("Keep Clothes (preserve original NPC clothing)", 696, State.Fixes.KeepClothes, function(Value)
 		State.Fixes.KeepClothes = Value
-		ShowToast(Value and "Original NPC clothes will be kept when applying avatars" or "Avatar clothing will replace original NPC clothes")
+		ShowToast(Value and "Original NPC clothes will be kept; avatar clothes are used if none exist" or "Avatar clothing will replace original NPC clothes")
+	end, ToolsPage)
+	MakeToggle("Preserve Past Faces on Re-Apply", 738, State.Fixes.PreservePastFaces, function(Value)
+		State.Fixes.PreservePastFaces = Value
+		ShowToast(Value and "Current NPC faces will be preserved on re-apply" or "Re-apply will restore the NPC's original face")
 	end, ToolsPage)
 end
 
