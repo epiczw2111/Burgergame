@@ -4033,7 +4033,6 @@ do
 23219981=Nervous
 ]]
 
-	do -- Scope face browser locals to stay within Luau's 200-register limit.
 	local Faces, Favs, Textures = {}, {}, {}
 	local FacePresets = {}
 	local PRESET_FILE = FACE_STORAGE_FOLDER .. "/NPCAvatarChanger_FacePresets.json"
@@ -4616,7 +4615,6 @@ do
 	SyncIdField()
 	State.RebuildFacePresetList()
 	RebuildCreatorFaces()
-	end -- Face browser scope.
 
 	local DurationBox = Create("TextBox", {
 		Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 440),
