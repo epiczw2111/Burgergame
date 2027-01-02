@@ -7314,46 +7314,54 @@ xpcall(function()
 			return ClothingTemplateCache[Key]
 		end
 
-		local IsCatalogItem = false
+		-- Try object extraction first instead of relying on GetProductInfo to
+		-- identify the catalog type. Some executors/games return incomplete product
+		-- metadata, which previously caused catalog IDs to be mistaken for texture IDs.
+		if type(getobjects) == "function" then
+			local LoadOk, Objects = pcall(getobjects, "rbxassetid://" .. tostring(AssetId))
+			if LoadOk and type(Objects) == "table" then
+				local Template
+				local ExtractOk = pcall(function()
+					for _, Object in ipairs(Objects) do
+						if typeof(Object) == "Instance" then
+							local Clothing = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
+							if Clothing then
+								local Value = Clothing[Property]
+								local Digits = type(Value) == "string" and Value:match("%d+")
+								if Digits and tonumber(Digits) > 0 then
+									Template = "rbxassetid://" .. Digits
+									break
+								end
+							end
+						end
+					end
+				end)
+				for _, Object in ipairs(Objects) do
+					pcall(function() if typeof(Object) == "Instance" then Object:Destroy() end end)
+				end
+				if ExtractOk and Template then
+					ClothingTemplateCache[Key] = Template
+					return Template
+				end
+			end
+		end
+
+		-- If object extraction did not find clothing, check metadata. A confirmed
+		-- classic-clothing catalog item must never be assigned as its own texture ID.
 		local InfoOk, ProductInfo = pcall(function()
 			return game:GetService("MarketplaceService"):GetProductInfo(AssetId, Enum.InfoType.Asset)
 		end)
 		if InfoOk and type(ProductInfo) == "table" then
 			local AssetTypeId = tonumber(ProductInfo.AssetTypeId)
-			IsCatalogItem = AssetTypeId == (IsShirt and 11 or 12)
+			if AssetTypeId == (IsShirt and 11 or 12) then
+				return nil, "catalog item found, but its texture could not be extracted; executor getobjects failed"
+			elseif AssetTypeId == 11 or AssetTypeId == 12 then
+				return nil, "wrong catalog clothing type for " .. Class
+			end
 		end
 
-		if IsCatalogItem then
-			if type(getobjects) ~= "function" then
-				return nil, "catalog ID needs executor getobjects support; try its texture ID instead"
-			end
-			local Ok, Objects = pcall(getobjects, "rbxassetid://" .. tostring(AssetId))
-			if Ok and type(Objects) == "table" then
-				local Template
-				for _, Object in ipairs(Objects) do
-					local Clothing = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
-					if Clothing then
-						local Value = Clothing[Property]
-						local Digits = type(Value) == "string" and Value:match("%d+")
-						if Digits and tonumber(Digits) > 0 then
-							Template = "rbxassetid://" .. Digits
-							break
-						end
-					end
-				end
-				for _, Object in ipairs(Objects) do
-					pcall(function() Object:Destroy() end)
-				end
-				if Template then
-					ClothingTemplateCache[Key] = Template
-					return Template
-				end
-			end
-			return nil, "could not extract " .. Class .. " texture from catalog item " .. tostring(AssetId)
-		end
-
-		-- Non-clothing asset types (including raw image/texture IDs) use the
-		-- direct-template path and do not load an asset object.
+		-- No classic-clothing object was found: treat the supplied ID as a raw
+		-- texture ID, matching the standalone Dominion Outfit Fix.
 		local Template = "rbxassetid://" .. tostring(AssetId)
 		ClothingTemplateCache[Key] = Template
 		return Template
