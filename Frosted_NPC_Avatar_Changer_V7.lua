@@ -1535,14 +1535,20 @@ local function ApplyAppearance(NPC, Appearance)
 
 	ApplyBodyColors(NPC, Appearance)
 
-	for _, ClassName in ipairs(ClothingClasses) do
-		local Old = NPC:FindFirstChildOfClass(ClassName)
-		if Old then
-			Old:Destroy()
-		end
-		local New = Appearance:FindFirstChildOfClass(ClassName)
-		if New then
-			New:Clone().Parent = NPC
+	-- Keep Clothes leaves the NPC's original Shirt, Pants and ShirtGraphic intact.
+	-- Snapshot(NPC) and RestoreNPC(NPC) above already restore the original clothing
+	-- before each avatar application, so skipping this block prevents avatar clothes
+	-- from replacing it without creating duplicate clothing instances.
+	if not (State.Fixes and State.Fixes.KeepClothes) then
+		for _, ClassName in ipairs(ClothingClasses) do
+			local Old = NPC:FindFirstChildOfClass(ClassName)
+			if Old then
+				Old:Destroy()
+			end
+			local New = Appearance:FindFirstChildOfClass(ClassName)
+			if New then
+				New:Clone().Parent = NPC
+			end
 		end
 	end
 
@@ -5231,7 +5237,7 @@ end
 --     to the head (a classic head mesh that is not the standard 1.25 carries its hats and hair with it).
 --   Fix head meshes: a classic (Part) head whose SpecialMesh is not a Head mesh, carries a mesh id or has a
 --     degenerate scale is turned back into a normal head mesh. MeshPart heads are not touched.
-State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true }
+State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true, KeepClothes = false }
 do
 	local Skipped = setmetatable({}, { __mode = "k" }) -- avatar accessories that can never attach to this rig
 	local LastToast = 0
@@ -5370,6 +5376,10 @@ do
 		State.Fixes.HeadMesh = Value
 		if not Value then State.RevertHeadMeshes() end
 		ShowToast(Value and "Classic heads will be turned back into head meshes" or "Head mesh fix off: original head meshes put back")
+	end, ToolsPage)
+	MakeToggle("Keep Clothes (preserve original NPC clothing)", 696, State.Fixes.KeepClothes, function(Value)
+		State.Fixes.KeepClothes = Value
+		ShowToast(Value and "Original NPC clothes will be kept when applying avatars" or "Avatar clothing will replace original NPC clothes")
 	end, ToolsPage)
 end
 
