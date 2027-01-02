@@ -22,10 +22,17 @@ local function CreateStartupLoader()
 	LoaderGui.ResetOnSpawn = false
 	LoaderGui.DisplayOrder = 10000
 	local Parent
-	pcall(function() if gethui then Parent = gethui() end end)
-	if not Parent then pcall(function() Parent = game:GetService("CoreGui") end) end
-	if not Parent then Parent = LocalPlayer:WaitForChild("PlayerGui") end
-	LoaderGui.Parent = Parent
+	if type(gethui) == "function" then
+		local Ok, Result = pcall(gethui)
+		if Ok and Result then Parent = Result end
+	end
+	if Parent then
+		local Ok = pcall(function() LoaderGui.Parent = Parent end)
+		if not Ok then Parent = nil end
+	end
+	if not Parent then
+		LoaderGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+	end
 
 	local Backdrop = Instance.new("Frame")
 	Backdrop.Name = "Backdrop"
