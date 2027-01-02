@@ -4530,7 +4530,7 @@ do
 		RebuildCreatorFaces()
 	end
 
-	local function RebuildFacePresetList()
+	State.RebuildFacePresetList = function()
 		for _, Child in ipairs(PresetList:GetChildren()) do
 			if Child:IsA("GuiObject") and not Child:IsA("UIListLayout") then Child:Destroy() end
 		end
@@ -4562,7 +4562,7 @@ do
 			Delete.MouseButton1Click:Connect(function()
 				table.remove(FacePresets, Index)
 				SaveFacePresets()
-				RebuildFacePresetList()
+				State.RebuildFacePresetList()
 				ShowToast("Preset deleted", Theme.Warn)
 			end)
 		end
@@ -4601,7 +4601,7 @@ do
 			table.insert(FacePresets, { Name = Draft.Name, Normal = Draft.Normal, Damaged = Draft.Damaged, Dead = Draft.Dead })
 		end
 		SaveFacePresets()
-		RebuildFacePresetList()
+		State.RebuildFacePresetList()
 		ShowToast((Replaced and "Updated " or "Created ") .. Draft.Name, Theme.Good)
 	end)
 	ApplyDraft.MouseButton1Click:Connect(function()
@@ -4614,7 +4614,7 @@ do
 
 	RefreshDraftFields()
 	SyncIdField()
-	RebuildFacePresetList()
+	State.RebuildFacePresetList()
 	RebuildCreatorFaces()
 	end -- Face browser scope.
 
