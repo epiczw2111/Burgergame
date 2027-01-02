@@ -7290,74 +7290,31 @@ xpcall(function()
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 	local ClothingWatchers = setmetatable({}, { __mode = "k" })
 	local ClothingPropertyWatchers = setmetatable({}, { __mode = "k" })
-	local ClothingTemplateCache = {}   -- "Shirt:<assetId>" -> real template content id
-	local ClothingResolving = {}       -- single-flight guard while a template is being resolved
-	-- Fallback ONLY: texture ids for the two default Dominion items, used if the asset
-	-- itself cannot be loaded. The configured asset ids above are never changed.
-	local ClothingKnownTextures = {
-		Shirt = { [17417478853] = "rbxassetid://17417478832" },
-		Pants = { [17417459733] = "rbxassetid://17417459614" },
-	}
+	local ClothingTemplateCache = {}   -- direct texture IDs; no asset-object loading
+	local ClothingResolving = {}
 
 	local function ClothingOn()
 		return AutoClothingEnabled and not State.ClothingAutoOff
 	end
 
-	-- ROOT CAUSE of the naked NPCs: 17417478853 / 17417459733 are the ASSET ids of the
-	-- Shirt / Pants catalog items, not the ids of the texture image. ShirtTemplate and
-	-- PantsTemplate need the IMAGE id, so a catalog URL or rbxassetid://<item id> points at
-	-- something that is not an image, the template renders blank and the body looks bare,
-	-- with no error. The real template is stored inside the Shirt/Pants object, so load
-	-- that object and read its template.
+	-- Match the standalone Dominion Outfit Fix: ShirtTemplate and PantsTemplate
+	-- receive the supplied texture IDs directly. Do not call GetObjects/getobjects;
+	-- catalog item IDs are not interchangeable with clothing texture IDs.
 	local function ResolveClothingTemplate(IsShirt)
 		local Class = IsShirt and "Shirt" or "Pants"
-		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
-		local AssetId = math.floor(IsShirt and AutoClothingShirtId or AutoClothingPantsId)
-		local Key = Class .. ":" .. tostring(AssetId)		if ClothingTemplateCache[Key] then return ClothingTemplateCache[Key] end
-		if ClothingResolving[Key] then
-			local Waited = 0
-			while ClothingResolving[Key] and Waited < 15 do
-				Waited += task.wait(0.1)
-			end
-			return ClothingTemplateCache[Key], "template resolution timed out or failed"
+		local AssetId = math.floor(tonumber(IsShirt and AutoClothingShirtId or AutoClothingPantsId) or 0)
+		if AssetId <= 0 then
+			return nil, "invalid " .. Class .. " texture ID"
 		end
-		ClothingResolving[Key] = true
-		local Template, Why
-		local Ok, Objects = pcall(function()
-			return getobjects("rbxassetid://" .. tostring(AssetId))
-		end)
-		if not Ok then
-			Why = "GetObjects error: " .. tostring(Objects)
-		elseif type(Objects) ~= "table" or #Objects == 0 then
-			Why = "GetObjects returned nothing (asset missing, not public, or not loadable here)"
-		else
-			for _, Object in ipairs(Objects) do
-				local Item = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
-				if Item and type(Item[Property]) == "string" and Item[Property] ~= "" then
-					Template = Item[Property]
-					break
-				end
-			end
-			if not Template then
-				Why = "asset " .. tostring(AssetId) .. " contains no " .. Class .. " with a " .. Property
-			end
-			for _, Object in ipairs(Objects) do
-				pcall(function() Object:Destroy() end) -- probe objects; destroy is best-effort
-			end
+
+		local Key = Class .. ":" .. tostring(AssetId)
+		if ClothingTemplateCache[Key] then
+			return ClothingTemplateCache[Key]
 		end
-		if not Template then
-			local Known = ClothingKnownTextures[Class][AssetId]
-			if Known then
-				warn("[Frosted NPC Avatar Changer] " .. Class .. " " .. tostring(AssetId) .. " could not be loaded (" ..
-					tostring(Why) .. "); using the known texture " .. Known)
-				Template = Known
-			else
-				warn("[Frosted NPC Avatar Changer] Cannot resolve " .. Class .. " " .. tostring(AssetId) .. ": " .. tostring(Why))
-			end
-		end
-		if Template then ClothingTemplateCache[Key] = Template end
-		ClothingResolving[Key] = nil
-		return Template, Why
+
+		local Template = "rbxassetid://" .. tostring(AssetId)
+		ClothingTemplateCache[Key] = Template
+		return Template
 	end
 
 	local function ApplyAutoClothing(NPC)
