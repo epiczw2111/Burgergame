@@ -1134,6 +1134,54 @@ local function ApplyR15Body(NPC, Appearance)
 	end
 end
 
+-- Optional fallback for creature-style R6 rigs that have a torso but lack
+-- one or more standard Robloxian limbs. Only standard R6 humanoid rigs are
+-- touched; custom/non-R6 rigs are left unchanged.
+local function GiveMissingRobloxianLimbs(NPC)
+	local Humanoid = NPC:FindFirstChildOfClass("Humanoid")
+	local Torso = NPC:FindFirstChild("Torso")
+	local Root = NPC:FindFirstChild("HumanoidRootPart")
+	if not Humanoid or Humanoid.RigType ~= Enum.HumanoidRigType.R6
+		or not Torso or not Torso:IsA("BasePart")
+		or not Root or not Root:IsA("BasePart") then
+		return 0
+	end
+
+	local Definitions = {
+		{ Name = "Left Arm",  X = -1.5, Y = 0 },
+		{ Name = "Right Arm", X = 1.5, Y = 0 },
+		{ Name = "Left Leg",  X = -0.5, Y = -2 },
+		{ Name = "Right Leg", X = 0.5, Y = -2 },
+	}
+	local Added = 0
+	for _, Definition in ipairs(Definitions) do
+		if not NPC:FindFirstChild(Definition.Name) then
+			local Limb = Instance.new("Part")
+			Limb.Name = Definition.Name
+			Limb.Size = Vector3.new(1, 2, 1)
+			Limb.Color = Torso.Color
+			Limb.Material = Torso.Material
+			Limb.Transparency = Torso.Transparency
+			Limb.CanCollide = false
+			Limb.Anchored = false
+			Limb.TopSurface = Enum.SurfaceType.Smooth
+			Limb.BottomSurface = Enum.SurfaceType.Smooth
+			Limb.CFrame = Torso.CFrame * CFrame.new(Definition.X, Definition.Y, 0)
+			Limb.Parent = NPC
+
+			local Motor = Instance.new("Motor6D")
+			Motor.Name = Definition.Name .. " Motor"
+			Motor.Part0 = Torso
+			Motor.Part1 = Limb
+			Motor.C0 = CFrame.new(Definition.X, Definition.Y, 0)
+			Motor.C1 = CFrame.new()
+			Motor.Parent = Torso
+			Added += 1
+		end
+	end
+	return Added
+end
+
 local function GetNPCScale(NPC)
 	local Ok, Scale = pcall(function()
 		return NPC:GetScale()
@@ -1321,7 +1369,11 @@ end
 local function ApplyAccessories(NPC, Appearance, NPCScale)
 	for _, Object in ipairs(NPC:GetChildren()) do
 		if Object:IsA("Accessory") then
-			Object:Destroy()
+			local IsApplierAccessory = Object:GetAttribute("FrostedApplierIndex") ~= nil
+			local RemoveOriginal = State.Fixes and State.Fixes.RemoveOriginalAccessories
+			if IsApplierAccessory or RemoveOriginal then
+				Object:Destroy()
+			end
 		end
 	end
 
@@ -1543,6 +1595,9 @@ local function ApplyAppearance(NPC, Appearance)
 	end
 	local NPCScale = GetNPCScale(NPC)
 
+	if State.Fixes and State.Fixes.GiveRobloxianLimbs then
+		pcall(GiveMissingRobloxianLimbs, NPC)
+	end
 	ApplyBodyColors(NPC, Appearance)
 
 	-- Keep original clothing when it exists. If the NPC has no clothing at all,
@@ -5253,7 +5308,7 @@ end
 --     to the head (a classic head mesh that is not the standard 1.25 carries its hats and hair with it).
 --   Fix head meshes: a classic (Part) head whose SpecialMesh is not a Head mesh, carries a mesh id or has a
 --     degenerate scale is turned back into a normal head mesh. MeshPart heads are not touched.
-State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true, KeepClothes = false, PreservePastFaces = true }
+State.Fixes = { KeepAccessories = true, MatchHead = true, HeadMesh = true, KeepClothes = false, PreservePastFaces = true, GiveRobloxianLimbs = false, RemoveOriginalAccessories = false }
 do
 	local Skipped = setmetatable({}, { __mode = "k" }) -- avatar accessories that can never attach to this rig
 	local LastToast = 0
@@ -5400,6 +5455,14 @@ do
 	MakeToggle("Preserve Past Faces on Re-Apply", 738, State.Fixes.PreservePastFaces, function(Value)
 		State.Fixes.PreservePastFaces = Value
 		ShowToast(Value and "Current NPC faces will be preserved on re-apply" or "Re-apply will restore the NPC's original face")
+	end, ToolsPage)
+	MakeToggle("Give Robloxian Limbs to Creatures", 780, State.Fixes.GiveRobloxianLimbs, function(Value)
+		State.Fixes.GiveRobloxianLimbs = Value
+		ShowToast(Value and "Missing standard R6 limbs will be added on avatar apply" or "Robloxian limb fallback disabled")
+	end, ToolsPage)
+	MakeToggle("Remove Original NPC Accessories", 822, State.Fixes.RemoveOriginalAccessories, function(Value)
+		State.Fixes.RemoveOriginalAccessories = Value
+		ShowToast(Value and "Original NPC accessories will be removed on avatar apply" or "Original NPC accessories will be kept")
 	end, ToolsPage)
 end
 
