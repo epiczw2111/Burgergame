@@ -7314,6 +7314,18 @@ xpcall(function()
 			return ClothingTemplateCache[Key]
 		end
 
+		-- These are the exact texture IDs used by the working Dominion Outfit Fix.
+		-- MarketplaceService can describe them as classic-clothing assets, but they
+		-- are already valid ShirtTemplate/PantsTemplate values and must not be
+		-- sent through catalog-item extraction.
+		local KnownTextureId = (IsShirt and AssetId == 17417478832)
+			or (not IsShirt and AssetId == 17417459614)
+		if KnownTextureId then
+			local Template = "rbxassetid://" .. tostring(AssetId)
+			ClothingTemplateCache[Key] = Template
+			return Template
+		end
+
 		-- Try object extraction first instead of relying on GetProductInfo to
 		-- identify the catalog type. Some executors/games return incomplete product
 		-- metadata, which previously caused catalog IDs to be mistaken for texture IDs.
