@@ -7290,21 +7290,23 @@ xpcall(function()
 	local ClothingApplyTokens = setmetatable({}, { __mode = "k" })
 	local ClothingWatchers = setmetatable({}, { __mode = "k" })
 	local ClothingPropertyWatchers = setmetatable({}, { __mode = "k" })
-	local ClothingTemplateCache = {}   -- direct texture IDs; no asset-object loading
+	local ClothingTemplateCache = {}
 	local ClothingResolving = {}
 
 	local function ClothingOn()
 		return AutoClothingEnabled and not State.ClothingAutoOff
 	end
 
-	-- Match the standalone Dominion Outfit Fix: ShirtTemplate and PantsTemplate
-	-- receive the supplied texture IDs directly. Do not call GetObjects/getobjects;
-	-- catalog item IDs are not interchangeable with clothing texture IDs.
+	-- Accept both classic clothing catalog item IDs and raw template/texture IDs.
+	-- Catalog items are resolved through the executor's getobjects API (never
+	-- game:GetObjects, which caused the Roblox notification/error in earlier builds).
+	-- Raw texture IDs are assigned directly, matching Dominion Outfit Fix.
 	local function ResolveClothingTemplate(IsShirt)
 		local Class = IsShirt and "Shirt" or "Pants"
+		local Property = IsShirt and "ShirtTemplate" or "PantsTemplate"
 		local AssetId = math.floor(tonumber(IsShirt and AutoClothingShirtId or AutoClothingPantsId) or 0)
 		if AssetId <= 0 then
-			return nil, "invalid " .. Class .. " texture ID"
+			return nil, "invalid " .. Class .. " ID"
 		end
 
 		local Key = Class .. ":" .. tostring(AssetId)
@@ -7312,6 +7314,46 @@ xpcall(function()
 			return ClothingTemplateCache[Key]
 		end
 
+		local IsCatalogItem = false
+		local InfoOk, ProductInfo = pcall(function()
+			return game:GetService("MarketplaceService"):GetProductInfo(AssetId, Enum.InfoType.Asset)
+		end)
+		if InfoOk and type(ProductInfo) == "table" then
+			local AssetTypeId = tonumber(ProductInfo.AssetTypeId)
+			IsCatalogItem = AssetTypeId == (IsShirt and 11 or 12)
+		end
+
+		if IsCatalogItem then
+			if type(getobjects) ~= "function" then
+				return nil, "catalog ID needs executor getobjects support; try its texture ID instead"
+			end
+			local Ok, Objects = pcall(getobjects, "rbxassetid://" .. tostring(AssetId))
+			if Ok and type(Objects) == "table" then
+				local Template
+				for _, Object in ipairs(Objects) do
+					local Clothing = Object:IsA(Class) and Object or Object:FindFirstChildWhichIsA(Class, true)
+					if Clothing then
+						local Value = Clothing[Property]
+						local Digits = type(Value) == "string" and Value:match("%d+")
+						if Digits and tonumber(Digits) > 0 then
+							Template = "rbxassetid://" .. Digits
+							break
+						end
+					end
+				end
+				for _, Object in ipairs(Objects) do
+					pcall(function() Object:Destroy() end)
+				end
+				if Template then
+					ClothingTemplateCache[Key] = Template
+					return Template
+				end
+			end
+			return nil, "could not extract " .. Class .. " texture from catalog item " .. tostring(AssetId)
+		end
+
+		-- Non-clothing asset types (including raw image/texture IDs) use the
+		-- direct-template path and do not load an asset object.
 		local Template = "rbxassetid://" .. tostring(AssetId)
 		ClothingTemplateCache[Key] = Template
 		return Template
